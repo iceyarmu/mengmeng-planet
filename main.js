@@ -1,0 +1,563 @@
+import * as T from 'three'
+import {cookie,disc,box,ball,group,paint} from './art.js'
+import {room} from './room.js'
+import {travelActor,travelParty} from './travel-actors.js'
+import {balance,readSave,saveStars} from './world-save.js'
+import {rememberMoment} from './memories.js'
+
+const renderer=new T.WebGLRenderer({antialias:true})
+renderer.shadowMap.enabled=true
+renderer.shadowMap.type=T.PCFSoftShadowMap
+const canvas=renderer.domElement
+document.body.append(canvas)
+const scene=new T.Scene()
+scene.background=new T.Color(0xffeac6)
+const camera=new T.PerspectiveCamera(46,1,.1,70)
+function resize(){
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))
+  renderer.setSize(innerWidth,innerHeight)
+  camera.aspect=innerWidth/innerHeight
+  camera.updateProjectionMatrix()
+}
+onresize=resize
+resize()
+scene.add(new T.HemisphereLight(0xfff7e8,0xffd4c1,1.9))
+const sun=new T.DirectionalLight(0xffedcf,2.2)
+sun.position.set(-5,9,4)
+sun.castShadow=true
+Object.assign(sun.shadow.camera,{left:-10,right:10,top:10,bottom:-10})
+sun.shadow.mapSize.set(2048,2048)
+sun.shadow.normalBias=.022
+sun.shadow.bias=-.00025
+scene.add(sun)
+
+import {dreamStage,dreams} from './dream.js'
+import {levels as firstChapter,makeStar,makeLava} from './levels.js'
+import {playset,covers} from './playset.js'
+const levels=[...firstChapter,...dreams]
+const livingRoom=new T.Group()
+scene.add(livingRoom)
+const furniture=room(livingRoom)
+const sets=new Map()
+let stage
+const lava=makeLava(scene)
+const star=makeStar()
+scene.add(star)
+const checkpoint=new T.Vector3()
+const blocks=[]
+let platforms,level,index,falls,elapsed,started,won
+const profile=readSave()
+const bear=travelActor(scene,profile.player)
+const xLimit=6.18,zNear=4.24,zFar=-4.75
+function companionFloor(x,z){
+  if(Math.abs(x)>xLimit||z<zFar||z>zNear)return -Infinity
+  return floor(x,z)
+}
+const party=travelParty(scene,bear,profile.guests,companionFloor)
+const pos=bear.root.position
+const dizzyStars=Array.from({length:4},()=>{
+  const spark=makeStar()
+  scene.add(spark)
+  return spark
+})
+let recovery=0,streak=0,reaction=null
+const confetti=Array.from({length:36},(_,i)=>{
+  const bit=box(scene,[0xffcf29,0xff7262,0x5ed9c8,0xfff0a2][i%4],0,0,0,.087,.145,.035,0)
+  bit.castShadow=false
+  bit.visible=false
+  return bit
+})
+const burstOrigin=new T.Vector3()
+let burstAge=0
+function burst(point){
+  burstOrigin.copy(point)
+  burstAge=0
+  confetti.forEach((bit,i)=>bit.visible=won||i<12)
+}
+function sparkle(dt){
+  burstAge+=dt
+  const t=burstAge/(won?1.15:.43)
+  for(const [i,bit] of confetti.entries()){
+    if(!bit.visible)continue
+    const a=i*2.4
+    const r=(won?2.6:1)*Math.sqrt(t)
+    bit.position.copy(burstOrigin)
+    bit.position.x+=Math.sin(a)*r
+    bit.position.z+=Math.cos(a)*r
+    bit.position.y+=(won?3:1)*t*(3+i%5*.4-4*t)
+    bit.rotation.set(a+t*9,t*8,a)
+    bit.scale.setScalar(Math.max(0,1-t*t))
+    if(t>=1)bit.visible=false
+  }
+}
+function playReaction(kind,after){
+  reaction={kind,age:0,after}
+  bear.root.rotation.y=yaw
+}
+function restore(){
+  recovery=0
+  bear.root.scale.setScalar(1)
+  bear.pivot.rotation.z=0
+  bear.animate(time,0,false,false)
+  for(const spark of dizzyStars)spark.visible=false
+  landing.visible=false
+  shade.visible=true
+  vy=buffer=0
+  grace=.11
+  keys.clear()
+  stopStick()
+}
+function tumble(dt){
+  recovery+=dt
+  const flip=clamp((recovery-.32)/.65,0,1)
+  const fade=clamp((recovery-.82)/.16,0,1)
+  const rise=clamp((recovery-1)/.32,0,1)
+  const scale=1-fade+rise+.24*Math.sin(Math.PI*rise)
+  bear.root.scale.setScalar(scale)
+  bear.root.rotation.y=yaw
+  bear.pivot.rotation.z=-Math.PI*2*flip-.26*Math.sin(recovery*10)*(1-flip)
+  bear.animate(time,0,false,true,recovery<1)
+  if(recovery<1){
+    pos.y=.1+.42*Math.sin(Math.PI*Math.min(1,recovery/.32))+1.68*Math.sin(Math.PI*flip)
+  }else{
+    pos.copy(checkpoint)
+    pos.y+=.32*Math.sin(Math.PI*rise)
+  }
+  for(const [i,spark] of dizzyStars.entries()){
+    const a=i*Math.PI/2+recovery*8
+    spark.visible=recovery<.83
+    spark.position.set(pos.x+.8*Math.sin(a),pos.y+2.18+.13*Math.sin(2*a),pos.z+.6*Math.cos(a))
+    spark.scale.setScalar(.39*(1-flip))
+    spark.rotation.set(-pitch,yaw,a)
+  }
+  if(rise===1){
+    restore()
+    party.reset()
+    if(streak===3)playReaction('rub')
+    if(streak===5)playReaction('pat')
+    shade.position.copy(pos)
+    shade.position.y+=.014
+    chime(540)
+  }
+}
+const landing=new T.Mesh(new T.RingGeometry(.38,.44,32),new T.MeshBasicMaterial({color:0xffffac}))
+landing.rotation.x=-Math.PI/2
+scene.add(landing)
+const shade=disc(scene,new T.MeshBasicMaterial({color:0x411910,transparent:true,opacity:.22}),0,0,0,.41,.01)
+shade.castShadow=false
+const treats=Array.from({length:Math.max(...levels.map(l=>l.cookies.length))},()=>cookie(scene,0,0,0))
+const lights=treats.map((_,i)=>{
+  const lamp=group(scene)
+  ball(lamp,new T.MeshStandardMaterial({color:0xffcc43,emissive:0xf89208}),0,0,0,.29,.36,.29)
+  for(const side of [-1,1])disc(lamp,0x994044,0,side*.32,0,.18,.1)
+  const map=paint(c=>{
+    c.font='bold 440px Arial'
+    c.fillStyle='#572450'
+    c.textAlign='center'
+    c.fillText(i+1,256,410)
+  })
+  const number=new T.Sprite(new T.SpriteMaterial({map,depthTest:false}))
+  number.scale.setScalar(.41)
+  lamp.add(number)
+  return {lamp,number}
+})
+let pickups,airJump,shield
+const best=profile.stars
+const ui=selector=>document.querySelector(selector)
+const dialog=ui('dialog')
+const keys=new Set()
+const stick=new T.Vector2()
+const clamp=T.MathUtils.clamp
+let count,vy,yaw,pitch,zoom,time,buffer,grace
+
+function start(n){
+  index=n
+  level=levels[n]
+  won=started=false
+  reaction=null
+  streak=0
+  confetti.forEach(bit=>bit.visible=false)
+  falls=elapsed=count=vy=yaw=time=buffer=0
+  restore()
+  grace=.1
+  pitch=level.pitch??.46
+  zoom=level.zoom??(level.theme ? 13 : 10.6)
+  livingRoom.visible=!level.theme
+  if(stage)stage.root.visible=false
+  const dream=level.theme==='dream'
+  airJump=false
+  shield=0
+  if(level.theme && !sets.has(n)){
+    sets.set(n,dream ? dreamStage(scene,level) : playset(scene,level))
+  }
+  stage=sets.get(n)
+  if(stage){
+    stage.root.visible=true
+    stage.reset()
+    stage.move(0,new T.Vector3(),0)
+    pitch=level.pitch??.57
+  }else{
+    furniture.arrange(n)
+  }
+  const night=level.theme==='night'
+  scene.background.set(night?0x282053:0xabe3ff)
+  sun.color.set(night?0xafbaff:[0xffedcf,0xffdfae,0xffc592,0xfffadb,0xff9064][n]??0xfff2df)
+  sun.position.x=n%2===0 ? -5 : 5
+  lava.visible=!!level.lava
+  for(const block of blocks){
+    scene.remove(block)
+    block.geometry.dispose()
+  }
+  blocks.length=0
+  platforms=stage ? stage.surfaces : furniture.filter(p=>p.parent.visible)
+  const palette=[0x45968a,0xed6860,0xffb436,0x7299ce,0x609e73]
+  level.blocks?.forEach(([x,z,h],i)=>{
+    blocks.push(box(scene,palette[i],x,h/2,z,1.55,h,1.58,.1))
+    platforms.push({x,z,h,w:1.55,d:1.58})
+  })
+  const [x,z]=level.spawn??[0,2.42]
+  pos.set(x,floor(x,z),z)
+  checkpoint.copy(pos)
+  bear.root.rotation.y=0
+  party.reset()
+  function place(node,[x,z]){
+    node.userData.base=Math.max(stage?1:0,floor(x,z))
+    node.position.set(x,node.userData.base+.81,z)
+    node.visible=true
+  }
+  treats.forEach(node=>{
+    node.visible=false
+    node.scale.setScalar(1)
+  })
+  pickups=dream ? lights.map(item=>item.lamp) : treats
+  for(const {lamp,number} of lights){
+    lamp.visible=false
+    number.visible=!!level.ordered
+  }
+  level.cookies.forEach((coords,i)=>place(pickups[i],coords))
+  ui('.cookie').hidden=dream
+  ui('#objective').textContent=dream?'梦灯 ':''
+  ui('#hint').classList.toggle('dream',dream)
+  if(level.theme==='night')treats[level.cookies.length-1].scale.setScalar(1.85)
+  place(star,level.star)
+  ui('#name').textContent='第 '+(n+1)+' 关 · '+level.name
+  ui('#score').textContent=0
+  ui('#total').textContent=level.cookies.length
+  ui('#bonus').textContent='☆'
+  ui('#hint').textContent=level.hint+' · '+challenge()
+  dialog.close()
+  keys.clear()
+  stopStick()
+}
+function challenge(){
+  return level.lava ? '零落地' : level.seconds+' 秒内完成'
+}
+function rating(n){
+  return '★'.repeat(n)+'☆'.repeat(3-n)
+}
+function modal(title,description,label,action){
+  keys.clear()
+  stopStick()
+  ui('h2').textContent=title
+  ui('p').textContent=description
+  ui('.chapter')?.remove()
+  ui('#list').replaceChildren()
+  ui('#rating').textContent=''
+  ui('#again').hidden=false
+  ui('#resume').textContent=label
+  ui('#resume').onclick=action
+  const lamp=readSave().wishes.lamp==='active'
+  ui('#shop').href=lamp?'./home.html#lamp':'./home.html#shop'
+  ui('#shop').textContent=lamp?'回家陪宝宝熊点夜灯':'回家用星星买家具'
+  if(!dialog.open)dialog.showModal()
+  ui('#resume').focus()
+}
+function finish(){
+  won=true
+  const success=level.lava ? falls===0 : elapsed<=level.seconds
+  const stars=1+Number(!star.visible)+Number(success)
+  const lastLevel=index===levels.length-1
+  let summary=(stage?.goal?'✓ 唤醒小兔    ':'✓ 收齐饼干    ')+(star.visible?'○':'✓')+' 找到金星\n'
+  summary+=(success?'✓ ':'○ ')+challenge()+' · '+(level.lava?'落地 '+falls+' 次':elapsed.toFixed(1)+' 秒')
+  const saved=readSave().stars
+  best.forEach((value,i)=>best[i]=Math.max(value,saved[i]))
+  const gained=Math.max(0,stars-best[index])
+  const firstWin=!best.some(Boolean)
+  const firstClear=!best[index]
+  best[index]=Math.max(best[index],stars)
+  if(saveStars(best)){
+    summary+='\n'+(gained?'新得 '+gained+' ★':'已保留最高星数')+' · 可用 '+balance(readSave())+' ★'
+  }else summary+='\n当前浏览器仅能临时保存进度'
+  burst(pos)
+  playReaction('win',()=>{
+    modal(lastLevel&&best.every(Boolean)?'20 关全部完成！':level.name+' · 通关',summary,
+      lastLevel?'回到选关':'下一关',lastLevel?showMap:()=>start(index+1))
+    ui('#rating').textContent=rating(stars)
+  })
+  if(firstWin)reaction.photo=['room-first','第一次闯关成功 · '+level.name]
+  else if(firstClear&&index===firstChapter.length-1)reaction.photo=['room-chapter1','客厅探险 · 十关通关']
+  else if(firstClear&&lastLevel)reaction.photo=['room-chapter2','枕头梦境 · 十关通关']
+}
+function showMap(){
+  modal('萌萌的奇妙房间','累计 '+best.reduce((a,b)=>a+b,0)+' / '+levels.length*3+' ★ · 可用 '+balance(readSave())+' ★',
+    won?'重玩本关':'继续探索',won?()=>start(index):()=>dialog.close())
+  ui('#again').hidden=true
+  const jump=document.createElement('button')
+  const unfinished=best.findIndex((stars,i)=>i>=firstChapter.length&&!stars)
+  const entry=unfinished<0?firstChapter.length:unfinished
+  jump.textContent='枕头梦境 · 进入第 '+(entry+1)+' 关'
+  jump.onclick=()=>start(entry)
+  jump.className='chapter'
+  ui('#list').before(jump)
+  levels.forEach((item,i)=>{
+    const button=document.createElement('button')
+    if(i===0||i===firstChapter.length){
+      const title=document.createElement('h3')
+      title.textContent=i===0?'第一章 · 客厅探险':'第二章 · 枕头梦境'
+      ui('#list').append(title)
+    }
+    button.disabled=i>0 && i!==firstChapter.length && !best[i-1]
+    button.setAttribute('aria-current',String(i===index))
+    button.textContent=(i+1)+'　'+item.name
+    const status=document.createElement('span')
+    status.textContent=button.disabled?'未解锁':rating(best[i])
+    button.append(status)
+    button.onclick=()=>start(i)
+    ui('#list').append(button)
+  })
+}
+function pause(){
+  modal(level.name,(stage?.goal?'点亮梦灯，走近小兔':'收齐饼干解锁下一关')+'\n额外星星 · 找到金星、'+challenge(),'继续探索',()=>dialog.close())
+}
+ui('#map').onclick=showMap
+ui('#again').onclick=ui('#reset').onclick=()=>start(index)
+ui('#pause').onclick=pause
+dialog.oncancel=e=>{if(won)e.preventDefault()}
+let audio
+function unlock(){
+  audio??=new AudioContext()
+  if(audio.state==='suspended')audio.resume()
+}
+function chime(freq,ratio=1.5){
+  if(!audio)return
+  const osc=audio.createOscillator()
+  const amp=audio.createGain()
+  osc.connect(amp).connect(audio.destination)
+  osc.frequency.value=freq
+  osc.frequency.exponentialRampToValueAtTime(freq*ratio,audio.currentTime+.14)
+  amp.gain.value=.07
+  amp.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.28)
+  osc.start()
+  osc.stop(audio.currentTime+.3)
+}
+addEventListener('keydown',e=>{
+  if(dialog.open)return
+  if(e.code==='Space')e.preventDefault()
+  if(e.repeat)return
+  unlock()
+  keys.add(e.code)
+  if(e.code==='Space')buffer=.16
+  if(e.code==='KeyP')pause()
+})
+addEventListener('keyup',e=>keys.delete(e.code))
+addEventListener('blur',()=>{keys.clear();stopStick()})
+addEventListener('pointerdown',unlock)
+canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId)
+canvas.onpointermove=e=>{
+  if(!canvas.hasPointerCapture(e.pointerId))return
+  yaw=clamp(yaw-e.movementX*.006,-.85,.85)
+  pitch=clamp(pitch+e.movementY*.005,.29,1.23)
+}
+canvas.onwheel=e=>zoom=clamp(zoom+e.deltaY*.006,5,14)
+ui('#jump').onpointerdown=()=>buffer=.16
+const pad=ui('#pad')
+function joystick(e){
+  const rect=pad.getBoundingClientRect()
+  stick.set(e.clientX-rect.left-57,e.clientY-rect.top-57).divideScalar(32).clampLength(0,1)
+  pad.firstChild.style.transform='translate('+stick.x*32+'px,'+stick.y*32+'px)'
+}
+function stopStick(){
+  stick.set(0,0)
+  pad.firstChild.style.transform=''
+}
+pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);joystick(e)}
+pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))joystick(e)}
+pad.onlostpointercapture=stopStick
+
+function floor(x,z){
+  let h=.055
+  for(const p of platforms){
+    if(covers(p,x,z))h=Math.max(h,p.h)
+  }
+  return h
+}
+function pressed(a,b){return Number(keys.has(a)||keys.has(b))}
+function step(dt){
+  sparkle(dt)
+  if(reaction){
+    const {kind,age,after}=reaction
+    reaction.age+=dt
+    const t=Math.min(1,reaction.age/1.2)
+    bear.react(kind,t)
+    if(kind==='win'){
+      for(const guest of party.members)guest.react('win',t)
+      if(Math.floor(age/.4)!==Math.floor(reaction.age/.4))chime(500+t*510)
+    }
+    if(t>=1 || (!won && (keys.size||stick.length()||buffer>0))){
+      reaction=null
+      bear.animate(time,0,false,false)
+      after?.()
+    }
+    return
+  }
+  if(recovery){
+    tumble(dt)
+    return
+  }
+  time+=dt
+  const dir=new T.Vector2(stick.x+pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft'),
+    stick.y+pressed('KeyS','ArrowDown')-pressed('KeyW','ArrowUp'))
+  dir.clampLength(0,1).rotateAround(new T.Vector2(),-yaw)
+  const running=dir.length()>.05
+  if(running||buffer>0)started=true
+  if(started)elapsed+=dt
+  if(running){
+    const angle=Math.atan2(dir.x,dir.y)-bear.root.rotation.y
+    bear.root.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*dt*18
+  }
+  if(stage?.move(time,pos,dir.x*4.55*dt)){
+    chime(800)
+    ui('#hint').textContent='木桥已架好，向右走！'
+  }
+  shield=Math.max(0,shield-dt)
+  if(buffer>0 && (grace>0||airJump)){
+    const second=grace<=0
+    const spring=!second && platforms.some(p=>p.type==='spring'&&covers(p,pos.x,pos.z)&&pos.y===p.h)
+    vy=spring?12.6:7.65
+    airJump=!!stage?.goal&&!second
+    if(second||spring)burst(pos)
+    grace=buffer=0
+    chime(second?510:spring?395:250)
+  }
+  grace-=dt
+  buffer-=dt
+  vy-=18*dt
+  pos.y+=vy*dt
+  const x=clamp(pos.x+dir.x*4.55*dt,-xLimit,xLimit)
+  const z=clamp(pos.z+dir.y*4.55*dt,zFar,zNear)
+  if(floor(x,pos.z)<=pos.y+.04)pos.x=x
+  if(floor(pos.x,z)<=pos.y+.04)pos.z=z
+  let h=floor(pos.x,pos.z)
+  const swept=level.clock && shield===0 && stage.hit(pos)
+  if(swept || ((level.lava||stage) && pos.y<=.08 && h<.1)){
+    airJump=false
+    shield=1.25
+    falls++
+    streak++
+    chime(300,.25)
+    landing.visible=false
+    shade.visible=false
+    ui('#hint').textContent='跌落 '+falls+' 次 · '+level.hint
+    tumble(dt)
+    return
+  }
+  if(level.lava)lava.material.map.offset.x=time*.045
+  let vehicle
+  if(pos.y<=h){
+    vy=0
+    pos.y=h
+    grace=.11
+    airJump=false
+    const unstable=platforms.some(p=>p.type==='soft'&&covers(p,pos.x,pos.z))
+    vehicle=stage?.rides.find(ride=>covers(ride,pos.x,pos.z))
+    if(!unstable && !level.clock && (level.lava||stage) && !vehicle && floor(pos.x-.42,pos.z-.42)===h && floor(pos.x+.42,pos.z+.42)===h){
+      checkpoint.copy(pos)
+    }
+  }
+  shade.position.set(pos.x,h+.014,pos.z)
+  landing.visible=!!stage?.goal && pos.y>h+.1 && h>.1
+  landing.position.set(pos.x,h+.065,pos.z)
+  shade.scale.z=.68
+  bear.animate(time,dt,running,pos.y>h+.02)
+  party.update(time,dt,vehicle)
+  if(stage?.goal && count===level.cookies.length && pos.distanceTo(stage.goal)<.92){
+    finish()
+    return
+  }
+  for(const [i,node] of [star,...pickups].entries()){
+    if(!node.visible)continue
+    const waiting=level.ordered && i>0 && i!==count+1
+    if(level.ordered && i>0)node.scale.setScalar(waiting ? .69 : 1.18)
+    const p=node.position
+    const base=node.userData.base
+    p.y=base+.81+.105*Math.sin(time*3+i)
+    node.rotation.y=.65*Math.sin(time*2+i)
+    if(Math.hypot(pos.x-p.x,pos.z-p.z)>.72 || Math.abs(pos.y-base)>.55)continue
+    if(waiting)continue
+    if(node!==star && stage){
+      const ride=stage.rides[level.rideCookies?.[i-1]]
+      if(ride && (!covers(ride,pos.x,pos.z)||pos.y!==ride.h))continue
+      if(stage.bridge && !stage.bridge.enabled && p.x>=stage.bridge.x-stage.bridge.w/2)continue
+    }
+    streak=0
+    burst(p)
+    node.visible=false
+    if(node===star){
+      ui('#bonus').textContent='★'
+      chime(1250)
+    }else{
+      ui('#score').textContent=++count
+      chime(level.ordered?[392,494,587,784,988][count-1]:480+count*100)
+      if(count===level.cookies.length){
+        if(stage?.goal){
+          stage.wake(true)
+          ui('#hint').textContent='梦灯亮齐了，去找小兔！'
+        }
+        else finish()
+      }
+    }
+  }
+  const exit=stage?.contact?.(pos,time)
+  if(exit){
+    burst(pos)
+    pos.copy(exit)
+    checkpoint.copy(exit)
+    party.reset()
+    chime(720)
+  }
+}
+const chapterProgress=best.slice(firstChapter.length)
+const resumeDream=chapterProgress.some(Boolean)&&!chapterProgress.every(Boolean)
+const next=best.findIndex((value,i)=>!value&&(!resumeDream||i>=firstChapter.length))
+start(next<0 ? levels.length-1 : next)
+const target=new T.Vector3()
+let last=performance.now()
+function frame(now){
+  let dt=Math.min(.1,(now-last)/1000)
+  last=now
+  if(!dialog.open){
+    while(dt>0 && !dialog.open){
+      const slice=Math.min(dt,1/100)
+      step(slice)
+      dt-=slice
+    }
+    const follow=clamp(1.5-camera.aspect*.64,.52,1)
+    const focus=recovery ? new T.Vector3(pos.x,1,pos.z) : pos
+    target.set(focus.x*(stage && camera.aspect>1.2 ? .22 : follow),(level.focusHeight??1.33)+focus.y*.68,focus.z*(level.lava ? .36 : .68))
+    if(stage?.goal){
+      target.y=1.85+Math.min(3,focus.y)*.24
+      target.z=focus.z*.28
+    }
+    const distance=zoom*(camera.aspect<1 ? 1.1 : 1)
+    camera.position.setFromSphericalCoords(distance,Math.PI/2-pitch,yaw).add(target)
+    camera.lookAt(target)
+    renderer.render(scene,camera)
+    // Wait for the first victory jump and confetti before copying the WebGL buffer.
+    if(reaction?.photo&&reaction.age>=.18){
+      rememberMoment(...reaction.photo,canvas)
+      reaction.photo=null
+    }
+  }
+  requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)

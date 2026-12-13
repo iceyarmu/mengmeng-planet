@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>萌萌的海湾</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./bay.css">
+<body>
+<canvas id="view" aria-label="萌萌的海湾"></canvas>
+<header>
+  <button id="album" title="伙伴图鉴">
+    <canvas id="face" width="144" height="144"></canvas>
+    <span><strong>萌萌的海湾</strong><span class="counts"><i>♥</i><b id="met"></b><i class="shell"></i><b id="gold"></b></span></span>
+  </button>
+</header>
+<nav>
+  <button id="light" title="切换时段"><span>☀</span><b id="phase">晴天</b></button>
+  <button id="mute" title="静音" aria-pressed="false"><i></i></button>
+  <button id="menu" title="暂停 (Esc)"><i></i></button>
+</nav>
+<button id="map" title="海湾地图 (M)">
+  <canvas id="mini" width="320" height="320"></canvas>
+  <span>N</span><b id="area">风铃码头</b>
+</button>
+<div class="tools">
+  <button id="sit" title="坐下休息 (C)"><kbd>C</kbd><span>坐下</span></button>
+  <button id="photo" title="保存照片 (P)"><i></i></button>
+</div>
+<div id="pointer" hidden><em id="chimeCount" hidden></em><b id="arrow">➤</b> <span></span></div>
+<a id="chimeHome" href="./home.html#chime" hidden></a>
+<div id="speech" hidden></div>
+<button id="talk" hidden></button>
+<footer>
+  <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动</span>
+  <span><kbd>Shift</kbd> 奔跑</span>
+  <span><kbd>空格</kbd> 跳跃 / 长按攀爬</span>
+  <span><kbd>E</kbd> 打招呼</span>
+  <span><i class="mouse"></i> 转动视角</span>
+</footer>
+<div id="stick"><i></i></div>
+<button id="jump">跳跃</button>
+<dialog>
+  <button id="close" aria-label="关闭">×</button>
+  <h2></h2>
+  <section id="guide">
+    <canvas id="atlas" width="1200" height="1200"></canvas>
+    <div id="logbook">
+    <div id="chimeRoute"></div>
+    <p id="chartHint">点名字查看线索，见面后可追踪伙伴。</p>
+    <div id="list"></div>
+    <button id="souvenir" disabled>见到全部伙伴后解锁海湾合照</button>
+    <small>金色圆点是贝壳，可以带回家摆放。</small>
+    </div>
+  </section>
+  <section id="post">
+    <canvas id="card" width="1500" height="1040"></canvas>
+    <div id="stamps"></div>
+    <button id="keep">保存明信片</button>
+  </section>
+  <section id="pause">
+    <p>找齐 12 位伙伴，收集 20 枚金贝壳。<br>去面包房尝蜂蜜饼干，到红邮筒领取伙伴明信片。<br>走进海里就能游泳，靠墙长按跳跃可以爬上屋顶。<br>按 C 坐下，Q 回正视角，P 拍照，M 打开地图。</p>
+    <button id="resume">继续探索</button>
+    <button id="home">回到码头</button>
+    <button id="audio">音效开</button>
+    <a href="./home.html">回家</a>
+    <a href="./">回奇妙房间</a>
+  </section>
+</dialog>
+<script type="module" src="./bay.js"></script>
+</body></html>

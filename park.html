@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>萌萌的玩具游乐场</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./park.css">
+<body>
+<header><button id="book"><span>萌萌的玩具游乐场</span><strong id="score"></strong></button></header>
+<nav><button id="map">导览图</button><a href="./home.html">回家</a><a href="./">闯关</a></nav>
+<button id="viewPhoto" hidden>看夕阳合照</button>
+<a id="meetUp" href="./home.html#wheel" hidden>回家邀伙伴看夕阳</a>
+<output id="notice"></output>
+<div id="compass" hidden><b>➤</b><span></span></div>
+<button id="action" hidden></button>
+<footer><kbd>WASD</kbd> 移动　<kbd>空格</kbd> 连按二段跳　<kbd>Shift</kbd> 翻滚　<kbd>E</kbd> 互动　拖动视角</footer>
+<div id="pad"><i></i></div><button id="roll">翻滚</button><button id="jump">跳跃</button>
+<dialog>
+  <section id="souvenir" hidden>
+    <h2>摩天轮的约定</h2>
+    <img id="sunsetPrint" alt="在摩天轮顶端一起看日落的合照">
+    <p id="photoText"></p>
+    <button id="keepPlaying">继续玩</button>
+    <a href="./home.html#wheel" id="framePhoto">回家挂合照</a>
+  </section>
+  <section id="parkMap">
+  <h2>游乐场导览</h2>
+  <div id="guide"></div>
+  <p id="tip"></p>
+  <p class="reward">点设施看玩法。每枚印章送一件纪念品，回家打开背包就能摆放。</p>
+  <button id="back">回到广场</button> <button id="close">继续玩</button>
+  </section>
+</dialog>
+<script type="module" src="./park.js"></script>
+</body></html>

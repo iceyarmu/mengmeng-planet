@@ -1,0 +1,356 @@
+import * as T from 'three'
+import {group,box,ball,disc,paint} from './art.js'
+import {pieces} from './home-furniture.js'
+import {createLayout,size} from './home-layout.js'
+
+const oak=0xc67a3e, cream=0xffedc9, gold=0xffb624, coral=0xee554b
+const teal=0x289b9b, navy=0x254065, mint=0x7eddb7, ink=0x382631
+
+function cone(parent,color,x,y,z,r,h){
+  const mesh=new T.Mesh(new T.ConeGeometry(r,h,12),new T.MeshStandardMaterial({color}))
+  mesh.position.set(x,y,z)
+  parent.add(mesh)
+}
+
+function wheel(root){
+  for(const s of [-1,1])box(root,gold,s*.09,.18,0,.04,.42,.04).rotation.z=s*.44
+  const ring=group(root,0,.38,.04)
+  for(let i=0;i<8;i++){
+    const arm=group(ring)
+    arm.rotation.z=i*Math.PI/4
+    box(arm,cream,0,.125,0,.021,.25,.021,0)
+    box(arm,cream,.088,.213,0,.193,.022,.022,0).rotation.z=-Math.PI/8
+    ball(arm,[coral,mint,gold,0x65b1ec][i%4],0,.25,.023,.063)
+  }
+  ball(ring,gold,0,0,.03,.064)
+  return time=>ring.rotation.z=time*.4
+}
+
+function carousel(root){
+  disc(root,coral,0,.044,0,.255,.088)
+  disc(root,gold,0,.281,0,.034,.47)
+  cone(root,coral,0,.535,0,.287,.18)
+  disc(root,cream,0,.447,0,.276,.045)
+  ball(root,gold,0,.635,0,.05)
+  const spinner=group(root)
+  for(let i=0;i<3;i++){
+    const horse=group(spinner)
+    horse.rotation.y=i*Math.PI*2/3
+    disc(horse,gold,0,.26,.17,.014,.36)
+    const color=[mint,cream,0x80ccfa][i]
+    ball(horse,color,0,.233,.17,.105,.06,.055)
+    ball(horse,color,.081,.29,.17,.053,.073,.05)
+  }
+  return time=>spinner.rotation.y=time*.79
+}
+
+function train(root){
+  box(root,teal,-.015,.187,0,.486,.192,.219)
+  box(root,coral,-.14,.34,0,.234,.23,.22)
+  box(root,cream,-.14,.36,.115,.146,.125,.022)
+  box(root,navy,-.14,.469,0,.293,.056,.279)
+  disc(root,navy,.14,.33,0,.056,.164)
+  ball(root,cream,.154,.47,0,.048)
+  ball(root,cream,.101,.552,0,.06)
+  for(const x of [-.156,0,.156])disc(root,gold,x,.073,.111,.075,.072).rotation.x=Math.PI/2
+}
+
+function car(root){
+  box(root,coral,0,.181,0,.572,.178,.25,.08)
+  box(root,0x96deed,-.052,.276,0,.31,.194,.219,.08)
+  box(root,cream,-.052,.38,0,.215,.045,.201)
+  for(const x of [-.168,.168]){
+    disc(root,navy,x,.093,.089,.094,.118).rotation.x=Math.PI/2
+    disc(root,cream,x,.093,.154,.05,.02).rotation.x=Math.PI/2
+  }
+  box(root,cream,0,.191,.122,.064,.151,.028)
+  ball(root,gold,.27,.193,.056,.048)
+}
+
+function slide(root){
+  for(const side of [-1,1])box(root,teal,-.196,.26,side*.097,.039,.52,.039)
+  for(let i=1;i<5;i++)box(root,teal,-.196,i*.094,0,.024,.04,.179)
+  box(root,gold,0,.232,0,.57,.061,.23).rotation.z=-.79
+  box(root,gold,.235,.04,0,.145,.063,.23)
+  for(const side of [-1,1])box(root,coral,0,.276,side*.113,.572,.072,.033).rotation.z=-.79
+}
+
+function trampoline(root){
+  for(const x of [-.168,.168])disc(root,teal,x,.076,0,.035,.151)
+  disc(root,coral,0,.164,0,.264,.081)
+  disc(root,navy,0,.208,0,.208,.02)
+  const toy=group(root)
+  ball(toy,gold,0,0,0,.11)
+  disc(toy,cream,0,0,0,.114,.04)
+  return time=>toy.position.y=.316+.233*Math.abs(Math.sin(time*2.5))
+}
+
+function balloon(root){
+  box(root,oak,0,.063,0,.188,.126,.161)
+  for(const s of [-1,1])box(root,cream,s*.082,.177,0,.018,.202,.018).rotation.z=-s*.22
+  ball(root,coral,0,.446,0,.218,.25,.201)
+  ball(root,gold,0,.446,0,.106,.26,.211)
+}
+
+function castle(root){
+  box(root,cream,0,.153,0,.493,.306,.211)
+  box(root,navy,0,.1,.104,.113,.224,.035,.055)
+  for(const x of [-.199,0,.199]){
+    const height=x===0?.445:.316
+    disc(root,x===0?cream:gold,x,height/2,x===0?-.062:.072,.094,height)
+    cone(root,x===0?coral:teal,x,height+.1,x===0?-.062:.072,.134,.218)
+  }
+}
+
+function duck(root){
+  ball(root,gold,-.035,.171,0,.248,.171,.173)
+  ball(root,gold,.09,.395,0,.159)
+  ball(root,coral,.238,.354,.032,.078,.039,.088)
+  ball(root,ink,.146,.417,.143,.027)
+  ball(root,0xffcf48,-.119,.189,.124,.137,.076,.058).rotation.z=-.33
+}
+
+function shellMesh(parent,capacity){
+  const ribs=new T.InstancedMesh(new T.SphereGeometry(1,12,8),
+    new T.MeshStandardMaterial({emissive:0x612500}),capacity*8)
+  parent.add(ribs)
+  for(let i=0;i<ribs.count;i++)ribs.setColorAt(i,new T.Color(i%2?gold:0xffec72))
+  ribs.count=0
+  return ribs
+}
+function addShell(ribs,x,y){
+  const lobe=new T.Object3D()
+  for(let j=-3;j<=3;j++){
+    const angle=j*.31
+    lobe.position.set(x+.15*Math.sin(angle),y+.15*Math.cos(angle),0)
+    lobe.rotation.z=-angle
+    lobe.scale.set(.06,.161,.064)
+    lobe.updateMatrix()
+    ribs.setMatrixAt(ribs.count++,lobe.matrix)
+  }
+  lobe.position.set(x,y-.056,0)
+  lobe.rotation.z=0
+  lobe.scale.set(.109,.049,.061)
+  lobe.updateMatrix()
+  ribs.setMatrixAt(ribs.count++,lobe.matrix)
+}
+
+// Keep the park's stamp order. Two lower tiers hold the bay's numbered shells.
+const souvenirs=[wheel,carousel,train,car,slide,trampoline,balloon,castle,duck]
+function cabinet(room){
+  const shelf=group(room,-5.84,2.29,1.1)
+  shelf.rotation.y=Math.PI/2
+  box(shelf,0x287375,0,1.04,0,6.34,2.08,.094)
+  for(const x of [-3.16,3.16])box(shelf,oak,x,1.04,.244,.101,2.12,.59)
+  for(const y of [0,.59,1.18,2.09]){
+    box(shelf,oak,0,y,.271,6.51,.095,.638)
+    box(shelf,cream,0,y,.596,6.37,.038,.018)
+  }
+  // Use a single draw call for all 160 lobes when every shell is displayed.
+  const ribs=shellMesh(shelf,20)
+  ribs.position.z=.32
+  function sync(items){
+    ribs.count=0
+    for(let i=0;i<20;i++){
+      if(items.has('shell-'+i))addShell(ribs,(i%10-4.5)*.614,.151+Math.floor(i/10)*.59)
+    }
+    ribs.instanceMatrix.needsUpdate=true
+    ribs.computeBoundingSphere()
+  }
+  return {shelf,sync}
+}
+
+function bearClock(root){
+  const fur=0x935236
+  for(const s of [-1,1]){
+    ball(root,fur,s*.425,.387,0,.224,.224,.116)
+    ball(root,0xe99276,s*.425,.387,.066,.143,.143,.064)
+  }
+  disc(root,fur,0,0,0,.587,.196).rotation.x=Math.PI/2
+  disc(root,gold,0,0,.11,.495,.04).rotation.x=Math.PI/2
+  disc(root,cream,0,0,.13,.461,.036).rotation.x=Math.PI/2
+  for(let i=0;i<12;i++){
+    const tick=group(root)
+    tick.rotation.z=i*Math.PI/6
+    box(tick,navy,0,.389,.154,.032,i%3===0?.102:.049,.021)
+  }
+  const hour=group(root),minute=group(root)
+  box(hour,navy,0,.098,.173,.057,.237,.036)
+  box(minute,coral,0,.142,.206,.037,.344,.036)
+  ball(root,fur,0,0,.226,.049)
+  let lastMinute
+  return ()=>{
+    const currentMinute=Math.floor(Date.now()/60000)
+    if(currentMinute===lastMinute)return
+    lastMinute=currentMinute
+    // The home HUD shows Beijing time, regardless of browser time zone.
+    const beijingMinutes=(currentMinute+8*60)%720
+    minute.rotation.z=-Math.PI*(beijingMinutes%60)/30
+    hour.rotation.z=-Math.PI*beijingMinutes/360
+  }
+}
+
+function starLamp(root){
+  disc(root,teal,0,.061,0,.324,.122)
+  disc(root,gold,0,.152,0,.057,.204)
+  const shape=new T.Shape()
+  for(let i=0;i<10;i++){
+    const radius=i%2?.225:.424
+    const x=radius*Math.sin(i*Math.PI/5),y=radius*Math.cos(i*Math.PI/5)
+    if(i===0)shape.moveTo(x,y)
+    else shape.lineTo(x,y)
+  }
+  shape.closePath()
+  const glow=new T.MeshStandardMaterial({color:0xffdc68,emissive:0xff9224})
+  const star=new T.Mesh(new T.ExtrudeGeometry(shape,{
+    depth:.13,bevelThickness:.068,bevelSize:.05,bevelSegments:4
+  }),glow)
+  star.position.set(0,.548,-.065)
+  root.add(star)
+  for(const side of [-1,1]){
+    ball(root,ink,side*.104,.551,.134,.024,.035,.014)
+    ball(root,coral,side*.155,.501,.134,.035,.017,.014)
+  }
+  const light=new T.PointLight(0xffbb51,1,2.5)
+  light.position.set(0,.57,.27)
+  root.add(light)
+  return time=>{
+    glow.emissiveIntensity=.75+.18*Math.sin(time*2)
+    light.intensity=glow.emissiveIntensity*1.6
+  }
+}
+
+function whaleRug(root){
+  const map=paint(c=>{
+    function oval(color,x,y,w,h,angle=0){
+      c.fillStyle=color
+      c.beginPath()
+      c.ellipse(x,y,w,h,angle,0,Math.PI*2)
+      c.fill()
+    }
+    oval('#fff1d1',256,256,255,255)
+    oval('#479ba5',256,256,245,245)
+    c.lineWidth=4
+    c.setLineDash([9,10])
+    c.strokeStyle='#fbe4a2'
+    c.beginPath()
+    c.arc(256,256,231,0,Math.PI*2)
+    c.stroke()
+    oval('#91dccf',256,256,215,215)
+    const blue='#386397'
+    for(const x of [117,159,205,251,297,343,389])oval('#fff6de',x,379,24,11)
+    oval(blue,233,270,119,88)
+    oval(blue,320,284,68,36,-.5)
+    oval(blue,395,218,46,20,-.87)
+    oval(blue,354,215,44,20,1.12)
+    oval('#fff2ce',218,323,88,34,.09)
+    oval('#21304c',160,255,10,12)
+    oval('#ffffff',158,251,4,4)
+    oval('#f78d84',188,278,14,9)
+    oval('#5a8dd2',277,309,43,21,.45)
+    for(const side of [-1,1])oval('#fff8e9',223+side*27,134,13,33,side*.87)
+    oval('#fff8e9',223,94,9,21)
+    for(const [x,y,r] of [[106,190,12],[130,149,7],[324,137,12],[385,316,13],[419,280,6]]){
+      oval('#fef7ed',x,y,r,r)
+      oval('#74d2cc',x,y,r*.66,r*.66)
+    }
+  })
+  const rug=new T.Mesh(new T.PlaneGeometry(5.22,4.78),new T.MeshStandardMaterial({map,alphaTest:.5}))
+  rug.receiveShadow=true
+  rug.rotation.x=-Math.PI/2
+  root.add(rug)
+}
+
+function flowers(root){
+  ball(root,teal,0,.22,0,.242,.234,.242)
+  disc(root,teal,0,.419,0,.127,.212)
+  disc(root,cream,0,.486,0,.149,.059)
+  for(let i=-1;i<=1;i++){
+    const stem=group(root,0,.51,0)
+    stem.rotation.z=-i*.45
+    stem.rotation.y=i*.346
+    const h=i===0?.738:.497
+    disc(stem,0x599145,0,h/2,0,.019,h)
+    ball(stem,0x7eb940,i*.08,.172,0,.061,.142,.031).rotation.z=-i*.821
+    const bloom=group(stem,0,h,0)
+    bloom.rotation.x=-.35
+    for(let j=0;j<9;j++){
+      const petal=group(bloom)
+      petal.rotation.z=2*Math.PI*j/9
+      ball(petal,j%2?gold:0xffd746,0,.157,0,.061,.089,.027)
+    }
+    ball(bloom,0x8d4728,0,0,.037,.117,.117,.047)
+  }
+}
+
+export function createDecor(interiors,world){
+  const [living,bedroom,kitchen]=interiors
+  const layout=createLayout(world)
+  const {shelf,sync:syncShells}=cabinet(living)
+  const slots=new Map()
+  function slot(id,parent,x,y,z,build){
+    const node=new T.Group()
+    node.position.set(x,y,z)
+    node.name=id
+    if(!id.startsWith('park-'))node.userData.itemId=id
+    slots.set(id,{node,parent,build})
+  }
+  souvenirs.forEach((build,i)=>slot('park-'+i,shelf,(i-4)*.684,1.231,.314,build))
+  slot('lamp',bedroom,1.7,1.16,-4,starLamp)
+  slots.get('lamp').node.userData.keepsake='lamp'
+  slot('clock',living,-4.32,3.76,-4.74,bearClock)
+  slot('flowers',kitchen,4.73,1.07,3.3,flowers)
+  for(const [id,p] of Object.entries(pieces)){
+    slot(id,interiors[p.room],p.x,id==='rug'?.045:0,p.z,p.build??whaleRug)
+  }
+  living.userData.cutDecor=camera=>{
+    shelf.visible=camera.x>-6
+    slots.get('clock').node.visible=camera.z>-5
+  }
+  const shell=new T.Group()
+  addShell(shellMesh(shell,1),0,0)
+  function model(id){
+    if(id==='shell'||id.startsWith('shell-'))return shell
+    const slot=slots.get(id)
+    if(slot.build){
+      slot.animate=slot.build(slot.node)
+      slot.animate?.(1.1)
+      slot.build=null
+    }
+    return slot.node
+  }
+  function sync(displayed,design){
+    const items=new Set(displayed)
+    layout.sync(items,design)
+    syncShells(items)
+    for(const [id,slot] of slots){
+      const {node}=slot
+      if(!items.has(id)){
+        node.removeFromParent()
+        continue
+      }
+      if(pieces[id]){
+        const {room,x,z,r}=layout.placement(id)
+        node.position.set(x,node.position.y,z)
+        node.rotation.y=r*Math.PI/2
+        slot.parent=interiors[room]
+      }
+      if(node.parent!==slot.parent)slot.parent.add(model(id))
+    }
+  }
+  function shot(id){
+    if(!pieces[id])return
+    const {room,x,z,r}=layout.placement(id)
+    const offset=interiors[room].position
+    const {w,h,d}=pieces[id]
+    const span=Math.max(w,d,h)*1.41
+    return {at:[offset.x+x,h*.5,offset.z+z],yaw:r*Math.PI/2+.12,pitch:id==='rug'?1.39:.44,
+      w:span,h:span}
+  }
+  function update(time){
+    for(const {node,animate} of slots.values()){
+      if(node.parent)animate?.(time)
+    }
+  }
+  return {sync,update,model,shot,size,placement:layout.placement,canPlace:layout.canPlace}
+}

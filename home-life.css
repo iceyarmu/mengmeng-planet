@@ -1,0 +1,25 @@
+#homeTools{position:fixed;top:94px;left:22px;display:flex;align-items:center;gap:9px;z-index:2}
+#homeTools button{font-size:14px;padding:9px 15px}
+#daily{display:flex;gap:8px;align-items:center}
+#daily span{display:grid;gap:4px;width:44px;background:linear-gradient(#e5d3b2 5px,transparent 5px 9px,#e5d3b2 9px)}
+#daily i{height:5px;border-radius:4px;background:#db702e}
+#daily #energyBar{background:#147c78}
+#design{background:#ffe5ae}
+#album{background:#cef0ea}
+body:is(.telling,.viewing,.editing,.family-time) #homeTools,body:is(.editing,.family-time)>:is(header,nav,#notice,#actions,#stick,footer,#thoughts){display:none}
+#occasion:not([hidden]){position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:25px;pointer-events:none}
+#occasion strong{color:white;background:#55372dd9;padding:10px 18px;border-radius:24px}
+#occasion button{pointer-events:auto}
+@media(max-width:970px),(pointer:coarse){
+ #homeTools{top:135px;left:12px;flex-direction:column;align-items:start;gap:8px}
+ #homeTools button{font-size:12px;padding:7px 11px}
+ #daily span{width:26px}
+ #notice{max-width:74vw;min-width:0;top:auto;bottom:181px;width:max-content}
+}
+@media(max-width:760px),(pointer:coarse){
+ #homeTools{top:117px;left:8px}
+}
+@media(max-height:490px){
+ #homeTools{left:auto;right:10px;top:80px;flex-direction:row}
+ #daily span{display:none}
+}

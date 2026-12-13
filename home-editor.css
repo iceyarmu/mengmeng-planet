@@ -1,0 +1,50 @@
+#editor{position:fixed;inset:0;pointer-events:none;z-index:4;font-size:14px;color:var(--ink)}
+#editor button{font:inherit;pointer-events:auto;background:#ffe7b6;border:none;box-shadow:none;padding:10px 12px;border-radius:14px;white-space:nowrap}
+#editor button:disabled{opacity:.55;cursor:default}
+#editor button[aria-pressed=true],#editor .confirm{background:var(--blue);color:white}
+#editor .strip{display:flex;align-items:center;gap:6px}
+#editor .paper{background:var(--paper);border:2px solid #fffefa;box-shadow:var(--shadow);padding:7px;border-radius:23px;pointer-events:auto}
+#editor .top{position:absolute;top:15px;left:50%;transform:translateX(-50%);white-space:nowrap;justify-content:center}
+#editor .top b{padding:0 10px}
+#editor .top strong{background:#ffd77b;padding:6px 12px;border-radius:17px}
+#editor .panel{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);width:min(820px,97%);padding:10px 12px}
+#editor .stamp{width:52px;height:50px;display:block;margin:0 auto 4px;object-fit:contain;border-radius:10px}
+#editor .tiles{display:flex;align-items:stretch;overflow-x:auto;padding:7px 0;gap:6px;overscroll-behavior:contain;scrollbar-width:thin}
+#editor .tiles button{flex:1 0 75px;padding:6px;font-size:12px}
+#editor .tiles button small{font-size:11px;display:block;margin-top:3px;font-weight:500}
+#editor .tiles .sample{flex-basis:63px}
+#editor .tabs button{padding:7px 14px}
+#editor .tabs .undo{margin-left:auto;background:transparent}
+#editor .tiles button:not([aria-pressed=true]){background:#f8e8c8}
+#editor .status{font-size:13px;padding:3px 4px;flex:1}
+#editor .status.bad{color:#b23522}
+#editor .actions{min-height:35px}
+#editor .actions button{font-size:13px;padding:8px 12px}
+#editor .sample .stamp{background:var(--tint);border:2px solid #fff8}
+#editor .sample.wall .stamp{background:radial-gradient(circle,#fff8 16%,transparent 17%) center/13px 13px,var(--tint)}
+#editor .sample.wood .stamp{background:repeating-linear-gradient(#62371945 0 1px,transparent 1px 11px),var(--tint)}
+#editor .sample.tile .stamp{background:conic-gradient(#fff8 25%,transparent 0 50%,#fff8 0 75%,transparent 0) center/26px 26px,var(--tint)}
+@media (max-width:660px),(max-height:620px){
+ #editor{font-size:12px}
+ #editor .top{top:7px;gap:4px}
+ #editor .top b{display:none}
+ #editor .top strong,#editor button,#editor .tabs button,#editor .actions button{font-size:12px;padding:7px 8px}
+ #editor .paper{padding:5px;border-radius:18px}
+ #editor .panel{bottom:7px}
+ #editor .tiles{padding:5px 0;gap:4px}
+ #editor .tiles button{flex-basis:68px;padding:4px}
+ #editor .stamp{height:36px;width:40px}
+ #editor .status{font-size:12px}
+}
+@media(max-width:380px){
+ #editor .top{gap:2px}
+ #editor .top button,#editor .top strong{padding:7px 5px}
+}
+@media (max-height:540px) and (orientation:landscape){
+ #editor .panel{top:58px;bottom:auto;right:7px;left:auto;transform:none;width:235px;max-height:calc(100% - 65px);display:flex;flex-direction:column}
+ #editor .tiles{display:grid;grid-template-columns:repeat(3,1fr);overflow-y:auto}
+ #editor .tabs,#editor .actions{gap:3px;flex-wrap:wrap}
+ #editor .tabs button{padding:6px}
+ #editor .actions .status{flex-basis:100%}
+ #editor .actions button{flex:1}
+}
