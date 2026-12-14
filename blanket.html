@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>被子下面的王国 · 萌萌的奇妙冒险</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none}
+body{margin:0;background:#1f1c3d;color:#fff7e8;font:600 15px/1.6 system-ui,"Microsoft YaHei",sans-serif;overflow:hidden}
+canvas{display:block}
+button,a,.pill,#line,#reticle{
+  color:inherit;
+  background:#221d46d8;
+  border:1px solid #ffe9b842;
+  border-radius:22px;
+  padding:8px 15px;
+  font:inherit;
+  text-decoration:none;
+  cursor:pointer;
+  backdrop-filter:blur(12px);
+  box-shadow:0 4px 16px #0f0a2448;
+}
+button:hover,a:hover,.gold,#use{background:#ffd98e;color:#352046;border-color:#fff5d6}
+header,footer,#intro,#line,#use,#pad,#moves,#reticle{position:fixed}
+header{
+  top:14px;left:2.5%;right:2.5%;
+  display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;
+  pointer-events:none;
+}
+header>*{pointer-events:auto}
+#zoneCard{
+  margin-right:auto;
+  cursor:default;
+  padding:9px 16px;
+  max-width:min(420px,64vw);
+}
+#zoneCard small{display:block;color:#ffcf87;font-size:12px;letter-spacing:1.2px}
+#zoneCard #zoneName{font-size:16px;color:#fff9eb}
+#zoneCard #zoneSub{display:block;font-size:12px;color:#d6ccff;font-weight:500}
+#zoneCard #goal{display:block;font-size:12px;color:#ffe69b;margin-top:2px}
+#stars{cursor:default;color:#ffe084;white-space:nowrap}
+#ballBadge{cursor:default;color:#9cf0ff;white-space:nowrap}
+header a,header button{white-space:nowrap}
+#intro{
+  bottom:12%;left:50%;transform:translateX(-50%);
+  width:min(620px,92vw);text-align:center;
+  text-shadow:0 3px 16px #0c0720;
+}
+#intro small{display:block;color:#ffd791;letter-spacing:2.4px;font-size:13px}
+h1{font:700 clamp(34px,6vw,68px) serif;letter-spacing:.14em;margin:10px 0 12px}
+#intro p{margin:0 0 22px;color:#ebe3ff;font-weight:500;font-size:14px}
+#intro button,#intro a{display:inline-block;margin:4px 6px;padding:10px 22px}
+footer{
+  bottom:12px;left:50%;transform:translateX(-50%);
+  width:96%;text-align:center;font-size:13px;color:#efe9ffdd;
+  text-shadow:0 1px 6px #0d0822;pointer-events:none;
+}
+kbd{
+  display:inline-block;padding:1px 7px;margin:0 2px;
+  border-radius:7px;background:#3a2f6bdd;border:1px solid #ffe7b848;
+  font:700 12px system-ui;color:#fff6dc;
+}
+#line{
+  left:50%;bottom:20%;transform:translateX(-50%);
+  max-width:90vw;width:max-content;text-align:center;
+  pointer-events:none;background:#261f4ee8;color:#fff8e6;
+}
+#use{
+  left:50%;bottom:10%;transform:translateX(-50%);
+  white-space:nowrap;font-weight:700;padding:10px 20px;
+}
+#reticle{
+  transform:translate(-50%,-100%);
+  pointer-events:none;
+  padding:5px 12px;font-size:12px;
+  background:#281e54e6;border:2px solid #ffe28c;color:#fff8dc;
+  white-space:nowrap;
+  animation:pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse{
+  0%,100%{transform:translate(-50%,-105%) scale(1)}
+  50%{transform:translate(-50%,-115%) scale(1.06)}
+}
+#pad,#moves{display:none;bottom:22px}
+#pad{
+  left:18px;width:112px;height:112px;border-radius:50%;
+  background:#ffffff24;border:1px solid #fff7;place-items:center;
+}
+#pad i{width:44px;height:44px;border-radius:50%;background:#fff9}
+#moves{right:14px;display:none;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:190px}
+#moves button{padding:13px 15px;border-radius:50%;min-width:56px;min-height:56px;font-size:14px}
+#moves button.active{background:#9cf0ff;color:#231845;border-color:#fff}
+dialog{
+  background:#251f4a;color:#fff8e8;
+  border:1px solid #ffe4ad5c;border-radius:26px;
+  width:min(450px,94vw);padding:24px;text-align:center;
+  touch-action:pan-y;
+}
+dialog::backdrop{background:#0d092180;backdrop-filter:blur(4px)}
+dialog h2{margin:4px 0 10px;color:#ffe29b}
+dialog p{white-space:pre-line;font-weight:500;font-size:14px;color:#ece5ff;line-height:1.7}
+dialog .btns{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:16px}
+[hidden]{display:none!important}
+@media(pointer:coarse),(max-width:820px){
+  #pad{display:grid}
+  #moves{display:flex}
+  footer{display:none}
+  #use{bottom:154px}
+  #line{bottom:auto;top:24%}
+  header{font-size:12px;gap:5px}
+  header>*{padding:6px 10px}
+  #zoneCard{max-width:60vw;padding:6px 10px}
+  #zoneCard #zoneName{font-size:14px}
+  #zoneCard #zoneSub{display:none}
+}
+@media(max-height:520px){
+  #use{bottom:18px}
+  #line{top:auto;bottom:78px;max-width:52vw}
+  dialog{padding:14px}
+}
+</style>
+<body>
+<div id="intro">
+  <small>萌萌的奇妙冒险　/　第二章</small>
+  <h1>被子下面的王国</h1>
+  <p>枕头山脉 · 被窝隧道 · 巨人的翻身 · 漂浮的梦 · 噩梦泡泡<br>新能力：缩成毛绒球 &amp; 随时可用的魔法帽绳</p>
+  <button class="gold" id="start">钻进软绵绵的梦境</button>
+  <a href="./adventure.html">回第一章</a>
+  <a href="./home.html">回家</a>
+</div>
+
+<section hidden id="hud">
+  <header>
+    <div id="zoneCard" class="pill">
+      <small>第二章 · 被子下面的王国</small>
+      <strong id="zoneName">暖灯床边</strong>
+      <span id="zoneSub">自由探索卧室梦境</span>
+      <span id="goal">寻找并救出被泡泡困住的宝宝熊</span>
+    </div>
+    <div id="stars" class="pill">★ 0/3</div>
+    <div id="ballBadge" class="pill">小熊</div>
+    <button id="mute" title="开关音效">🔊</button>
+    <button id="help">地图 / 提示</button>
+    <a href="./home.html">回家</a>
+  </header>
+  <footer>
+    <kbd>WASD</kbd> 移动 · <kbd>空格</kbd> 跳跃/低重力滑翔 · <kbd>Shift</kbd> 缩成毛绒球 · <kbd>F</kbd> / 右键 魔法帽绳 · <kbd>E</kbd> 互动 · 拖动转视角
+  </footer>
+  <div id="pad"><i></i></div>
+  <div id="moves">
+    <button id="ballBtn">缩球</button>
+    <button id="stringBtn">帽绳</button>
+    <button id="jump">跳</button>
+  </div>
+  <button hidden id="use"></button>
+</section>
+
+<div hidden id="reticle"><span id="reticleLabel">F · 魔法帽绳</span></div>
+<div hidden id="line"></div>
+
+<dialog>
+  <h2></h2>
+  <p></p>
+  <div class="btns"></div>
+</dialog>
+
+<script type="module" src="./blanket.js"></script>
+</body>
+</html>

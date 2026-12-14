@@ -222,7 +222,7 @@ function startRace(){
 dialog.oncancel=e=>{if(phase==='end')e.preventDefault()}
 function ending(){
   phase='end';$('hud').hidden=true;$('line').hidden=true
-  popup('第一章　午夜客厅','毛线把小家伙缠成了一个蝴蝶结。\n小笨笨打了个哈欠，靠着萌萌睡着了。\n被窝里，悄悄亮起一颗星。\n\n'+(state.photo?'♥ 收藏了全家福':'还有一张照片藏在窗边'),[['再玩一次',reset],['回家',()=>location.href='./home.html']])
+  popup('第一章　午夜客厅','毛线把小家伙缠成了一个蝴蝶结。\n小笨笨打了个哈欠，靠着萌萌睡着了。\n被窝里，悄悄亮起一颗星。\n\n'+(state.photo?'♥ 收藏了全家福':'还有一张照片藏在窗边'),[['前往第二章 · 被子下面的王国',()=>location.href='./blanket.html'],['再玩一次',reset],['回家',()=>location.href='./home.html']])
 }
 function race(dt,moving){
   const b=bot.position

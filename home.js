@@ -126,7 +126,8 @@ function map(){
     rooms[i].name,places[id].label,()=>visit(places[id])
   ])
   choices.push(['电视','奇妙房间 · 40 关',()=>visit(places.tv)],['大门','游乐场 · 海湾',()=>visit(places.door)])
-  choices.push(['午夜客厅','萌萌的奇妙冒险 · 第一章','./adventure.html','primary wide'])
+  choices.push(['午夜客厅','萌萌的奇妙冒险 · 第一章','./adventure.html','wide'])
+  choices.push(['被子下面的王国','萌萌的奇妙冒险 · 第二章','./blanket.html','primary wide'])
   panel('萌萌的家',choices,'选一个地方，小熊会自己走过去。')
 }
 ui('map').onclick=map
@@ -199,7 +200,10 @@ function destination(id){
     ['玩具游乐场','盖章领纪念品','./park.html'],
     ['萌萌的海湾','游泳、找金贝壳','./bay.html']
   ]:[['萌萌的奇妙房间','挑战 40 关，赚星星','./','primary wide']]
-  if(!door)routes.push(['午夜客厅','萌萌的奇妙冒险 · 第一章','./adventure.html','wide'])
+  if(!door){
+    routes.push(['午夜客厅','萌萌的奇妙冒险 · 第一章','./adventure.html','wide'])
+    routes.push(['被子下面的王国','萌萌的奇妙冒险 · 第二章','./blanket.html','primary wide'])
+  }
   routes.push(['选择同行伙伴',travelLabel(),()=>team(id),'wide'])
   panel(door?'今天去哪儿玩？':'客厅电视',routes)
 }
