@@ -128,7 +128,8 @@ const adventureChapters=[
   ['04 · 浴室大航海','吸水变重 · 小黄鸭号','./bath.html','mengmeng.bath.v1',s=>!!s?.plugged],
   ['05 · 书桌上的魔法世界','画桥变立体 · 2D 画本','./desk.html','mengmeng.desk.v1',s=>!!s?.bossDefeated],
   ['06 · 玩具箱大作战','切换伙伴 · 火车纸飞机','./toybox.html','mengmeng.toybox.v1',s=>!!s?.bossDefeated],
-  ['07 · 阳台上的微型森林','蜗牛快递 · 蒲公英滑翔','./balcony.html','mengmeng.balcony.v1',s=>!!s?.stormCleared]
+  ['07 · 阳台上的微型森林','蜗牛快递 · 蒲公英滑翔','./balcony.html','mengmeng.balcony.v1',s=>!!s?.stormCleared],
+  ['08 · 凌晨五点的最后冒险','时间暂停 · 终章日出','./dawn.html','mengmeng.dawn.v1',s=>!!s?.finaleDone]
 ]
 function chapterCleared(key,check){
   try{return check(JSON.parse(localStorage.getItem(key)))}catch{return false}
@@ -146,7 +147,7 @@ function map(){
     rooms[i].name,places[id].label,()=>visit(places[id])
   ])
   choices.push(['电视','奇妙房间 · 40 关',()=>visit(places.tv)],['大门','游乐场 · 海湾',()=>visit(places.door)])
-  choices.push(['奇妙冒险 · 章节目录','第 1–7 章自由选择',adventures,'primary wide'])
+  choices.push(['奇妙冒险 · 章节目录','全 8 章完整版自由选择',adventures,'primary wide'])
   panel('萌萌的家',choices,'选一个地方，小熊会自己走过去。')
 }
 ui('map').onclick=map
@@ -220,7 +221,7 @@ function destination(id){
     ['萌萌的海湾','游泳、找金贝壳','./bay.html']
   ]:[['萌萌的奇妙房间','挑战 40 关，赚星星','./','primary wide']]
   if(!door){
-    routes.push(['奇妙冒险 · 章节目录','第 1–7 章 · 最新：阳台上的微型森林',adventures,'primary wide'])
+    routes.push(['奇妙冒险 · 章节目录','全 8 章完结 · 终章：凌晨五点的最后冒险',adventures,'primary wide'])
   }
   routes.push(['选择同行伙伴',travelLabel(),()=>team(id),'wide'])
   panel(door?'今天去哪儿玩？':'客厅电视',routes)

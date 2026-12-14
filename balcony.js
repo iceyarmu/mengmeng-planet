@@ -357,7 +357,8 @@ function showEndingModal(){
       ?'⭐ 森林探险大师（晨露 '+state.dewdrops.length+'/3 · 彩蛋 '+state.toys.length+'/4）　✓'
       :'☆ 森林探险大师（晨露 '+state.dewdrops.length+'/3 · 彩蛋 '+state.toys.length+'/4）')
   popup('第七章 · 阳台上的微型森林',summary,[
-    ['继续留在彩虹阳台玩',()=>{phase='play';$('hud').hidden=false;updateHud()},true],
+    ['前往第八章 · 凌晨五点的最后冒险',()=>location.href='./dawn.html',true],
+    ['继续留在彩虹阳台玩',()=>{phase='play';$('hud').hidden=false;updateHud()}],
     ['回萌萌的家',()=>location.href='./home.html'],
     ['回第六章',()=>location.href='./toybox.html'],
     ['再玩一次',resetChapter]
