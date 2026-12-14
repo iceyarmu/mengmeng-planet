@@ -460,7 +460,8 @@ function showEndingModal(){
       ?'⭐ 玩具大师（发条齿轮 '+state.gears.length+'/3 · 彩蛋 '+state.toys.length+'/4）　✓'
       :'☆ 玩具大师（发条齿轮 '+state.gears.length+'/3 · 彩蛋 '+state.toys.length+'/4）')
   popup('第六章 · 玩具箱大作战',summary,[
-    ['继续留在玩具房玩',()=>{phase='play';$('hud').hidden=false;updateHud()},true],
+    ['前往第七章 · 阳台上的微型森林',()=>location.href='./balcony.html',true],
+    ['继续留在玩具房玩',()=>{phase='play';$('hud').hidden=false;updateHud()}],
     ['回萌萌的家',()=>location.href='./home.html'],
     ['回第五章',()=>location.href='./desk.html'],
     ['再玩一次',resetChapter]
