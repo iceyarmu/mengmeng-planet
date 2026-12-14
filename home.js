@@ -121,13 +121,28 @@ function panel(title,options,info=''){
   }
   if(!dialog.open)dialog.showModal()
 }
+const adventureChapters=[
+  ['01 · 午夜客厅','客厅探险 · 扫地机器人','./adventure.html','mengmeng.midnight.v1',s=>s?.step>=7],
+  ['02 · 被子下面的王国','缩球弹跳 · 噩梦泡泡','./blanket.html','mengmeng.blanket.v1',s=>!!s?.rescued],
+  ['03 · 冰箱里的秘密大陆','吐司滑雪 · 牛奶瀑布','./fridge.html','mengmeng.fridge.v1',s=>!!s?.bossDefeated]
+]
+function chapterCleared(key,check){
+  try{return check(JSON.parse(localStorage.getItem(key)))}catch{return false}
+}
+function adventures(){
+  const list=adventureChapters.map(([title,sub,url,key,check],i)=>[
+    title+(chapterCleared(key,check)?' ✓':''),
+    sub,url,i===adventureChapters.length-1?'primary':''
+  ])
+  list.push(['返回','回到萌萌的家',map,'wide'])
+  panel('萌萌的奇妙冒险',list,'选择章节，开启属于毛绒玩具的午夜故事。')
+}
 function map(){
   const choices=['sofa','bed','stove','desk'].map((id,i)=>[
     rooms[i].name,places[id].label,()=>visit(places[id])
   ])
   choices.push(['电视','奇妙房间 · 40 关',()=>visit(places.tv)],['大门','游乐场 · 海湾',()=>visit(places.door)])
-  choices.push(['午夜客厅','萌萌的奇妙冒险 · 第一章','./adventure.html','wide'])
-  choices.push(['被子下面的王国','萌萌的奇妙冒险 · 第二章','./blanket.html','primary wide'])
+  choices.push(['奇妙冒险 · 章节目录','第 1–3 章自由选择',adventures,'primary wide'])
   panel('萌萌的家',choices,'选一个地方，小熊会自己走过去。')
 }
 ui('map').onclick=map
@@ -201,8 +216,7 @@ function destination(id){
     ['萌萌的海湾','游泳、找金贝壳','./bay.html']
   ]:[['萌萌的奇妙房间','挑战 40 关，赚星星','./','primary wide']]
   if(!door){
-    routes.push(['午夜客厅','萌萌的奇妙冒险 · 第一章','./adventure.html','wide'])
-    routes.push(['被子下面的王国','萌萌的奇妙冒险 · 第二章','./blanket.html','primary wide'])
+    routes.push(['奇妙冒险 · 章节目录','第 1–3 章 · 最新：冰箱里的秘密大陆',adventures,'primary wide'])
   }
   routes.push(['选择同行伙伴',travelLabel(),()=>team(id),'wide'])
   panel(door?'今天去哪儿玩？':'客厅电视',routes)

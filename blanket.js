@@ -518,11 +518,12 @@ function showEndingModal(){
       ?'⭐ 梦境探索大师（星火 '+state.starfires.length+'/3 · 彩蛋 '+state.toys.length+'/4）　✓'
       :'☆ 梦境探索大师（星火 '+state.starfires.length+'/3 · 彩蛋 '+state.toys.length+'/4）')
   popup('第二章 · 被子下面的王国',summary,[
+    ['前往第三章 · 冰箱里的秘密大陆',()=>location.href='./fridge.html',true],
     ['继续留在卧室玩',()=>{
       phase='play'
       $('hud').hidden=false
       updateHud()
-    },true],
+    }],
     ['回萌萌的家',()=>location.href='./home.html'],
     ['重玩第一章',()=>location.href='./adventure.html'],
     ['再玩一次',resetChapter]
