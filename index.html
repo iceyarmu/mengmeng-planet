@@ -49,7 +49,9 @@ nav button{width:38px;height:38px;font-size:21px}
 header{transform:scale(.75)}
 }
 #hint.dream{background:#382353eb;left:50%;top:auto;bottom:88px;transform:translateX(-50%);width:max-content}
-.chapter{background:#7858ac;color:white;margin-bottom:10px}
+.chapter{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px}
+.chapter button{background:#7858ac;color:white;font-size:13px;padding:7px 2px;border-width:1px}
+dialog:has(.chapter) #list{max-height:min(44dvh,calc(100dvh - 330px));min-height:105px}
 @media(max-width:700px),(pointer:coarse){#hint.dream{top:77px;bottom:auto;font-size:11px}}
 #hint.dream::after{content:" · 空中可再跳一次"}
 #parkLink a{color:inherit;text-decoration:none}
@@ -57,10 +59,19 @@ header{transform:scale(.75)}
 @media(max-width:700px){#hint{max-width:94vw}#hint.dream::after{display:none}}
 #parkLink{position:fixed;right:24px;top:90px;border:3px solid #fff6d9;background:#00867f;color:white;border-radius:30px;padding:9px 16px;text-decoration:none;box-shadow:0 4px #0d5e59}
 @media(max-width:700px),(pointer:coarse){#parkLink{right:10px;top:56px;padding:5px 10px;font-size:13px}#hint,#hint.dream{top:98px}}
+@media(min-width:850px) and (pointer:fine){
+  .journey #parkLink{top:25px;right:235px;font-size:13px}
+}
+#attempt{position:fixed;pointer-events:none;left:50%;transform:translateX(-50%);top:88px;background:#25183cee;color:white;padding:7px 12px;border-radius:16px;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#lives{color:#ff8396;letter-spacing:2px}
+#gate{color:#ffe47a}
+@media(max-width:700px),(pointer:coarse){#attempt{top:127px;font-size:12px}}
+@media(max-height:530px){#attempt{top:auto;bottom:10px}}
 </style>
 <div id="parkLink"><a href="./home.html">萌萌的家</a>　<a href="./park.html">玩具游乐场 ↗</a>　<a href="./bay.html">萌萌的海湾 ↗</a></div>
 <header><div class="cookie"></div><div><small id="name"></small><span id="objective"></span><b id="score">0</b> / <span id="total"></span> <span id="bonus"></span></div></header>
 <div id="hint"></div>
+<div id="attempt" hidden><span id="lives"></span> <span id="timer"></span> <span id="gate"></span></div>
 <nav><button id="map">选关</button><button id="reset" title="重新开始">↻</button><button id="pause" title="暂停">Ⅱ</button></nav>
 <footer><kbd>W A S D</kbd> 移动 <kbd>空格</kbd> 跳跃 <kbd>拖动</kbd> 转动视角 <kbd>滚轮</kbd> 缩放</footer>
 <div id="pad"><i></i></div><button id="jump">跳跃</button>

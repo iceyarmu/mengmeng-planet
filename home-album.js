@@ -34,8 +34,8 @@ function milestones(list,save){
     add(row,'span',done?'♥':'♡')
   }
   const badges=[
-    ['奇妙房间',stars.filter(Boolean).length,20,'关'],
-    ['星星收藏',stars.reduce((a,b)=>a+b,0),60,'颗'],
+    ['奇妙房间',stars.filter(Boolean).length,stars.length,'关'],
+    ['星星收藏',stars.reduce((a,b)=>a+b,0),stars.length*3,'颗'],
     ['游乐场印章',park.filter(id=>id<9).length,9,'枚'],
     ['海湾好朋友',met.length,12,'位'],
     ['海边拾贝',shells.length,20,'枚'],

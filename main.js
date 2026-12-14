@@ -34,7 +34,9 @@ scene.add(sun)
 import {dreamStage,dreams} from './dream.js'
 import {levels as firstChapter,makeStar,makeLava} from './levels.js'
 import {playset,covers} from './playset.js'
-const levels=[...firstChapter,...dreams]
+import {candy,aurora} from './journeys.js'
+const chapters=['客厅探险','枕头梦境','糖果云城','极光列车']
+const levels=[...firstChapter,...dreams,...candy,...aurora]
 const livingRoom=new T.Group()
 scene.add(livingRoom)
 const furniture=room(livingRoom)
@@ -133,6 +135,11 @@ function tumble(dt){
   if(rise===1){
     restore()
     party.reset()
+    if(falls>=3){
+      modal('体力耗尽','本关的三颗心用完了，重新挑战会从起点出发。','再试一次',()=>start(index))
+      ui('#again').hidden=true
+      return
+    }
     if(streak===3)playReaction('rub')
     if(streak===5)playReaction('pat')
     shade.position.copy(pos)
@@ -238,19 +245,29 @@ function start(n){
   ui('.cookie').hidden=dream
   ui('#objective').textContent=dream?'梦灯 ':''
   ui('#hint').classList.toggle('dream',dream)
+  document.body.classList.toggle('journey',!!level.land)
   if(level.theme==='night')treats[level.cookies.length-1].scale.setScalar(1.85)
   place(star,level.star)
+  stage?.unlock?.(0)
   ui('#name').textContent='第 '+(n+1)+' 关 · '+level.name
   ui('#score').textContent=0
   ui('#total').textContent=level.cookies.length
   ui('#bonus').textContent='☆'
   ui('#hint').textContent=level.hint+' · '+challenge()
+  ui('#attempt').hidden=!(stage||level.lava)
+  updateAttempt()
   dialog.close()
   keys.clear()
   stopStick()
 }
+function updateAttempt(){
+  if(ui('#attempt').hidden)return
+  ui('#lives').textContent='♥'.repeat(3-falls)+'♡'.repeat(falls)
+  ui('#timer').textContent=level.lava?'':elapsed.toFixed(1)+' / '+level.seconds+'s'
+  ui('#gate').textContent=stage?.gate?.cue()??''
+}
 function challenge(){
-  return level.lava ? '零落地' : level.seconds+' 秒内完成'
+  return level.lava ? '零落地' : (level.signals?.length?'无伤且':'')+level.seconds+' 秒内完成'
 }
 function rating(n){
   return '★'.repeat(n)+'☆'.repeat(3-n)
@@ -274,10 +291,10 @@ function modal(title,description,label,action){
 }
 function finish(){
   won=true
-  const success=level.lava ? falls===0 : elapsed<=level.seconds
+  const success=level.lava ? falls===0 : elapsed<=level.seconds&&(!level.signals?.length||falls===0)
   const stars=1+Number(!star.visible)+Number(success)
   const lastLevel=index===levels.length-1
-  let summary=(stage?.goal?'✓ 唤醒小兔    ':'✓ 收齐饼干    ')+(star.visible?'○':'✓')+' 找到金星\n'
+  let summary=(level.escort?'✓ 护送小兔    ':stage?.goal?'✓ 唤醒小兔    ':'✓ 收齐饼干    ')+(star.visible?'○':'✓')+' 找到金星\n'
   summary+=(success?'✓ ':'○ ')+challenge()+' · '+(level.lava?'落地 '+falls+' 次':elapsed.toFixed(1)+' 秒')
   const saved=readSave().stars
   best.forEach((value,i)=>best[i]=Math.max(value,saved[i]))
@@ -290,33 +307,39 @@ function finish(){
   }else summary+='\n当前浏览器仅能临时保存进度'
   burst(pos)
   playReaction('win',()=>{
-    modal(lastLevel&&best.every(Boolean)?'20 关全部完成！':level.name+' · 通关',summary,
+    modal(lastLevel&&best.every(Boolean)?levels.length+' 关全部完成！':level.name+' · 通关',summary,
       lastLevel?'回到选关':'下一关',lastLevel?showMap:()=>start(index+1))
     ui('#rating').textContent=rating(stars)
   })
   if(firstWin)reaction.photo=['room-first','第一次闯关成功 · '+level.name]
-  else if(firstClear&&index===firstChapter.length-1)reaction.photo=['room-chapter1','客厅探险 · 十关通关']
-  else if(firstClear&&lastLevel)reaction.photo=['room-chapter2','枕头梦境 · 十关通关']
+  else if(firstClear&&(index+1)%10===0){
+    const chapter=(index+1)/10
+    reaction.photo=['room-chapter'+chapter,chapters[chapter-1]+' · 十关通关']
+  }
 }
 function showMap(){
   modal('萌萌的奇妙房间','累计 '+best.reduce((a,b)=>a+b,0)+' / '+levels.length*3+' ★ · 可用 '+balance(readSave())+' ★',
-    won?'重玩本关':'继续探索',won?()=>start(index):()=>dialog.close())
+    won||falls>=3?'重玩本关':'继续探索',won||falls>=3?()=>start(index):()=>dialog.close())
   ui('#again').hidden=true
-  const jump=document.createElement('button')
-  const unfinished=best.findIndex((stars,i)=>i>=firstChapter.length&&!stars)
-  const entry=unfinished<0?firstChapter.length:unfinished
-  jump.textContent='枕头梦境 · 进入第 '+(entry+1)+' 关'
-  jump.onclick=()=>start(entry)
-  jump.className='chapter'
-  ui('#list').before(jump)
+  const tabs=document.createElement('div')
+  tabs.className='chapter'
+  ui('#list').before(tabs)
+  chapters.forEach((name,c)=>{
+    const jump=document.createElement('button')
+    const offset=best.slice(c*10,c*10+10).findIndex(n=>!n)
+    const entry=c*10+Math.max(0,offset)
+    jump.textContent=name+' · '+(entry+1)
+    jump.onclick=()=>start(entry)
+    tabs.append(jump)
+  })
   levels.forEach((item,i)=>{
     const button=document.createElement('button')
-    if(i===0||i===firstChapter.length){
+    if(i%10===0){
       const title=document.createElement('h3')
-      title.textContent=i===0?'第一章 · 客厅探险':'第二章 · 枕头梦境'
+      title.textContent='第'+ '一二三四'[i/10]+'章 · '+chapters[i/10]
       ui('#list').append(title)
     }
-    button.disabled=i>0 && i!==firstChapter.length && !best[i-1]
+    button.disabled=i%10!==0&&!best[i-1]
     button.setAttribute('aria-current',String(i===index))
     button.textContent=(i+1)+'　'+item.name
     const status=document.createElement('span')
@@ -325,14 +348,19 @@ function showMap(){
     button.onclick=()=>start(i)
     ui('#list').append(button)
   })
+  ui('#list [aria-current=true]').scrollIntoView({block:'center'})
 }
 function pause(){
-  modal(level.name,(stage?.goal?'点亮梦灯，走近小兔':'收齐饼干解锁下一关')+'\n额外星星 · 找到金星、'+challenge(),'继续探索',()=>dialog.close())
+  let goal=stage?.goal?'点亮梦灯，走近小兔':'收齐饼干解锁下一关'
+  if(level.keyStar)goal='依次点灯，拿到金星后找小兔'
+  if(level.escort)goal+='，送回起点'
+  if(stage||level.lava)goal+='\n失误扣一颗心，三次失误重来'+(level.lava?'':'，每次罚时 5 秒')
+  modal(level.name,goal+'\n额外星星 · 找到金星、'+challenge(),'继续探索',()=>dialog.close())
 }
 ui('#map').onclick=showMap
 ui('#again').onclick=ui('#reset').onclick=()=>start(index)
 ui('#pause').onclick=pause
-dialog.oncancel=e=>{if(won)e.preventDefault()}
+dialog.oncancel=e=>{if(won||falls>=3)e.preventDefault()}
 let audio
 function unlock(){
   audio??=new AudioContext()
@@ -448,16 +476,18 @@ function step(dt){
   if(floor(x,pos.z)<=pos.y+.04)pos.x=x
   if(floor(pos.x,z)<=pos.y+.04)pos.z=z
   let h=floor(pos.x,pos.z)
-  const swept=level.clock && shield===0 && stage.hit(pos)
+  const swept=(stage?.gate||shield===0)&&stage?.hit?.(pos)
   if(swept || ((level.lava||stage) && pos.y<=.08 && h<.1)){
     airJump=false
     shield=1.25
     falls++
+    elapsed+=5
+    updateAttempt()
     streak++
     chime(300,.25)
     landing.visible=false
     shade.visible=false
-    ui('#hint').textContent='跌落 '+falls+' 次 · '+level.hint
+    ui('#hint').textContent=(swept?'撞上障碍':'跌落')+' −1 ♥'+(level.lava?'':' · +5 秒')+' · '+level.hint
     tumble(dt)
     return
   }
@@ -480,8 +510,13 @@ function step(dt){
   shade.scale.z=.68
   bear.animate(time,dt,running,pos.y>h+.02)
   party.update(time,dt,vehicle)
-  if(stage?.goal && count===level.cookies.length && pos.distanceTo(stage.goal)<.92){
-    finish()
+  if(stage?.goal && count===level.cookies.length && (!level.keyStar||!star.visible)
+      && pos.distanceTo(stage.escorting?stage.home:stage.goal)<.92){
+    if(level.escort&&!stage.escorting){
+      stage.escort()
+      ui('#hint').textContent='小兔跟上了！返回起点的金色圆环'
+      burst(pos)
+    }else finish()
     return
   }
   for(const [i,node] of [star,...pickups].entries()){
@@ -503,15 +538,17 @@ function step(dt){
     burst(p)
     node.visible=false
     if(node===star){
+      if(level.keyStar&&count===level.cookies.length)ui('#hint').textContent='金星到手！去找小兔'
       ui('#bonus').textContent='★'
       chime(1250)
     }else{
       ui('#score').textContent=++count
+      stage?.unlock?.(count,time)
       chime(level.ordered?[392,494,587,784,988][count-1]:480+count*100)
       if(count===level.cookies.length){
         if(stage?.goal){
           stage.wake(true)
-          ui('#hint').textContent='梦灯亮齐了，去找小兔！'
+          ui('#hint').textContent=level.keyStar&&star.visible?'先拿金星，再找小兔！':'梦灯亮齐了，去找小兔！'
         }
         else finish()
       }
@@ -526,9 +563,8 @@ function step(dt){
     chime(720)
   }
 }
-const chapterProgress=best.slice(firstChapter.length)
-const resumeDream=chapterProgress.some(Boolean)&&!chapterProgress.every(Boolean)
-const next=best.findIndex((value,i)=>!value&&(!resumeDream||i>=firstChapter.length))
+const latest=best.findLastIndex(Boolean)
+const next=latest>=0&&latest+1<levels.length?latest+1:best.findIndex(value=>!value)
 start(next<0 ? levels.length-1 : next)
 const target=new T.Vector3()
 let last=performance.now()
@@ -541,11 +577,12 @@ function frame(now){
       step(slice)
       dt-=slice
     }
+    updateAttempt()
     const follow=clamp(1.5-camera.aspect*.64,.52,1)
     const focus=recovery ? new T.Vector3(pos.x,1,pos.z) : pos
     target.set(focus.x*(stage && camera.aspect>1.2 ? .22 : follow),(level.focusHeight??1.33)+focus.y*.68,focus.z*(level.lava ? .36 : .68))
     if(stage?.goal){
-      target.y=1.85+Math.min(3,focus.y)*.24
+      target.y=(level.land?2.65:1.85)+Math.min(3,focus.y)*.24
       target.z=focus.z*.28
     }
     const distance=zoom*(camera.aspect<1 ? 1.1 : 1)

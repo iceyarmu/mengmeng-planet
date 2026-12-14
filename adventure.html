@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>午夜客厅 · 萌萌的奇妙冒险</title><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none}
+body{margin:0;background:#141832;color:#fff7dd;font:600 15px/1.65 system-ui;overflow:hidden}
+canvas{display:block}button,a,#task,#line{color:inherit;background:#161d39df;border:1px solid #ffffff38;border-radius:22px;padding:8px 16px;font:inherit;text-decoration:none;cursor:pointer;backdrop-filter:blur(12px)}
+header,footer,#intro,#line,#use,#pad,#moves{position:fixed}
+header{top:14px;left:3%;right:3%;display:flex;align-items:start;gap:7px}
+#task{margin-right:auto;font-size:14px;cursor:default}
+small{display:block;color:#ffcf87;letter-spacing:2px}
+header a,header button{white-space:nowrap}
+footer,#line,#use,#intro{left:50%;transform:translateX(-50%);text-align:center}
+footer{bottom:12px;text-shadow:0 1px 4px black;font-size:13px;width:100%;pointer-events:none}
+#line{bottom:21%;max-width:90%;width:max-content;pointer-events:none}
+#use{bottom:10%;white-space:nowrap}
+.gold,#use,button:hover,a:hover{background:#ffd78d;color:#39243a}
+#intro{bottom:12%;width:95%;text-shadow:0 3px 12px #000}
+h1{font:700 clamp(38px,6vw,80px) serif;letter-spacing:.16em;margin:10px 0 22px}
+dialog{background:#202743;color:inherit;border:1px solid #ffe3ad60;border-radius:26px;width:min(420px,95vw);padding:24px;text-align:center;touch-action:pan-y}
+dialog::backdrop{background:#100e2466}dialog button,dialog a{display:inline-block;margin:4px}p{white-space:pre-line}
+#pad,#moves{display:none;bottom:22px}#pad{left:18px;width:114px;height:114px;background:#ffffff26;border:1px solid #fff7;border-radius:50%;place-items:center}
+i{background:#fff9;width:44px;height:44px;border-radius:50%}#moves{right:14px}
+[hidden]{display:none!important}
+@media(pointer:coarse),(max-width:760px){#pad{display:grid}#moves{display:block}footer{display:none}#use{bottom:145px}#line{bottom:auto;top:24%}header{font-size:12px}header>*{padding:6px 10px}#task{font-size:12px}#moves button{padding:15px}}
+@media(max-height:500px){#use{bottom:16px}#line{top:auto;bottom:74px;max-width:47%}dialog{padding:10px}h2,p{margin:6px}}
+</style>
+<body>
+<div id="intro"><small>萌萌的奇妙冒险　 /　 第一章</small><h1>午夜客厅</h1><button class="gold" id="start">听听夜里的声音</button> <a href="./home.html">回家</a></div>
+<section hidden id="hud">
+<header><div id="task"></div><button id="help">提示</button><a href="./home.html">回家</a></header>
+<footer>WASD 移动　·　拖动画面转向　·　空格 跳跃　·　Shift 翻滚　·　E 互动</footer>
+<div id="pad"><i></i></div><div id="moves"><button id="roll">滚</button> <button id="jump">跳</button></div>
+<button hidden id="use"></button></section><div hidden id="line"></div>
+<dialog><h2></h2><p></p><div></div></dialog>
+<script type="module" src="./adventure.js"></script></body></html>

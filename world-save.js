@@ -14,7 +14,7 @@ export const furniture=[
 ]
 const ids=(values,limit)=>[...new Set(Array.isArray(values)?values:[])]
   .filter(i=>Number.isInteger(i)&&i>=0&&i<limit)
-const starsFor=values=>Array.from({length:20},(_,i)=>[1,2,3].includes(values?.[i])?values[i]:0)
+const starsFor=values=>Array.from({length:40},(_,i)=>[1,2,3].includes(values?.[i])?values[i]:0)
 export function balance(save){
   const spent=furniture.reduce((sum,item)=>sum+(save.furniture.includes(item.id)?item.cost:0),0)
   return Math.max(0,save.stars.reduce((sum,n)=>sum+n,0)-spent)

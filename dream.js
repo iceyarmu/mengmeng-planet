@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {ball,box,disc,group} from './art.js'
 import {covers} from './playset.js'
+import {landscape,signalsFor} from './journeys.js'
 
 // Each cushion uses [x,z,height,type,width,depth]. Types change the landing behavior.
 export const dreams=[
@@ -81,29 +82,33 @@ function bunny(parent){
 export function dreamStage(scene,level){
   const root=group(scene)
   const surfaces=[]
-  const dark=!!level.clock
-  const glow=new T.MeshBasicMaterial({color:0xffe79d})
-  const wall=dark?0x33326e:level.portals?0x3a7498:level.ordered?0x9a537f:0x786abb
-  box(root,wall,0,4,-6.5,42,18,.4)
-  box(root,dark?0x242251:0x524697,0,-.48,0,44,.6,44)
-  ball(root,glow,-2,3.6,-6,.99,.99,.12)
-  ball(root,wall,-1.66,3.84,-5.9,.88,.88,.12)
-  for(let i=0;i<53;i++)ball(root,glow,10*Math.sin(i*13),.3+(i*17%53)*.13,-6.18,.027+i%4*.014)
-  for(const s of [-1,1]){
-    for(let i=0;i<6;i++)box(root,i%2?0x644795:0x9864bd,s*(5.8+i*.5),3,-5.97,.7,8,.73,.3)
-    for(let j=0;j<7;j++)ball(root,0xbcb4ed,s*(7.6+.4*Math.cos(j)),.05,j*1.6-4.5,1.25,.77,1.33)
+  const train=level.land?landscape(root,level):null
+  const gate=level.signals?.length?signalsFor(root,level):null
+  if(!level.land){
+    const dark=!!level.clock
+    const glow=new T.MeshBasicMaterial({color:0xffe79d})
+    const wall=dark?0x33326e:level.portals?0x3a7498:level.ordered?0x9a537f:0x786abb
+    box(root,wall,0,4,-6.5,42,18,.4)
+    box(root,dark?0x242251:0x524697,0,-.48,0,44,.6,44)
+    ball(root,glow,-2,3.6,-6,.99,.99,.12)
+    ball(root,wall,-1.66,3.84,-5.9,.88,.88,.12)
+    for(let i=0;i<53;i++)ball(root,glow,10*Math.sin(i*13),.3+(i*17%53)*.13,-6.18,.027+i%4*.014)
+    for(const s of [-1,1]){
+      for(let i=0;i<6;i++)box(root,i%2?0x644795:0x9864bd,s*(5.8+i*.5),3,-5.97,.7,8,.73,.3)
+      for(let j=0;j<7;j++)ball(root,0xbcb4ed,s*(7.6+.4*Math.cos(j)),.05,j*1.6-4.5,1.25,.77,1.33)
+    }
+    for(let i=0;i<17;i++){
+      const x=i*.74-5.92
+      const length=.6+1.32*Math.abs(Math.sin(i*.76))
+      disc(root,0xd6acc9,x,6-length/2,-5.8,.012,length)
+      ball(root,glow,x,6-length,-5.8,.095)
+    }
+    if(level.clock){
+      disc(root,0xf3be61,0,1.01,0,3.89,.034)
+      disc(root,0x34618d,0,1.03,0,3.69,.035)
+    }
   }
-  for(let i=0;i<17;i++){
-    const x=i*.74-5.92
-    const length=.6+1.32*Math.abs(Math.sin(i*.76))
-    disc(root,0xd6acc9,x,6-length/2,-5.8,.012,length)
-    ball(root,glow,x,6-length,-5.8,.095)
-  }
-  if(level.clock){
-    disc(root,0xf3be61,0,1.01,0,3.89,.034)
-    disc(root,0x34618d,0,1.03,0,3.69,.035)
-  }
-  const colors={spring:0xffb532,soft:0xfa7199,bed:0x52c7c6}
+  const colors={spring:0xffb532,soft:0xfa7199,bed:level.land==='aurora'?0x589ee1:level.land==='candy'?0x97d956:0x52c7c6}
   for(const [x,z,h=1,type='bed',w=2.4,d=2.35] of level.pads){
     const node=group(root,x,h,z)
     box(node,0x684b8d,0,-.7,0,w-.1,.53,d-.1,.23)
@@ -149,20 +154,58 @@ export function dreamStage(scene,level){
     }
   }
   let locked=false
+  const gated=level.land==='candy'||level.gated
+  function unlock(count,time=0){
+    gate?.select(count,time)
+    if(!gated)return
+    surfaces.forEach((p,i)=>{
+      if(i<2)return
+      const active=i<=count+1||count===level.cookies.length
+      if(active===p.enabled||p.until)return
+      p.enabled=p.node.visible=active
+      p.outline.visible=!active
+    })
+  }
+  if(gated)for(const p of surfaces.slice(2)){
+    const outline=group(root,p.x,p.h,p.z)
+    for(const side of [-1,1])for(let i=-2;i<=2;i++){
+      box(outline,0xffefa4,i*.44,0,side, .26,.07,.07)
+      box(outline,0xffefa4,side,0,i*.44,.07,.07,.26)
+    }
+    p.outline=outline
+  }
   function wake(awake){
     for(const eye of toy.userData.eyes)eye.scale.y=awake ? .068 : .012
     toy.rotation.x=awake?0:.24
   }
+  const home=point(level.spawn)
+  let escorting=false
+  function escort(){
+    escorting=true
+    halo.position.copy(home)
+    halo.position.y+=.04
+    toy.scale.setScalar(.68)
+    gate?.select(-1,0)
+  }
   function reset(){
+    escorting=false
+    toy.scale.setScalar(1)
+    toy.position.copy(goal)
+    halo.position.copy(goal)
+    halo.position.y+=.03
     wake(false)
     locked=false
     for(const p of surfaces){
       p.enabled=p.node.visible=true
       p.until=0
       p.node.rotation.z=0
+      if(p.outline)p.outline.visible=false
     }
   }
-  function move(time){
+  function move(time,pos){
+    if(escorting)toy.position.set(pos.x+.62,pos.y+1.22+.13*Math.sin(time*6),pos.z)
+    if(train)train.position.x=15-time*2.4%38
+    gate?.move(time)
     clock.rotation.y=-time*(level.clock??0)
     toy.rotation.z=Math.sin(time*2)*.08
     halo.scale.setScalar(1+.09*Math.sin(time*5))
@@ -188,10 +231,11 @@ export function dreamStage(scene,level){
     }
   }
   function hit(pos){
+    if(gate?.hit(pos))return true
     if(!level.clock||pos.y>1.48)return false
     const a=-clock.rotation.y
     const along=pos.x*Math.cos(a)+pos.z*Math.sin(a)
     return along>.42&&along<4.85&&Math.abs(pos.z*Math.cos(a)-pos.x*Math.sin(a))<.35
   }
-  return {root,goal,surfaces,rides:[],reset,move,contact,hit,wake}
+  return {root,goal,surfaces,rides:[],reset,move,contact,hit,wake,unlock,gate,home,escort,get escorting(){return escorting}}
 }
