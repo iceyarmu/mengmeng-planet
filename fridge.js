@@ -549,11 +549,12 @@ function showEndingModal(){
       ?'⭐ 冰雪探索大师（冰晶 '+state.crystals.length+'/3 · 彩蛋 '+state.toys.length+'/4）　✓'
       :'☆ 冰雪探索大师（冰晶 '+state.crystals.length+'/3 · 彩蛋 '+state.toys.length+'/4）')
   popup('第三章 · 冰箱里的秘密大陆',summary,[
+    ['前往第四章 · 浴室大航海',()=>location.href='./bath.html',true],
     ['继续留在冰箱大陆玩',()=>{
       phase='play'
       $('hud').hidden=false
       updateHud()
-    },true],
+    }],
     ['回萌萌的家',()=>location.href='./home.html'],
     ['回第二章',()=>location.href='./blanket.html'],
     ['再玩一次',resetChapter]
