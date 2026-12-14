@@ -469,11 +469,12 @@ function showEndingModal(){
       ?'⭐ 大航海探索大师（珍珠 '+state.pearls.length+'/3 · 彩蛋 '+state.toys.length+'/4）　✓'
       :'☆ 大航海探索大师（珍珠 '+state.pearls.length+'/3 · 彩蛋 '+state.toys.length+'/4）')
   popup('第四章 · 浴室大航海',summary,[
+    ['前往第五章 · 书桌上的魔法世界',()=>location.href='./desk.html',true],
     ['继续留在浴室航海',()=>{
       phase='play'
       $('hud').hidden=false
       updateHud()
-    },true],
+    }],
     ['回萌萌的家',()=>location.href='./home.html'],
     ['回第三章',()=>location.href='./fridge.html'],
     ['再玩一次',resetChapter]
