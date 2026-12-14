@@ -560,11 +560,12 @@ function showEndingModal(){
       ?'⭐ 绘本魔法大师（水彩星 '+state.stars.length+'/3 · 彩蛋 '+state.toys.length+'/4）　✓'
       :'☆ 绘本魔法大师（水彩星 '+state.stars.length+'/3 · 彩蛋 '+state.toys.length+'/4）')
   popup('第五章 · 书桌上的魔法世界',summary,[
+    ['前往第六章 · 玩具箱大作战',()=>location.href='./toybox.html',true],
     ['继续留在书桌画画',()=>{
       phase='play'
       $('hud').hidden=false
       updateHud()
-    },true],
+    }],
     ['回萌萌的家',()=>location.href='./home.html'],
     ['回第四章',()=>location.href='./bath.html'],
     ['再玩一次',resetChapter]

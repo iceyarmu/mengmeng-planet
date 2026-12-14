@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>玩具箱大作战 · 萌萌的奇妙冒险</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none}
+body{margin:0;background:#28274a;color:#fff8ec;font:600 15px/1.6 system-ui,"Microsoft YaHei",sans-serif;overflow:hidden}
+canvas{display:block}
+button,a,.pill,#line,#reticle{
+  color:inherit;
+  background:#282952d8;
+  border:1px solid #ffe49c52;
+  border-radius:22px;
+  padding:8px 14px;
+  font:inherit;
+  text-decoration:none;
+  cursor:pointer;
+  backdrop-filter:blur(12px);
+  box-shadow:0 4px 16px #110f2b52;
+}
+button:hover,a:hover,.gold,#use,.charBtn.active{background:#ffd97d;color:#2c2142;border-color:#fff8dc}
+header,footer,#intro,#line,#use,#pad,#moves,#reticle,#squadBar{position:fixed}
+header{
+  top:14px;left:2.5%;right:2.5%;
+  display:flex;align-items:flex-start;gap:7px;flex-wrap:wrap;
+  pointer-events:none;
+}
+header>*{pointer-events:auto}
+#zoneCard{
+  margin-right:auto;
+  cursor:default;
+  padding:9px 16px;
+  max-width:min(450px,64vw);
+}
+#zoneCard small{display:block;color:#ffcf78;font-size:12px;letter-spacing:1.2px}
+#zoneCard #zoneName{font-size:16px;color:#fffaf0}
+#zoneCard #zoneSub{display:block;font-size:12px;color:#dde2ff;font-weight:500}
+#zoneCard #goal{display:block;font-size:12px;color:#ffe69b;margin-top:2px}
+#stars{cursor:default;color:#ffe478;white-space:nowrap}
+#modeBadge{cursor:default;color:#9ef2ff;white-space:nowrap}
+header a,header button{white-space:nowrap}
+#squadBar{
+  top:124px;left:2.5%;
+  display:flex;gap:6px;
+}
+.charBtn{font-size:13px;padding:6px 12px}
+#intro{
+  bottom:10%;left:50%;transform:translateX(-50%);
+  width:min(660px,92vw);text-align:center;
+  padding:20px 26px;border-radius:28px;
+  background:radial-gradient(ellipse at center,#212247bd,#21224752 70%,transparent);
+  text-shadow:0 3px 16px #0f0e29;
+}
+#intro small{display:block;color:#ffdb82;letter-spacing:2.4px;font-size:13px}
+h1{font:700 clamp(34px,6vw,68px) serif;letter-spacing:.14em;margin:10px 0 12px}
+#intro p{margin:0 0 22px;color:#eef0ff;font-weight:500;font-size:14px}
+#intro button,#intro a{display:inline-block;margin:4px 6px;padding:10px 22px}
+footer{
+  bottom:12px;left:50%;transform:translateX(-50%);
+  width:max-content;max-width:96vw;text-align:center;font-size:13px;color:#fff8ee;
+  background:#22234ad2;border:1px solid #ffe49c40;border-radius:18px;padding:5px 14px;
+  backdrop-filter:blur(8px);pointer-events:none;
+}
+kbd{
+  display:inline-block;padding:1px 7px;margin:0 2px;
+  border-radius:7px;background:#3e4078dd;border:1px solid #ffe49c52;
+  font:700 12px system-ui;color:#fff7e0;
+}
+#line{
+  left:50%;bottom:20%;transform:translateX(-50%);
+  max-width:90vw;width:max-content;text-align:center;
+  pointer-events:none;background:#24254eeb;color:#fff9eb;
+}
+#use{
+  left:50%;bottom:10%;transform:translateX(-50%);
+  white-space:nowrap;font-weight:700;padding:10px 20px;
+}
+#reticle{
+  transform:translate(-50%,-100%);
+  pointer-events:none;
+  padding:5px 12px;font-size:12px;
+  background:#252652eb;border:2px solid #ffe28c;color:#fff8dc;
+  white-space:nowrap;
+  animation:pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse{
+  0%,100%{transform:translate(-50%,-105%) scale(1)}
+  50%{transform:translate(-50%,-115%) scale(1.06)}
+}
+#pad,#moves{display:none;bottom:22px}
+#pad{
+  left:18px;width:112px;height:112px;border-radius:50%;
+  background:#ffffff24;border:1px solid #fff7;place-items:center;
+}
+#pad i{width:44px;height:44px;border-radius:50%;background:#fff9}
+#moves{right:14px;display:none;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:190px}
+#moves button{padding:13px 15px;border-radius:50%;min-width:56px;min-height:56px;font-size:14px}
+#moves button.active{background:#ffe078;color:#2b2042;border-color:#fff}
+dialog{
+  background:#262752;color:#fff8ec;
+  border:1px solid #ffe4ad5c;border-radius:26px;
+  width:min(460px,94vw);padding:24px;text-align:center;
+  touch-action:pan-y;
+}
+dialog::backdrop{background:#0e0d2480;backdrop-filter:blur(4px)}
+dialog h2{margin:4px 0 10px;color:#ffe29b}
+dialog p{white-space:pre-line;font-weight:500;font-size:14px;color:#eaeaff;line-height:1.7}
+dialog .btns{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:16px}
+[hidden]{display:none!important}
+@media(pointer:coarse),(max-width:820px){
+  #pad{display:grid}
+  #moves{display:flex}
+  footer{display:none}
+  #use{bottom:154px}
+  #line{bottom:auto;top:27%}
+  #squadBar{top:84px}
+  header{font-size:12px;gap:5px}
+  header>*{padding:6px 10px}
+  #zoneCard{max-width:60vw;padding:6px 10px}
+  #zoneCard #zoneName{font-size:14px}
+  #zoneCard #zoneSub{display:none}
+}
+@media(max-height:520px){
+  #use{bottom:18px}
+  #line{top:auto;bottom:78px;max-width:52vw}
+  dialog{padding:14px}
+}
+</style>
+<body>
+<div id="intro">
+  <small>萌萌的奇妙冒险　/　第六章</small>
+  <h1>玩具箱大作战</h1>
+  <p>积木城市 · 发条小熊 · 玩具火车 · 纸飞机飞行员 · 失控的玩具巨人<br>新玩法：1/2/3 实时切换伙伴 · 发条涡轮加速 · 驾驶小火车与自由飞纸飞机</p>
+  <button class="gold" id="start">打开咔嗒响的玩具箱</button>
+  <a href="./desk.html">回第五章</a>
+  <a href="./home.html">回家</a>
+</div>
+
+<section hidden id="hud">
+  <header>
+    <div id="zoneCard" class="pill">
+      <small>第六章 · 玩具箱大作战</small>
+      <strong id="zoneName">26 · 积木城市</strong>
+      <span id="zoneSub">1/2/3 切换伙伴搬积木搭桥</span>
+      <span id="goal">安抚失控玩具巨人并救出小笨笨</span>
+    </div>
+    <div id="stars" class="pill">⚙ 0/3</div>
+    <div id="modeBadge" class="pill">萌萌</div>
+    <button id="mute" title="开关音效">🔊</button>
+    <button id="help">地图 / 提示</button>
+    <a href="./home.html">回家</a>
+  </header>
+  <div id="squadBar">
+    <button id="char0" class="charBtn active">1 萌萌</button>
+    <button id="char1" class="charBtn">2 小兔子跳跳</button>
+    <button id="char2" class="charBtn">3 熊哥哥</button>
+  </div>
+  <footer>
+    <kbd>1/2/3</kbd> 切换伙伴 · <kbd>WASD</kbd> 移动 · <kbd>空格</kbd> 跳跃/爬升 · <kbd>Shift</kbd> 发条加速 · <kbd>F</kbd> 魔法帽绳 · <kbd>E</kbd> 搬积木/开火车/飞纸飞机
+  </footer>
+  <div id="pad"><i></i></div>
+  <div id="moves">
+    <button id="windBtn">发条</button>
+    <button id="stringBtn">帽绳</button>
+    <button id="jump">跳</button>
+  </div>
+  <button hidden id="use"></button>
+</section>
+
+<div hidden id="reticle"><span id="reticleLabel">F · 魔法帽绳</span></div>
+<div hidden id="line"></div>
+
+<dialog>
+  <h2></h2>
+  <p></p>
+  <div class="btns"></div>
+</dialog>
+
+<script type="module" src="./toybox.js"></script>
+</body>
+</html>
