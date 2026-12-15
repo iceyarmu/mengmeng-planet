@@ -1,0 +1,954 @@
+/* =========================================================
+   萌萌的家 · 皮克斯毛绒绘本影院与全站质感升级样式
+   ========================================================= */
+
+:root {
+  --mm-cream: #fff9ec;
+  --mm-gold: #ffd479;
+  --mm-amber: #e89b3c;
+  --mm-cocoa: #4d2c19;
+  --mm-ink-soft: #7b4e33;
+  --mm-teal: #127a74;
+  --mm-teal-deep: #0b534f;
+  --mm-night: #171429;
+  --mm-glass-dark: rgba(23, 20, 41, 0.78);
+  --mm-glass-warm: rgba(255, 249, 234, 0.92);
+  --mm-border-gold: rgba(255, 223, 152, 0.45);
+  --mm-shadow-soft: 0 12px 38px rgba(34, 18, 12, 0.28);
+  --mm-shadow-deep: 0 24px 72px rgba(10, 7, 22, 0.68);
+}
+
+/* ---------- Shared Storybook Cinema Button ---------- */
+.mm-cinema-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 15px;
+  border-radius: 999px;
+  border: 2px solid #fff7e2;
+  background: linear-gradient(135deg, #ffe299 0%, #ffb95c 100%);
+  color: #4a2612;
+  font: 700 13px/1.2 "Microsoft YaHei", system-ui, sans-serif;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #b96e28, 0 8px 20px rgba(74, 38, 18, 0.25);
+  transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.mm-cinema-pill:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 0 #b96e28, 0 12px 26px rgba(74, 38, 18, 0.32);
+}
+.mm-cinema-pill:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #b96e28;
+}
+.mm-cinema-pill.dark {
+  background: linear-gradient(135deg, rgba(46, 36, 78, 0.92), rgba(29, 23, 54, 0.92));
+  color: #ffe9b8;
+  border-color: var(--mm-border-gold);
+  box-shadow: 0 6px 20px rgba(8, 6, 22, 0.45);
+}
+
+.mm-floating-bar {
+  position: fixed;
+  left: 22px;
+  bottom: 22px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mm-floating-bar.top-left {
+  left: 18px;
+  top: 96px;
+  bottom: auto;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .mm-floating-bar,
+  .mm-floating-bar.top-left {
+    left: auto;
+    right: 10px;
+    top: 102px;
+    bottom: auto;
+  }
+  .mm-cinema-pill {
+    padding: 6px 11px;
+    font-size: 12px;
+  }
+}
+
+/* ---------- Fullscreen Cinema Theater Overlay ---------- */
+.mm-cinema-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(14px, 3vw, 32px);
+  background:
+    radial-gradient(ellipse at 50% 35%, rgba(62, 44, 30, 0.55) 0%, rgba(12, 10, 22, 0.96) 72%),
+    #0b0916;
+  backdrop-filter: blur(18px);
+  color: #fff6e5;
+  font-family: "Microsoft YaHei", system-ui, sans-serif;
+  opacity: 0;
+  animation: mmFadeIn 0.34s ease forwards;
+  touch-action: auto;
+}
+@keyframes mmFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.mm-cinema-shell {
+  width: min(1040px, 95vw);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.mm-cinema-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.mm-cinema-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.mm-cinema-badge {
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(255, 212, 121, 0.16);
+  border: 1px solid rgba(255, 212, 121, 0.45);
+  color: #ffd982;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+.mm-cinema-title {
+  margin: 0;
+  font-size: clamp(18px, 2.4vw, 24px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #fff8ea;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.55);
+}
+
+.mm-cinema-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mm-cinema-btn {
+  border: 1px solid rgba(255, 232, 185, 0.34);
+  background: rgba(34, 29, 54, 0.85);
+  color: #fff3da;
+  border-radius: 999px;
+  padding: 8px 15px;
+  font: 600 13px/1.2 "Microsoft YaHei", system-ui, sans-serif;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background 0.16s, color 0.16s, transform 0.14s;
+}
+.mm-cinema-btn:hover {
+  background: #ffd982;
+  color: #321d12;
+}
+.mm-cinema-btn.primary {
+  background: linear-gradient(135deg, #ffe093, #f5b349);
+  color: #3b2010;
+  border-color: #fff4d2;
+  font-weight: 700;
+}
+
+.mm-cinema-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 70dvh;
+  border-radius: 22px;
+  overflow: hidden;
+  background: #0f0d1c;
+  border: 2px solid rgba(255, 224, 156, 0.36);
+  box-shadow: 0 22px 68px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+}
+.mm-cinema-stage video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  background: #0d0b17;
+  cursor: pointer;
+}
+.mm-cinema-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 64px rgba(10, 6, 18, 0.42);
+}
+
+.mm-unmute-hint {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  border: 2px solid #fff6db;
+  background: rgba(34, 21, 16, 0.84);
+  color: #ffe299;
+  border-radius: 999px;
+  padding: 12px 22px;
+  font: 700 15px "Microsoft YaHei", system-ui, sans-serif;
+  cursor: pointer;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(8px);
+}
+.mm-unmute-hint:hover {
+  background: #ffd982;
+  color: #361e10;
+}
+
+.mm-cinema-progress {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 12px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+  z-index: 2;
+  cursor: pointer;
+}
+.mm-cinema-progress i {
+  display: block;
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ffe299, #ff9f66);
+  transition: width 0.12s linear;
+}
+
+.mm-cinema-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.mm-cinema-caption {
+  margin: 0;
+  font-size: clamp(13px, 1.5vw, 15px);
+  color: #f3e4c7;
+  line-height: 1.6;
+  font-weight: 500;
+}
+
+/* ---------- Gallery / Storybook Archive Modal ---------- */
+.mm-gallery-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(10px, 2.5vw, 28px);
+  background: rgba(22, 15, 24, 0.72);
+  backdrop-filter: blur(14px);
+  font-family: "Microsoft YaHei", system-ui, sans-serif;
+  animation: mmFadeIn 0.16s ease forwards;
+  touch-action: pan-y;
+}
+.mm-gallery-backdrop * {
+  box-sizing: border-box;
+  touch-action: pan-y;
+}
+
+.mm-gallery-card {
+  width: min(1020px, 96vw);
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 28px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #fffaf0 0%, #fff1d6 100%);
+  border: 3px solid #fffdf7;
+  box-shadow: 0 28px 80px rgba(24, 12, 8, 0.52);
+  color: var(--mm-cocoa);
+}
+
+.mm-gallery-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 24px 14px;
+  background: linear-gradient(135deg, #fff5dc 0%, #ffe6b8 100%);
+  border-bottom: 1px solid rgba(173, 114, 58, 0.18);
+  flex-wrap: wrap;
+}
+.mm-gallery-header h2 {
+  margin: 0;
+  font-size: clamp(19px, 2.4vw, 24px);
+  color: #542d17;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.mm-gallery-sub {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: #8c5a37;
+  margin-top: 2px;
+}
+.mm-gallery-tabs {
+  display: flex;
+  gap: 7px;
+  background: rgba(255, 255, 255, 0.65);
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid rgba(178, 120, 62, 0.2);
+}
+.mm-gallery-tab {
+  border: 0;
+  background: transparent;
+  color: #7c4d2d;
+  border-radius: 999px;
+  padding: 7px 15px;
+  font: 700 13px "Microsoft YaHei", system-ui, sans-serif;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background 0.16s, color 0.16s;
+}
+.mm-gallery-tab.active {
+  background: var(--mm-teal);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(18, 122, 116, 0.32);
+}
+.mm-gallery-close {
+  border: 0;
+  background: rgba(94, 52, 26, 0.1);
+  color: #5a3119;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  font: 700 22px/1 Arial, sans-serif;
+  cursor: pointer;
+  box-shadow: none;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.mm-gallery-close:hover {
+  background: rgba(94, 52, 26, 0.2);
+}
+
+.mm-gallery-body {
+  padding: 18px 22px 24px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.mm-section-label {
+  margin: 4px 0 12px;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: #935b34;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mm-section-label::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(170, 110, 56, 0.32), transparent);
+}
+
+/* Video Cards Grid */
+.mm-video-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+.mm-video-card {
+  position: relative;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #fffdf7;
+  border: 2px solid #ffffff;
+  box-shadow: 0 8px 24px rgba(84, 45, 22, 0.12);
+  cursor: pointer;
+  text-align: left;
+  padding: 0;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  display: flex;
+  flex-direction: column;
+}
+.mm-video-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 16px 34px rgba(84, 45, 22, 0.22);
+}
+.mm-thumb-wrap {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #2b1d17;
+}
+.mm-thumb-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.45s ease;
+}
+.mm-video-card:hover .mm-thumb-wrap img,
+.mm-art-card:hover .mm-thumb-wrap img {
+  transform: scale(1.06);
+}
+.mm-play-orb {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: rgba(255, 245, 218, 0.92);
+  color: #c25b23;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  padding-left: 3px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+.mm-video-card:hover .mm-play-orb {
+  transform: translate(-50%, -50%) scale(1.1);
+  background: #ffd778;
+}
+.mm-card-tag {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(28, 20, 38, 0.76);
+  color: #ffe39c;
+  font-size: 11px;
+  font-weight: 700;
+  backdrop-filter: blur(6px);
+}
+.mm-card-info {
+  padding: 12px 14px 14px;
+}
+.mm-card-info strong {
+  display: block;
+  font-size: 15px;
+  color: #4d2914;
+  margin-bottom: 4px;
+}
+.mm-card-info p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  font-weight: 500;
+  color: #7d5237;
+}
+
+/* Art Storybook Grid */
+.mm-art-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.mm-art-card {
+  border-radius: 18px;
+  overflow: hidden;
+  background: #fffdf8;
+  border: 2px solid #ffffff;
+  box-shadow: 0 6px 18px rgba(84, 45, 22, 0.11);
+  cursor: pointer;
+  padding: 0;
+  text-align: left;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  display: flex;
+  flex-direction: column;
+}
+.mm-art-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 28px rgba(84, 45, 22, 0.2);
+}
+
+/* Character Cards Grid */
+.mm-char-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 16px;
+}
+.mm-char-card {
+  border-radius: 22px;
+  background: linear-gradient(180deg, #ffffff 0%, #fff5df 100%);
+  border: 2px solid #fffefb;
+  box-shadow: 0 8px 24px rgba(84, 45, 22, 0.12);
+  padding: 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.mm-char-avatar {
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 4px solid #fff9ea;
+  box-shadow: 0 8px 22px rgba(96, 52, 24, 0.24);
+  background: #f5dbb0;
+}
+.mm-char-role {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mm-teal);
+  background: rgba(18, 122, 116, 0.11);
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+.mm-char-card h3 {
+  margin: 0;
+  font-size: 18px;
+  color: #4d2914;
+}
+.mm-char-quote {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #7c5035;
+  font-weight: 500;
+}
+.mm-char-meta {
+  width: 100%;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(173, 114, 58, 0.25);
+  font-size: 11.5px;
+  color: #935f39;
+  font-weight: 600;
+}
+
+/* Lightbox Viewer */
+.mm-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(14, 11, 24, 0.92);
+  backdrop-filter: blur(16px);
+  color: #fff6e5;
+  animation: mmFadeIn 0.2s ease forwards;
+}
+.mm-lightbox-inner {
+  width: min(980px, 95vw);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.mm-lightbox-img {
+  width: 100%;
+  max-height: 70dvh;
+  object-fit: contain;
+  border-radius: 18px;
+  border: 2px solid rgba(255, 224, 156, 0.4);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65);
+  background: #141022;
+}
+.mm-lightbox-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.mm-lightbox-bar h3 {
+  margin: 0;
+  font-size: 19px;
+  color: #ffe3a0;
+}
+.mm-lightbox-bar p {
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: #e9d9bd;
+  font-weight: 500;
+}
+
+/* ---------- Enhanced Adventure Chapter Intro Cover ---------- */
+.mm-chapter-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+  transition: opacity 0.55s ease;
+}
+.mm-chapter-bg.hidden-bg {
+  opacity: 0;
+}
+.mm-chapter-bg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 32%;
+  filter: brightness(0.92) saturate(1.08);
+  transform: scale(1.03);
+  animation: mmKenBurns 22s ease-in-out infinite alternate;
+}
+@keyframes mmKenBurns {
+  0% { transform: scale(1.03) translate3d(0, 0, 0); }
+  100% { transform: scale(1.09) translate3d(-1.2%, -0.8%, 0); }
+}
+.mm-chapter-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(14, 11, 28, 0.14) 0%, rgba(14, 11, 28, 0.06) 44%, rgba(14, 11, 28, 0.78) 82%, rgba(14, 11, 28, 0.92) 100%);
+}
+
+#intro.mm-intro-upgraded {
+  z-index: 6;
+  bottom: clamp(14px, 3vh, 34px) !important;
+  width: min(760px, 94vw) !important;
+  padding: 15px 22px 16px !important;
+  border-radius: 24px !important;
+  background: linear-gradient(180deg, rgba(22, 17, 42, 0.62) 0%, rgba(15, 12, 32, 0.84) 100%) !important;
+  border: 1.5px solid rgba(255, 224, 152, 0.44) !important;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 20px 56px rgba(8, 5, 20, 0.58), 0 0 0 1px rgba(255, 255, 255, 0.08) inset !important;
+}
+#intro.mm-intro-upgraded h1 {
+  margin: 4px 0 6px !important;
+  font-size: clamp(26px, 4.2vw, 44px) !important;
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.55);
+}
+#intro.mm-intro-upgraded p {
+  margin: 0 0 12px !important;
+  font-size: 13px !important;
+}
+.mm-intro-media-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+/* ---------- Inline Storybook CG Polaroid Frame (for Dialogs & Wishes) ---------- */
+.mm-story-cg {
+  position: relative;
+  width: 100%;
+  margin: 0 0 14px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 3px solid #fffdf6;
+  box-shadow: 0 10px 26px rgba(56, 28, 12, 0.24);
+  background: #231829;
+}
+.mm-story-cg img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+.mm-story-cg-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  background: linear-gradient(180deg, #fffaf0, #fff0cf);
+  color: #6b3f23;
+  font-size: 12px;
+  font-weight: 600;
+}
+.mm-story-cg.dark {
+  border-color: rgba(255, 226, 158, 0.48);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+.mm-story-cg.dark .mm-story-cg-caption {
+  background: rgba(26, 21, 48, 0.94);
+  color: #ffe3a3;
+}
+.mm-cg-play-btn {
+  border: 0 !important;
+  background: linear-gradient(135deg, #ffe08d, #f7ad46) !important;
+  color: #46230f !important;
+  padding: 4px 11px !important;
+  border-radius: 999px !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+  box-shadow: none !important;
+  white-space: nowrap;
+}
+
+/* ---------- Home Adventure Chapter Cards with Cover Art ---------- */
+#choices.mm-adventure-grid {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 11px;
+}
+#choices.mm-adventure-grid a,
+#choices.mm-adventure-grid button {
+  padding: 0;
+  overflow: hidden;
+  background: #fffdf6 !important;
+  border: 2px solid #fffefb;
+  border-radius: 18px;
+  box-shadow: 0 5px 16px rgba(78, 42, 18, 0.14);
+  text-align: left;
+  color: #522e19;
+  gap: 0;
+}
+#choices.mm-adventure-grid .mm-ch-thumb {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  display: block;
+}
+#choices.mm-adventure-grid .mm-ch-meta {
+  padding: 8px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+#choices.mm-adventure-grid .mm-ch-meta strong {
+  font-size: 13px;
+  color: #4a2814;
+}
+#choices.mm-adventure-grid .mm-ch-meta small {
+  font-size: 11px;
+  color: #855839;
+}
+#choices.mm-adventure-grid .wide {
+  padding: 11px 16px;
+  text-align: center;
+  background: linear-gradient(135deg, #ffe094, #ffc46b) !important;
+  align-items: center;
+}
+dialog.mm-wide-dialog {
+  width: min(640px, 95vw) !important;
+}
+dialog.mm-welcome-dialog {
+  width: min(600px, 94vw) !important;
+  padding: 16px 22px 18px !important;
+  display: flex;
+  flex-direction: column;
+}
+dialog.mm-welcome-dialog:not([open]) {
+  display: none;
+}
+dialog.mm-welcome-dialog h2 {
+  order: 0;
+  margin: 0 24px 10px !important;
+}
+dialog.mm-welcome-dialog #collection {
+  order: 1;
+}
+dialog.mm-welcome-dialog #collection .mm-story-cg {
+  margin-bottom: 12px;
+}
+dialog.mm-welcome-dialog #collection .mm-story-cg img {
+  max-height: 40dvh;
+}
+dialog.mm-welcome-dialog #choices {
+  order: 2;
+  gap: 9px !important;
+}
+dialog.mm-welcome-dialog #tips {
+  order: 3;
+  margin-top: 10px !important;
+}
+
+.mm-gallery-progress {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 24px 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #7c4c2a;
+}
+.mm-gallery-progress-track {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(162, 106, 54, 0.16);
+  overflow: hidden;
+}
+.mm-gallery-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f3a43b, #14847d);
+  transition: width 0.35s ease;
+}
+
+.mm-card-locked {
+  cursor: default !important;
+  opacity: 0.94;
+  background: #f7efe0 !important;
+}
+.mm-card-locked:hover {
+  transform: none !important;
+  box-shadow: 0 6px 18px rgba(84, 45, 22, 0.11) !important;
+}
+.mm-card-locked .mm-thumb-wrap img,
+.mm-card-locked .mm-char-avatar {
+  filter: blur(15px) brightness(0.42) saturate(0.35);
+  transform: scale(1.12);
+}
+.mm-card-locked:hover .mm-thumb-wrap img {
+  transform: scale(1.12);
+}
+.mm-lock-veil {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: radial-gradient(circle, rgba(24, 18, 38, 0.25), rgba(16, 12, 28, 0.62));
+  color: #ffe4a1;
+  font-weight: 700;
+  font-size: 13px;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
+}
+.mm-lock-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  background: rgba(25, 18, 42, 0.78);
+  border: 1.5px solid rgba(255, 223, 148, 0.52);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36);
+}
+.mm-unlock-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(18, 122, 116, 0.12);
+  color: #0f6e68;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.mm-unlock-link:hover {
+  background: #127a74;
+  color: #ffffff;
+}
+.mm-char-avatar-wrap {
+  position: relative;
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 4px solid #fff9ea;
+  box-shadow: 0 8px 22px rgba(96, 52, 24, 0.24);
+  background: #2c2135;
+}
+.mm-char-avatar-wrap .mm-char-avatar {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  box-shadow: none;
+}
+
+.mm-unlock-toast {
+  position: fixed;
+  left: 50%;
+  top: 20px;
+  transform: translateX(-50%);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #2b1f40, #1c152e);
+  color: #ffe5a3;
+  border: 1.5px solid rgba(255, 222, 145, 0.55);
+  box-shadow: 0 14px 36px rgba(10, 6, 22, 0.45);
+  font: 700 13px "Microsoft YaHei", system-ui, sans-serif;
+  pointer-events: none;
+  animation: mmFadeIn 0.25s ease forwards;
+}
+
+.mm-chapter-bg.mystery img {
+  filter: blur(7px) brightness(0.55) saturate(0.72);
+}
+
+#choices.mm-adventure-grid .mm-ch-thumb-box {
+  position: relative;
+  overflow: hidden;
+  background: #231a2f;
+}
+#choices.mm-adventure-grid a.mm-ch-locked .mm-ch-thumb {
+  filter: blur(8px) brightness(0.48) saturate(0.45);
+  transform: scale(1.1);
+}
+#choices.mm-adventure-grid .mm-ch-badge {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(24, 18, 40, 0.78);
+  color: #ffe39c;
+  backdrop-filter: blur(6px);
+}
+#choices.mm-adventure-grid .mm-ch-badge.done {
+  background: rgba(18, 122, 116, 0.9);
+  color: #ffffff;
+}
+
+@media (max-width: 560px) {
+  #choices.mm-adventure-grid {
+    grid-template-columns: 1fr;
+  }
+  .mm-gallery-header {
+    padding: 14px 16px 12px;
+  }
+  .mm-gallery-body {
+    padding: 14px 14px 20px;
+  }
+  .mm-video-grid,
+  .mm-art-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -4,6 +4,7 @@ import {travelActor} from './travel-actors.js'
 import {buildDeskWorld} from './desk-world.js'
 import {createDeskSound} from './desk-sound.js'
 import {rememberMoment} from './memories.js'
+import {upgradeScene,enhanceChapterIntro,createStoryCard,MEDIA} from './cinema.js'
 
 const $=id=>document.getElementById(id)
 const dialog=document.querySelector('#modal')
@@ -18,6 +19,8 @@ const camera=new T.PerspectiveCamera(55,1,.08,140)
 const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
+upgradeScene(renderer,scene,{exposure:1.05,envIntensity:.38})
+enhanceChapterIntro(4)
 const canvas=renderer.domElement
 document.body.prepend(canvas)
 
@@ -321,9 +324,11 @@ function updateHud(){
 }
 
 // ===== Dialog / Help / Map =====
-function popup(title,body,buttons){
+function popup(title,body,buttons,art){
   keys.clear();stickX=stickY=0
   dialog.querySelector('h2').textContent=title
+  dialog.querySelector('.mm-story-cg')?.remove()
+  if(art)dialog.querySelector('h2').after(createStoryCard({...art,dark:true}))
   dialog.querySelector('p').textContent=body
   const row=dialog.querySelector('.btns')
   row.replaceChildren()
@@ -569,7 +574,7 @@ function showEndingModal(){
     ['回萌萌的家',()=>location.href='./home.html'],
     ['回第四章',()=>location.href='./bath.html'],
     ['再玩一次',resetChapter]
-  ])
+  ],{img:MEDIA.chapters[4].img,caption:MEDIA.chapters[4].caption})
 }
 
 // ===== Context Interactions (E Key) =====

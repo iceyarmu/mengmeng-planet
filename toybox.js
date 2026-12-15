@@ -4,6 +4,7 @@ import {travelActor} from './travel-actors.js'
 import {buildBunnyActor,buildToyboxWorld} from './toybox-world.js'
 import {createToyboxSound} from './toybox-sound.js'
 import {rememberMoment} from './memories.js'
+import {upgradeScene,enhanceChapterIntro,createStoryCard,MEDIA} from './cinema.js'
 
 const $=id=>document.getElementById(id)
 const dialog=document.querySelector('dialog')
@@ -17,6 +18,8 @@ const camera=new T.PerspectiveCamera(56,1,.08,145)
 const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
+upgradeScene(renderer,scene,{exposure:1.05,envIntensity:.38})
+enhanceChapterIntro(5)
 const canvas=renderer.domElement
 document.body.prepend(canvas)
 
@@ -257,9 +260,11 @@ function switchCharacter(idx){
 }
 
 // ===== Dialog / Help / Map =====
-function popup(title,body,buttons){
+function popup(title,body,buttons,art){
   keys.clear();stickX=stickY=0
   dialog.querySelector('h2').textContent=title
+  dialog.querySelector('.mm-story-cg')?.remove()
+  if(art)dialog.querySelector('h2').after(createStoryCard({...art,dark:true}))
   dialog.querySelector('p').textContent=body
   const row=dialog.querySelector('.btns')
   row.replaceChildren()
@@ -465,7 +470,7 @@ function showEndingModal(){
     ['回萌萌的家',()=>location.href='./home.html'],
     ['回第五章',()=>location.href='./desk.html'],
     ['再玩一次',resetChapter]
-  ])
+  ],{img:MEDIA.chapters[5].img,caption:MEDIA.chapters[5].caption})
 }
 
 // ===== Context Interactions (E Key) =====

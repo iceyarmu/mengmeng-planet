@@ -5,6 +5,7 @@ import {buildBlanketWorld} from './blanket-world.js'
 import {createBlanketSound} from './blanket-sound.js'
 import {rememberMoment} from './memories.js'
 import plushUrl from './plush.jpg'
+import {upgradeScene,enhanceChapterIntro,createStoryCard,MEDIA} from './cinema.js'
 
 const $=id=>document.getElementById(id)
 const dialog=document.querySelector('dialog')
@@ -18,6 +19,8 @@ const camera=new T.PerspectiveCamera(54,1,.08,130)
 const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
+upgradeScene(renderer,scene,{exposure:1.06,envIntensity:.34})
+enhanceChapterIntro(1)
 const canvas=renderer.domElement
 document.body.prepend(canvas)
 
@@ -240,9 +243,11 @@ function updateHud(){
 }
 
 // ===== Dialog / Help / Map =====
-function popup(title,body,buttons){
+function popup(title,body,buttons,art){
   keys.clear();stickX=stickY=0
   dialog.querySelector('h2').textContent=title
+  dialog.querySelector('.mm-story-cg')?.remove()
+  if(art)dialog.querySelector('h2').after(createStoryCard({...art,dark:true}))
   dialog.querySelector('p').textContent=body
   const row=dialog.querySelector('.btns')
   row.replaceChildren()
@@ -527,7 +532,7 @@ function showEndingModal(){
     ['回萌萌的家',()=>location.href='./home.html'],
     ['重玩第一章',()=>location.href='./adventure.html'],
     ['再玩一次',resetChapter]
-  ])
+  ],{img:MEDIA.chapters[1].img,caption:MEDIA.chapters[1].caption})
 }
 
 // ===== Context Interactions (E Key) =====

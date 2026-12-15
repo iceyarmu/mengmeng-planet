@@ -4,6 +4,7 @@ import {room} from './room.js'
 import {travelActor,travelParty} from './travel-actors.js'
 import {balance,readSave,saveStars} from './world-save.js'
 import {rememberMoment} from './memories.js'
+import {upgradeScene,mountFloatingCinemaBar,MEDIA,createStoryCard,syncCollectionBadges} from './cinema.js'
 
 const renderer=new T.WebGLRenderer({antialias:true})
 renderer.shadowMap.enabled=true
@@ -12,6 +13,8 @@ const canvas=renderer.domElement
 document.body.append(canvas)
 const scene=new T.Scene()
 scene.background=new T.Color(0xffeac6)
+upgradeScene(renderer,scene,{exposure:.9,envIntensity:.12})
+mountFloatingCinemaBar({videoKey:'home',videoLabel:'🎬 迎宾动画',galleryTab:'cinema'})
 const camera=new T.PerspectiveCamera(46,1,.1,70)
 function resize(){
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))
@@ -21,8 +24,8 @@ function resize(){
 }
 onresize=resize
 resize()
-scene.add(new T.HemisphereLight(0xfff7e8,0xffd4c1,1.9))
-const sun=new T.DirectionalLight(0xffedcf,2.2)
+scene.add(new T.HemisphereLight(0xfff0d8,0xd99f7c,1.18))
+const sun=new T.DirectionalLight(0xffe7bd,2.25)
 sun.position.set(-5,9,4)
 sun.castShadow=true
 Object.assign(sun.shadow.camera,{left:-10,right:10,top:10,bottom:-10})
@@ -278,6 +281,7 @@ function modal(title,description,label,action){
   ui('h2').textContent=title
   ui('p').textContent=description
   ui('.chapter')?.remove()
+  ui('.mm-story-cg')?.remove()
   ui('#list').replaceChildren()
   ui('#rating').textContent=''
   ui('#again').hidden=false
@@ -304,6 +308,7 @@ function finish(){
   best[index]=Math.max(best[index],stars)
   if(saveStars(best)){
     summary+='\n'+(gained?'新得 '+gained+' ★':'已保留最高星数')+' · 可用 '+balance(readSave())+' ★'
+    syncCollectionBadges()
   }else summary+='\n当前浏览器仅能临时保存进度'
   burst(pos)
   playReaction('win',()=>{
@@ -321,6 +326,7 @@ function showMap(){
   modal('萌萌的奇妙房间','累计 '+best.reduce((a,b)=>a+b,0)+' / '+levels.length*3+' ★ · 可用 '+balance(readSave())+' ★',
     won||falls>=3?'重玩本关':'继续探索',won||falls>=3?()=>start(index):()=>dialog.close())
   ui('#again').hidden=true
+  if(best.some(Boolean))ui('#list').before(createStoryCard({img:MEDIA.worlds.room.img,caption:MEDIA.worlds.room.caption}))
   const tabs=document.createElement('div')
   tabs.className='chapter'
   ui('#list').before(tabs)

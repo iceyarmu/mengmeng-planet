@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>？？？ · 未知梦境</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none}
+body{margin:0;background:#03060c;color:#eef4ff;font:600 15px/1.6 system-ui,"Microsoft YaHei",sans-serif;overflow:hidden}
+canvas{display:block;cursor:pointer}
+button,a,.pill,#line,#stealthPill{
+  color:inherit;background:#0b1322e0;border:1px solid #96c8e03d;
+  border-radius:22px;padding:7px 14px;font:inherit;text-decoration:none;
+  cursor:pointer;backdrop-filter:blur(10px);box-shadow:0 4px 18px #02040ab8;
+}
+button:hover,a:hover,.gold,#use{background:#ffd782;color:#1b1526;border-color:#fff2cc}
+header,footer,#intro,#cinemaOverlay,#finaleCinema,#climaxBanner,#line,#use,#pad,#moves,#stealthPill,#bars,#dangerFx,#caughtFx,#roomBanner,#dawnFlash{position:fixed}
+
+#dangerFx,#caughtFx,#dawnFlash{inset:0;pointer-events:none;transition:opacity .25s ease}
+#dangerFx{
+  z-index:11;opacity:0;
+  background:radial-gradient(circle at 50% 50%,transparent 34%,rgba(215,24,52,0.68) 100%);
+}
+#dawnFlash{
+  z-index:42;opacity:0;
+  background:radial-gradient(circle at 58% 48%,#ffffff 0%,#fff6cc 28%,#ffd274 58%,rgba(120,240,228,0.48) 100%);
+  transition:opacity .75s ease;
+}
+#climaxBanner{
+  left:50%;bottom:11%;transform:translate(-50%,16px);z-index:44;pointer-events:none;
+  padding:12px 26px;border-radius:999px;text-align:center;max-width:92vw;
+  background:linear-gradient(135deg,rgba(26,18,46,.92),rgba(48,30,18,.92));
+  border:2px solid #ffe494;color:#fff6dc;font:700 17px/1.4 serif;letter-spacing:.12em;
+  box-shadow:0 0 36px rgba(255,214,116,.55),0 14px 36px rgba(0,0,0,.65);
+  opacity:0;transition:opacity .45s ease,transform .45s ease;
+}
+#climaxBanner.show{opacity:1;transform:translate(-50%,0)}
+#caughtFx{
+  z-index:55;opacity:0;background:radial-gradient(circle at 50% 50%,#14060b,#020306 72%);
+  display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;
+  color:#ffd68f;font-size:21px;letter-spacing:1.8px;text-align:center;padding:24px;
+}
+#caughtFx small{font-size:14px;color:#ff9ba8;letter-spacing:.6px;max-width:520px}
+
+#roomBanner{
+  left:50%;top:22%;transform:translate(-50%,-10px);z-index:26;pointer-events:none;
+  padding:12px 28px;border-radius:16px;background:#060c18d8;border:1px solid #78f0e455;
+  text-align:center;opacity:0;transition:opacity .5s,transform .5s;
+}
+#roomBanner.show{opacity:1;transform:translate(-50%,0)}
+#roomBanner small{display:block;color:#78f0e4;font-size:11px;letter-spacing:3px}
+#roomBanner strong{display:block;color:#fff4dc;font:700 22px serif;letter-spacing:.14em;margin-top:2px}
+
+header{
+  top:12px;left:1.8%;right:1.8%;
+  display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;
+  pointer-events:none;z-index:20;
+}
+header>*{pointer-events:auto}
+#placeCard{margin-right:auto;cursor:default;padding:7px 14px;max-width:min(365px,46vw)}
+#placeCard small{display:block;color:#78f0e4;font-size:11px;letter-spacing:1.4px}
+#placeCard #placeName{font-size:15px;color:#fff7e6}
+#placeCard #goalText{display:block;font-size:12px;color:#ffdca0;font-weight:500;margin-top:1px}
+#roomPill{cursor:default;color:#ffe27a;white-space:nowrap}
+header a,header>button{white-space:nowrap}
+
+#stealthPill{
+  left:50%;top:68px;transform:translateX(-50%);z-index:22;pointer-events:none;
+  padding:5px 15px;font-size:12.5px;border:2px solid #72e0d855;
+  background:#081220e8;color:#d6f8f5;white-space:nowrap;
+}
+#stealthPill.pulse-ready{border-color:#ffd778;background:#241e0ce8;color:#fff2bd}
+#stealthPill.danger{border-color:#ff4560;background:#3a0814f2;color:#ffe0e5;animation:pulseWarn .42s ease-in-out infinite alternate}
+@keyframes pulseWarn{from{transform:translateX(-50%) scale(1)}to{transform:translateX(-50%) scale(1.045)}}
+
+#bars{
+  left:50%;top:106px;transform:translateX(-50%);display:flex;gap:10px;align-items:center;
+  z-index:22;pointer-events:none;
+}
+.meter{width:128px;height:7px;border-radius:99px;background:#0a1424c8;border:1px solid #96c8e044;overflow:hidden}
+.meter i{display:block;height:100%;width:100%;transition:width .06s}
+#pulseBar i{background:linear-gradient(90deg,#78f0e4,#ffe084)}
+#staminaBar i{background:linear-gradient(90deg,#ffbe5c,#7af0c8)}
+
+/* Title Screen */
+#intro{
+  inset:0;display:grid;place-items:center;padding:14px;z-index:45;overflow-y:auto;
+  background:radial-gradient(circle at 50% 42%,#101c30c8,#03060cf7);
+}
+.intro-card{
+  width:min(880px,95vw);max-height:94dvh;overflow-y:auto;padding:18px 22px;border-radius:26px;text-align:center;
+  background:linear-gradient(180deg,#111d2ff0,#070c16f7);
+  border:2px solid #78e4dc44;box-shadow:0 24px 68px #000000dd;
+}
+.intro-card small{display:block;color:#78f0e4;letter-spacing:2.2px;font-size:12px}
+.intro-card h1{font:700 clamp(24px,4vw,36px) serif;letter-spacing:.12em;margin:4px 0 12px;color:#fff4dc}
+.intro-body{display:grid;grid-template-columns:1.18fr 1fr;gap:16px;align-items:center;text-align:left}
+.intro-hero{
+  position:relative;width:100%;aspect-ratio:16/9;margin:0;
+  border-radius:16px;overflow:hidden;border:2px solid #ffd58466;box-shadow:0 12px 32px #000a;
+}
+.intro-hero img{width:100%;height:100%;object-fit:cover;display:block}
+.intro-hero::after{
+  content:'SYDNEY CAR ABYSS · NIGHT 03 · 02:55 AM';position:absolute;left:10px;bottom:8px;
+  font:700 11px monospace;letter-spacing:1.3px;color:#ffe296;
+  background:#050b14c0;padding:3px 9px;border-radius:99px;border:1px solid #ffd88444;
+}
+.intro-copy p{margin:0 0 9px;font-size:13.5px;line-height:1.62;color:#dce8f7;font-weight:500}
+.mech-row{display:grid;grid-template-columns:1fr;gap:6px;margin:0;text-align:left}
+.mech-box{
+  padding:7px 10px;border-radius:12px;background:#0b1424c8;border:1px solid #82c4de30;font-size:12px;line-height:1.4;
+}
+.mech-box strong{color:#ffe296;font-size:12.5px;margin-right:6px}
+@media(max-width:740px){.intro-body{grid-template-columns:1fr}}
+.intro-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+.intro-btns button,.intro-btns a{padding:10px 20px}
+
+/* Opening Video Overlay */
+#cinemaOverlay{inset:0;z-index:60;background:#020408;display:grid;place-items:center}
+#cinemaVideo{width:100%;height:100%;max-width:1280px;max-height:100dvh;object-fit:contain}
+.cinema-bar{
+  position:fixed;left:0;right:0;bottom:22px;display:flex;justify-content:center;align-items:center;gap:14px;
+  padding:0 20px;z-index:62;
+}
+.cinema-sub{
+  padding:8px 18px;border-radius:99px;background:#080f1ce0;border:1px solid #ffe09444;
+  font-size:14px;color:#fff6de;text-align:center;max-width:74vw;
+}
+
+/* Grand Multi-Act Awakening Finale Cinema Theater */
+#finaleCinema{
+  inset:0;z-index:68;background:radial-gradient(circle at 50% 42%,#1d1530,#05060d 75%);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:clamp(10px,2.2vw,26px);gap:12px;opacity:0;transition:opacity .65s ease;
+}
+#finaleCinema.show{opacity:1}
+.fc-top{
+  width:min(1160px,96vw);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+}
+.fc-acts{display:flex;gap:8px;flex:1;min-width:260px}
+.fc-act{
+  position:relative;flex:1;padding:7px 12px 11px;border-radius:14px;text-align:left;
+  background:rgba(16,20,38,.78);border:1px solid rgba(255,222,148,.24);color:#cbd6ee;
+  font-size:12px;overflow:hidden;cursor:pointer;box-shadow:none;
+}
+.fc-act strong{display:block;font-size:12.5px;color:#fff4dc;letter-spacing:.04em}
+.fc-act span{display:block;font-size:11px;opacity:.78;margin-top:1px}
+.fc-act.active{border-color:#ffe08a;background:rgba(44,32,20,.88);box-shadow:0 0 22px rgba(255,212,118,.28)}
+.fc-act.done{border-color:rgba(120,240,228,.55)}
+.fc-act i{
+  position:absolute;left:0;bottom:0;height:3px;width:0%;
+  background:linear-gradient(90deg,#78f0e4,#ffe084);transition:width .12s linear;
+}
+.fc-stage{
+  position:relative;width:min(1160px,96vw);aspect-ratio:16/9;max-height:70dvh;
+  border-radius:20px;overflow:hidden;background:#04050c;
+  border:2px solid rgba(255,224,152,.45);
+  box-shadow:0 24px 72px rgba(0,0,0,.78),0 0 42px rgba(255,210,118,.18);
+}
+.fc-stage video{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+  opacity:0;transition:opacity .48s ease;background:#04050c;
+}
+.fc-stage video.live{opacity:1;z-index:2}
+.fc-stage::after{
+  content:'';position:absolute;inset:0;z-index:3;pointer-events:none;
+  box-shadow:inset 0 0 70px rgba(8,5,18,.48);
+}
+#fcUnmute{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;
+  padding:12px 24px;border-radius:999px;font-size:15px;font-weight:700;
+  background:rgba(32,20,14,.88);border:2px solid #ffe494;color:#ffe494;
+  box-shadow:0 12px 34px rgba(0,0,0,.65);
+}
+#fcSub{
+  position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:5;
+  width:min(92%,880px);padding:10px 20px;border-radius:16px;text-align:center;
+  background:rgba(7,10,22,.76);border:1px solid rgba(255,226,154,.36);
+  backdrop-filter:blur(10px);color:#fff7e2;font:600 clamp(13.5px,1.65vw,17px)/1.55 "Microsoft YaHei",system-ui,sans-serif;
+  text-shadow:0 2px 10px rgba(0,0,0,.85);pointer-events:none;
+}
+#fcSub small{display:block;color:#7ef2e6;font-size:11.5px;letter-spacing:.14em;margin-bottom:2px}
+.fc-foot{
+  width:min(1160px,96vw);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+}
+.fc-note{font-size:12.5px;color:#e8d8b8;opacity:.88}
+.fc-btns{display:flex;gap:8px;align-items:center}
+
+footer{
+  bottom:10px;left:50%;transform:translateX(-50%);width:96%;text-align:center;
+  font-size:12.5px;color:#d6e8f8cc;text-shadow:0 1px 6px #02050c;pointer-events:none;z-index:15;
+}
+kbd{
+  display:inline-block;padding:1px 6px;margin:0 1px;border-radius:6px;
+  background:#070f1da8;border:1px solid #96cce048;font:700 11px system-ui;color:#fff5d8;
+}
+#line{
+  left:50%;bottom:17%;transform:translateX(-50%);max-width:90vw;width:max-content;
+  text-align:center;pointer-events:none;background:#091324ef;color:#fff6df;z-index:25;
+}
+#use{left:50%;bottom:9.5%;transform:translateX(-50%);white-space:nowrap;font-weight:700;padding:9px 20px;z-index:25}
+
+dialog.end-modal{
+  background:linear-gradient(180deg,#1d1b36,#0c0d1c);color:#fff6e6;
+  border:2px solid #ffd88677;border-radius:26px;width:min(660px,95vw);max-height:90dvh;overflow:auto;
+  padding:22px 24px;text-align:center;touch-action:pan-y;box-shadow:0 24px 68px #000d;
+}
+dialog.end-modal::backdrop{background:#040610d4;backdrop-filter:blur(6px)}
+dialog.end-modal h2{margin:0 0 8px;color:#ffe494;font-size:22px}
+dialog.end-modal p{margin:6px 0 12px;font-size:14px;color:#ece6ff;font-weight:500;white-space:pre-line;line-height:1.7}
+.teaser-wrap{
+  position:relative;width:100%;max-width:540px;aspect-ratio:16/9;border-radius:16px;overflow:hidden;
+  margin:10px auto 12px;border:2px solid #ffd98688;box-shadow:0 10px 28px #000a;
+}
+.teaser-wrap img{width:100%;height:100%;object-fit:cover;display:block}
+.teaser-wrap span{
+  position:absolute;left:50%;bottom:10px;transform:translateX(-50%);white-space:nowrap;
+  padding:5px 14px;border-radius:99px;background:#101424e0;border:1px solid #ffd98488;
+  color:#ffe996;font:700 13px system-ui,"Microsoft YaHei",sans-serif;
+}
+.tool-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+
+#pad,#moves{display:none;bottom:22px;z-index:25}
+#pad{left:18px;width:110px;height:110px;border-radius:50%;background:#ffffff1e;border:1px solid #fff5;place-items:center}
+#pad i{width:42px;height:42px;border-radius:50%;background:#fff8}
+#moves{right:14px;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:220px}
+#moves button{padding:11px 13px;border-radius:50%;min-width:54px;min-height:54px;font-size:12px}
+#moves button.active{background:#ffe084;color:#1b1526;border-color:#fff}
+[hidden]{display:none!important}
+@media(pointer:coarse),(max-width:960px){
+  #pad{display:grid}#moves{display:flex}footer{display:none}
+  #use{bottom:150px}#line{bottom:auto;top:24%}
+  header{font-size:12px;gap:5px}header>*{padding:5px 8px}
+  #placeCard{max-width:50vw;padding:6px 9px}#placeCard #placeName{font-size:13px}
+}
+</style>
+<body>
+
+<div id="dangerFx"></div>
+<div id="dawnFlash"></div>
+<div id="climaxBanner">✨ FM 98.6 破晓核心引爆 · 孤独巨影彻底碎裂！！</div>
+<div id="caughtFx"><strong id="caughtTitle">孤独的静电暗影吞没了微弱的信号……</strong><small id="caughtSub">当前房间已原子化重置——抓准时机发射 98.6 电波脉冲，击碎梦魇！</small></div>
+<div id="roomBanner"><small id="rbSub">ROOM 1 / 5</small><strong id="rbTitle">扭曲后座峡谷 · 第一道 98.6 微光</strong></div>
+
+<div id="intro">
+  <div class="intro-card">
+    <small>布布回家记 · 梦魇前传 3/3（终章）　/　梦境第 3 层 · 破梦惊醒</small>
+    <h1>午夜车厢深渊 · 破晓的 98.6</h1>
+    <div class="intro-body">
+      <div class="intro-hero"><img data-real-src="./nightmare3-cover.jpg" alt="布布在扭曲的巨型汽车中控台上举起 98.6 金色晶体击退孤独巨影"></div>
+      <div class="intro-copy">
+        <p>布布主动逃回留有家人气味的梦中黑车，决定不再逃避。可三天积攒的<strong>「孤独巨影」</strong>立刻把车厢撕裂成无底深渊，想让它永远沉睡。就在这一刻，<strong>现实世界里北京客厅的 FM 98.6 电波穿破了梦境</strong>，化作它手里的金色晶体——击碎梦魇，在现实中醒来！</p>
+        <div class="mech-row">
+          <div class="mech-box"><strong>📻 98.6 电波脉冲（F / 左键）</strong>释放金色声波环：<strong>实体化虚空声波桥（持续 7.5 秒）</strong>、震碎挡路静电藤蔓，并击退震晕扑来的静电影与孤独巨影！</div>
+          <div class="mech-box"><strong>⚡ 5 段车厢奇观（原子化重置）</strong>后座峡谷 → 中控电缆隧道 → 巨型时速表钟楼 → 暴雨巨型雨刷深渊 → 孤独巨影最终追逐破晓！</div>
+          <div class="mech-box"><strong>🌅 前传终章大闭环</strong>冲向最右端的 FM 98.6 广播核心，击碎长夜梦魇，首次清晰听见北京客厅里萌萌的声音！</div>
+        </div>
+      </div>
+    </div>
+    <div class="intro-btns">
+      <button class="gold" id="start">🎬 播放终章序幕短片并进入车厢深渊</button>
+      <button id="startDirect">直接进入车厢深渊</button>
+      <a href="./nightmare2.html">回前传第二章</a>
+      <a href="./home.html">回萌萌的家</a>
+    </div>
+  </div>
+</div>
+
+<!-- Full-Screen ComfyUI MiniMax H3 FL2VA Opening Cutscene Video -->
+<div hidden id="cinemaOverlay">
+  <video id="cinemaVideo" playsinline preload="auto" src="./nightmare3-intro.mp4"></video>
+  <div class="cinema-bar">
+    <div class="cinema-sub">🎬 前传终章 · 序幕短片播放中（承接月亮公园结局 · 98.6 金色电波破晓）</div>
+    <button class="gold" id="skipVideo">跳过影片 ⏭</button>
+  </div>
+</div>
+
+<!-- Grand 3-Act Seamless 30-Second Awakening Finale Cinema Theater -->
+<div hidden id="finaleCinema" role="dialog" aria-modal="true" aria-label="破晓苏醒大结局三幕电影">
+  <div class="fc-top">
+    <div class="fc-acts" id="fcActs">
+      <button type="button" class="fc-act" data-act="0"><strong>第一幕 · 破晓碎影</strong><span>98.6 金色冲击震碎孤独梦魇</span><i></i></button>
+      <button type="button" class="fc-act" data-act="1"><strong>第二幕 · 缓缓苏醒</strong><span>晨光与萤火虫唤醒后座上的布布</span><i></i></button>
+      <button type="button" class="fc-act" data-act="2"><strong>第三幕 · 真实 98.6</strong><span>前排收音机亮起 · 听见北京萌萌</span><i></i></button>
+    </div>
+  </div>
+  <div class="fc-stage">
+    <video id="fcVidA" playsinline preload="auto"></video>
+    <video id="fcVidB" playsinline preload="auto"></video>
+    <button hidden type="button" id="fcUnmute">🔊 点击开启大结局电影原声</button>
+    <div id="fcSub"><small id="fcSubPlace">第一幕 · 破晓碎影</small><span id="fcSubText">98.6 金色电波爆发，孤独巨影彻底碎裂成满天温暖的萤火虫……</span></div>
+  </div>
+  <div class="fc-foot">
+    <div class="fc-note">🎬 前传三部曲大结局连映（全 3 幕 · 约 36 秒，可点击顶部幕卡自由切换）</div>
+    <div class="fc-btns">
+      <button type="button" id="fcMuteBtn">🔊 原声开</button>
+      <button type="button" id="fcNextBtn">下一幕 ⏭</button>
+      <button type="button" class="gold" id="fcSkipBtn">进入结局总结 ✕</button>
+    </div>
+  </div>
+</div>
+
+<section hidden id="hud">
+  <header>
+    <div id="placeCard" class="pill">
+      <small id="zoneLabel">📻 梦境第 3 层（终章）· 破梦惊醒</small>
+      <strong id="placeName">扭曲后座峡谷 · 第一道 98.6 微光</strong>
+      <span id="goalText">爬上绿箱与灰毯，按 F 发射 98.6 电波脉冲凝结声波桥！</span>
+    </div>
+    <div id="roomPill" class="pill">🚪 房间 1/5</div>
+    <button id="voiceBtn" title="开关中文语音朗读">🗣️ 语音开</button>
+    <button id="mute" title="开关音效与配乐">🔊</button>
+    <button id="resetRoom" title="重置当前房间">↻ 重试本屋</button>
+    <a href="./home.html">回家</a>
+  </header>
+  <div hidden id="stealthPill">📻 98.6 电波脉冲已充能 · 按 F 或左键释放金色声波环！</div>
+  <div hidden id="bars">
+    <div id="pulseBar" class="meter" title="98.6 电波充能"><i></i></div>
+    <div id="staminaBar" class="meter" title="冲刺体力"><i></i></div>
+  </div>
+  <footer>
+    <kbd>W A S D</kbd> 移动 · <kbd>F</kbd> / <strong>左键</strong> 释放 98.6 电波脉冲（显桥/碎藤/震晕怪！）· <kbd>Shift</kbd> 冲刺 · <kbd>C</kbd>/<kbd>Ctrl</kbd> 蹲躲雨刷/滑铲 · <kbd>空格</kbd> 跳 · <kbd>E</kbd> 互动
+  </footer>
+  <div id="pad"><i></i></div>
+  <div id="moves">
+    <button id="pulseBtn">电波</button>
+    <button id="sprintBtn">冲刺</button>
+    <button id="crouchBtn">蹲铲</button>
+    <button id="jumpBtn">跳</button>
+  </div>
+  <button hidden id="use"></button>
+</section>
+
+<div hidden id="line"></div>
+
+<dialog id="endModal" class="end-modal">
+  <h2>🌅 梦魇彻底惊醒 · 现实的 FM 98.6 亮起来了！！</h2>
+  <div class="teaser-wrap">
+    <img src="./nightmare3-ending.jpg" alt="梦魇化作温暖金色萤火虫，布布满怀希望望向前排亮起 98.6 的收音机与破晓悉尼港">
+    <span id="teaserCaption">✨ 序幕完结 · 现实中的微光亮起来了……</span>
+  </div>
+  <p id="endBody"></p>
+  <div class="tool-btns" id="endBtns"></div>
+</dialog>
+
+<script type="module" src="./nightmare3.js"></script>
+</body>
+</html>

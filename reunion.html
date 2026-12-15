@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>？？？ · 未知篇章</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none}
+body{margin:0;background:#1f1c3b;color:#fff8ea;font:600 15px/1.6 system-ui,"Microsoft YaHei",sans-serif;overflow:hidden}
+canvas{display:block}
+button,a,.pill,#line,#reticle,#watchHud{
+  color:inherit;background:#221c44e0;border:1px solid #ffe4a84a;
+  border-radius:22px;padding:8px 14px;font:inherit;text-decoration:none;
+  cursor:pointer;backdrop-filter:blur(12px);box-shadow:0 4px 16px #07051866;
+}
+button:hover,a:hover,.gold,#use{background:#ffd98b;color:#2c1936;border-color:#fff5d6}
+header,footer,#intro,#line,#use,#pad,#moves,#reticle,#watchHud,#freezeFx{position:fixed}
+#freezeFx{
+  inset:0;pointer-events:none;z-index:12;opacity:0;transition:opacity .28s ease;
+  background:radial-gradient(circle at 50% 50%,transparent 48%,rgba(255,204,92,0.34) 100%);
+  box-shadow:inset 0 0 80px rgba(255,214,112,0.45);
+}
+#freezeFx.on{opacity:1}
+
+header{
+  top:10px;left:1.5%;right:1.5%;
+  display:flex;align-items:flex-start;gap:7px;flex-wrap:wrap;
+  pointer-events:none;z-index:20;
+}
+header>*{pointer-events:auto}
+#placeCard{margin-right:auto;cursor:default;padding:8px 14px;max-width:min(350px,42vw)}
+#placeCard small{display:block;color:#ffd978;font-size:11px;letter-spacing:1.2px}
+#placeCard #placeName{font-size:15px;color:#fff9eb}
+#placeCard #goalText{display:block;font-size:12px;color:#e6ecff;font-weight:500;margin-top:2px}
+
+#squadBar{
+  display:flex;align-items:center;gap:5px;padding:4px 6px;border-radius:24px;
+  background:#181436e8;border:1px solid #ffe4a844;backdrop-filter:blur(12px);
+  box-shadow:0 6px 20px #06041877;
+}
+.hero-btn{
+  display:flex;align-items:center;gap:5px;padding:5px 9px;border-radius:17px;
+  background:#282252d9;border:2px solid #ffffff22;font-size:12px;line-height:1.15;
+  transition:transform .16s,border-color .16s,background .16s;
+}
+.hero-btn small{display:block;font-size:10px;color:#cfdcff;font-weight:500}
+.hero-btn.active{
+  background:linear-gradient(135deg,#2a72cc,#4d43a3);
+  border-color:#ffd886;color:#fff;transform:translateY(-1px);
+  box-shadow:0 0 14px #78c8ff55;
+}
+.hero-btn.active[data-hero="1"]{background:linear-gradient(135deg,#c94156,#a66729);border-color:#ffe3a8}
+.hero-btn.active[data-hero="2"]{background:linear-gradient(135deg,#d65682,#88397a);border-color:#ffd2e2}
+.hero-btn.active[data-hero="3"]{background:linear-gradient(135deg,#b56828,#7a3c1d);border-color:#ffe09c}
+.hero-btn.active small{color:#fff3cc}
+.hero-btn:hover{filter:brightness(1.08);background:#393170;color:#fff}
+.hero-btn.active:hover{color:#fff}
+#recallBtn{padding:6px 10px;font-size:12px;border-radius:16px;background:#2f2861;border-color:#98e2ff55}
+
+#clockPill{cursor:default;color:#ffe694;white-space:nowrap;font-family:ui-monospace,monospace}
+#btnCount{cursor:default;color:#ff94a8;white-space:nowrap}
+header a,header>button{white-space:nowrap}
+
+#watchHud{
+  left:50%;top:80px;transform:translateX(-50%);z-index:22;
+  display:flex;align-items:center;gap:10px;padding:6px 16px;font-size:13px;
+  background:#211a42eb;border:2px solid #ffd97888;cursor:pointer;
+}
+#watchHud.frozen{background:#473414f2;border-color:#ffe885;box-shadow:0 0 26px #ffd46b66}
+.watch-bar{width:110px;height:10px;border-radius:99px;background:#ffffff24;overflow:hidden}
+#watchFill{height:100%;width:100%;background:linear-gradient(90deg,#ffd46b,#fff4b8);transition:width .08s linear}
+
+#intro{
+  inset:0;display:grid;place-items:center;padding:20px;z-index:40;
+  background:radial-gradient(circle at 50% 42%,#2e2457b8,#0d0a1fee);
+}
+.intro-card{
+  width:min(720px,94vw);padding:26px 28px;border-radius:30px;text-align:center;
+  background:linear-gradient(180deg,#271f4deb,#151030f4);
+  border:2px solid #ffd99666;box-shadow:0 24px 60px #060416cc;
+}
+.intro-card small{display:block;color:#ffd984;letter-spacing:2.4px;font-size:12px}
+.intro-card h1{font:700 clamp(26px,4.8vw,42px) serif;letter-spacing:.1em;margin:8px 0 14px}
+.intro-card p{margin:0 0 10px;font-size:14px;line-height:1.75;color:#efeaff;font-weight:500}
+.feat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0 6px;text-align:left}
+.feat-card{
+  padding:10px 12px;border-radius:16px;background:#191438b8;border:1px solid #ffe2a438;font-size:12px;line-height:1.5;
+}
+.feat-card strong{display:block;font-size:13px;color:#ffe294;margin-bottom:3px}
+.intro-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.intro-btns button,.intro-btns a{padding:10px 22px}
+@media(max-width:640px){.feat-grid{grid-template-columns:1fr}}
+
+footer{
+  bottom:12px;left:50%;transform:translateX(-50%);width:96%;text-align:center;
+  font-size:13px;color:#f3edffdd;text-shadow:0 1px 6px #070516;pointer-events:none;z-index:15;
+}
+kbd{
+  display:inline-block;padding:1px 6px;margin:0 1px;border-radius:6px;
+  background:#0a081d99;border:1px solid #ffe7b848;font:700 11px system-ui;color:#fff6dc;
+}
+#line{
+  left:50%;bottom:18%;transform:translateX(-50%);max-width:90vw;width:max-content;
+  text-align:center;pointer-events:none;background:#201944eb;color:#fff8e6;z-index:25;
+}
+#use{left:50%;bottom:10%;transform:translateX(-50%);white-space:nowrap;font-weight:700;padding:10px 20px;z-index:25}
+#reticle{
+  transform:translate(-50%,-100%);pointer-events:none;padding:5px 12px;font-size:12px;
+  background:#231b4ee6;border:2px solid #ffd886;color:#fff8dc;white-space:nowrap;z-index:25;
+  animation:pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse{0%,100%{transform:translate(-50%,-105%) scale(1)}50%{transform:translate(-50%,-115%) scale(1.06)}}
+
+dialog.finale-modal{
+  background:linear-gradient(180deg,#2c204d,#181232);color:#fff8ea;
+  border:2px solid #ffe08a88;border-radius:28px;width:min(660px,95vw);max-height:90dvh;overflow:auto;
+  padding:24px 26px;text-align:center;touch-action:pan-y;
+  box-shadow:0 24px 70px #060416dd;
+}
+dialog.finale-modal::backdrop{background:#090617b2;backdrop-filter:blur(6px)}
+dialog.finale-modal h2{margin:0 0 8px;color:#ffe494;font-size:23px}
+dialog.finale-modal p{margin:6px 0 12px;font-size:14px;color:#efe9ff;font-weight:500;white-space:pre-line;line-height:1.7}
+.finale-photos{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px auto;max-width:520px}
+.f-card{
+  background:#fffaf0;color:#4a332b;padding:8px 8px 12px;border-radius:12px;
+  box-shadow:0 10px 24px #00000055;transform:rotate(-1.5deg);
+}
+.f-card:nth-child(2){transform:rotate(1.6deg);border:2px solid #ffd570}
+.f-card img{width:100%;aspect-ratio:4/3;object-fit:cover;object-position:center 22%;border-radius:7px;display:block}
+.f-card span{display:block;font-size:12px;font-weight:700;margin-top:7px}
+.tool-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+@media(max-width:540px){.finale-photos{grid-template-columns:1fr}}
+
+#pad,#moves{display:none;bottom:22px;z-index:25}
+#pad{left:18px;width:110px;height:110px;border-radius:50%;background:#ffffff24;border:1px solid #fff7;place-items:center}
+#pad i{width:42px;height:42px;border-radius:50%;background:#fff9}
+#moves{right:14px;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:210px}
+#moves button{padding:11px 13px;border-radius:50%;min-width:52px;min-height:52px;font-size:12px}
+#moves button.active{background:#ffe084;color:#281938;border-color:#fff}
+[hidden]{display:none!important}
+@media(pointer:coarse),(max-width:1020px){
+  #pad{display:grid}#moves{display:flex}footer{display:none}
+  #use{bottom:150px}#line{bottom:auto;top:24%}
+  header{font-size:12px;gap:5px}header>*{padding:5px 8px}
+  #placeCard{max-width:48vw;padding:6px 9px}#placeCard #placeName{font-size:13px}
+  .hero-btn small{display:none}
+}
+</style>
+<body>
+
+<div id="freezeFx"></div>
+
+<div id="intro">
+  <div class="intro-card">
+    <small>布布回家记　/　第六章 · 最终章（05:00 → 06:00 AM）</small>
+    <h1>凌晨五点的最后冒险 · 大团圆</h1>
+    <p>翻过阳台推拉门，离爸爸妈妈清晨六点醒来只剩<strong>最后一小时</strong>！熊哥哥和小兔子跳跳已在客厅等候多时——可清晨的梦境迷雾让大挂钟齿轮失控，西侧房间竟然整面<strong>倒挂在了天花板上</strong>！</p>
+    <p>集齐四位毛绒伙伴的看家本领，在 <strong>06:00 北京金光洒进家门</strong>前，一起拉开温暖的晨光窗帘，迎接跨越 9,000 公里的最终团圆吧！</p>
+    <div class="feat-grid">
+      <div class="feat-card"><strong>🕰️ 金色怀表时停（T）</strong>暂停飞转的时钟齿轮、升降电梯与巨型钟摆，带能量条可随时恢复！</div>
+      <div class="feat-card"><strong>🙃 倒转天花板客厅</strong>踩上紫色重力垫直接头朝下走上天花板，荡过水晶吊灯寻找星辰金钥！</div>
+      <div class="feat-card"><strong>🤝 四熊终极合奏</strong>萌萌帽绳 + 布布滑翔 + 小兔二段跳 + 熊哥哥搬钟锤，点亮四座心形台！</div>
+    </div>
+    <div class="intro-btns">
+      <button class="gold" id="start">开启最终章 · 迎接清晨六点大团圆！</button>
+      <a href="./garden.html">回第五章</a>
+      <a href="./home.html">回萌萌的家</a>
+    </div>
+  </div>
+</div>
+
+<section hidden id="hud">
+  <header>
+    <div id="placeCard" class="pill">
+      <small id="zoneLabel">✨ 最终章 · 清晨五点北京客厅</small>
+      <strong id="placeName">寻回两把清晨金钥（0/2）</strong>
+      <span id="goalText">东翼按 T 时停过齿轮找金钥 #1，西翼踩紫色垫倒走天花板找金钥 #2！</span>
+    </div>
+    <div id="squadBar">
+      <button class="hero-btn active" data-hero="0"><kbd>1</kbd><div><span>🐻 萌萌</span><small>帽绳</small></div></button>
+      <button class="hero-btn" data-hero="1"><kbd>2</kbd><div><span>🧸 布布</span><small>滑翔</small></div></button>
+      <button class="hero-btn" data-hero="2"><kbd>3</kbd><div><span>🐰 跳跳</span><small>二段跳</small></div></button>
+      <button class="hero-btn" data-hero="3"><kbd>4</kbd><div><span>🐻 熊哥哥</span><small>搬重物</small></div></button>
+      <button id="recallBtn" title="召唤待命伙伴到身边 (R)">📣 <kbd>R</kbd></button>
+    </div>
+    <div id="clockPill" class="pill">🕰️ 05:00</div>
+    <div id="btnCount" class="pill">🎀 0/6</div>
+    <button id="mute" title="开关音效">🔊</button>
+    <button id="journalBtn">📖 手账</button>
+    <a href="./home.html">回家</a>
+  </header>
+  <button id="watchHud" title="开关金色怀表时停 (T)">
+    <span id="watchLabel">🕰️ 怀表时停 <kbd>T</kbd></span>
+    <div class="watch-bar"><div id="watchFill"></div></div>
+  </button>
+  <footer>
+    <kbd>W A S D</kbd> 移动 · <kbd>空格</kbd> 跳（布布滑翔 / 小兔二段跳）· <kbd>1-4</kbd> 切伙伴 · <kbd>T</kbd> 怀表时停 · <kbd>F</kbd> 帽绳 · <kbd>H</kbd> 抱抱 · <kbd>E</kbd> 互动 · <kbd>R</kbd> 集合
+  </footer>
+  <div id="pad"><i></i></div>
+  <div id="moves">
+    <button id="tBtn">时停</button>
+    <button id="fBtn">帽绳</button>
+    <button id="jumpBtn">跳/滑翔</button>
+  </div>
+  <button hidden id="use"></button>
+</section>
+
+<div hidden id="reticle"><span id="reticleLabel">F · 白帽绳</span></div>
+<div hidden id="line"></div>
+
+<!-- Grand 6:00 AM Reunion Finale Dialog showing BOTH real Bubu photos! -->
+<dialog id="endModal" class="finale-modal">
+  <h2>🌅 清晨 06:00 · 布布终于回到北京的家！</h2>
+  <div class="finale-photos">
+    <div class="f-card"><img id="endImgSydney" alt="起点：悉尼夜车后座的布布"><span>♥ 起点：悉尼夜车 · 9,000 公里外</span></div>
+    <div class="f-card"><img id="endImgHome" alt="终点：回到北京的家靠在熊哥哥身旁的布布"><span>♥ 终点：北京的家 · 靠在熊哥哥旁微笑</span></div>
+  </div>
+  <p id="endBody"></p>
+  <div class="tool-btns" id="endBtns"></div>
+</dialog>
+
+<script type="module" src="./reunion.js"></script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 import {balance,buy,comfortBaby,craftChime,displayItems,finishWish,joinTrip,lightLamp,readSave,startWish} from './world-save.js'
 import {createScenes} from './home-scenes.js'
 import {roomOf} from './home-world.js'
+import {MEDIA,createStoryCard,playCinema} from './cinema.js'
 
 const stories={
   lamp:{friend:3,title:'留一颗星星陪我',place:'卧室',prize:'星星夜灯'},
@@ -125,6 +126,18 @@ export function createStories({actors,world,view,clearInput,refresh}){
     const {friend,title}=stories[current]
     dialog.className='conversation'
     ui('storyTitle').textContent=title
+    const phase=save.wishes[current]
+    const revealArt=(current==='lamp'&&(phase==='sleep'||phase==='done'))
+      ||(current==='chime'&&(phase==='crafted'||phase==='done'))
+      ||(current==='wheel'&&(phase==='photo'||phase==='done'))
+    const wishArt=MEDIA.wishes[current]
+    if(wishArt&&revealArt){
+      pages.append(createStoryCard({
+        img:wishArt.img,
+        caption:wishArt.tag+' · '+wishArt.title,
+        video:phase==='done'?wishArt.video:undefined
+      }))
+    }
     const row=add(pages,'div','','line')
     portrait(row,friend)
     const body=add(row,'div')
@@ -170,7 +183,7 @@ export function createStories({actors,world,view,clearInput,refresh}){
     }
     if(phase==='sleep'){
       speak('bedside','小星星，帮我看着门口吧。晚安……呼……','sleep')
-      answer('轻轻关门，来到清晨',()=>write(finishWish('lamp'),morning))
+      answer('轻轻关门，来到清晨',()=>write(finishWish('lamp'),()=>playCinema('lamp',morning)))
       return
     }
     const first=phase==='new'
@@ -222,7 +235,7 @@ export function createStories({actors,world,view,clearInput,refresh}){
       speak('window','绳结打好啦。把它挂在这里，窗帘一动，海浪就会来敲门。')
       answer('挂在客厅窗边',()=>write(finishWish('chime'),()=>{
         world.keepsakes.ring()
-        chime()
+        playCinema('chime',chime)
       }))
     }else if(special.length===3){
       order=[]
@@ -250,7 +263,7 @@ export function createStories({actors,world,view,clearInput,refresh}){
       const print=add(pages,'img','','souvenir')
       print.src=photo
       print.alt='摩天轮上的黄昏合照'
-      answer('摆进客厅相框',()=>write(finishWish('wheel'),wheel))
+      answer('摆进客厅相框',()=>write(finishWish('wheel'),()=>playCinema('wheel',wheel)))
     }else if(phase==='new'){
       speak('door','听说从摩天轮最高处，可以看见整个世界。今天太阳落山之前，陪我去试试吗？')
       answer('约好了，一起去',()=>start(wheel))

@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>？？？ · 未知篇章</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none}
+body{margin:0;background:#131d36;color:#fff8ea;font:600 15px/1.6 system-ui,"Microsoft YaHei",sans-serif;overflow:hidden}
+canvas{display:block}
+button,a,.pill,#line,#reticle,#flightHud,#bossHud{
+  color:inherit;background:#1a2548e0;border:1px solid #ffe4a84a;
+  border-radius:22px;padding:8px 15px;font:inherit;text-decoration:none;
+  cursor:pointer;backdrop-filter:blur(12px);box-shadow:0 4px 16px #060a1c66;
+}
+button:hover,a:hover,.gold,#use{background:#ffd98b;color:#201b3a;border-color:#fff5d6}
+header,footer,#intro,#line,#use,#pad,#moves,#reticle,#flightHud,#bossHud{position:fixed}
+header{
+  top:12px;left:1.8%;right:1.8%;
+  display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;
+  pointer-events:none;z-index:20;
+}
+header>*{pointer-events:auto}
+#placeCard{margin-right:auto;cursor:default;padding:8px 15px;max-width:min(390px,48vw)}
+#placeCard small{display:block;color:#7ef2ff;font-size:11px;letter-spacing:1.2px}
+#placeCard #placeName{font-size:15px;color:#fff9eb}
+#placeCard #goalText{display:block;font-size:12px;color:#ffe6aa;font-weight:500;margin-top:2px}
+
+#squadBar{
+  display:flex;align-items:center;gap:6px;padding:5px 7px;border-radius:24px;
+  background:#141e3ee6;border:1px solid #ffe4a844;backdrop-filter:blur(12px);
+  box-shadow:0 6px 20px #05091877;
+}
+.hero-btn{
+  display:flex;align-items:center;gap:6px;padding:5px 11px;border-radius:18px;
+  background:#22315cd9;border:2px solid #ffffff22;font-size:13px;line-height:1.2;
+  transition:transform .16s,border-color .16s,background .16s;
+}
+.hero-btn small{display:block;font-size:10px;color:#c9dcff;font-weight:500}
+.hero-btn.active{
+  background:linear-gradient(135deg,#2d6bc4,#593c9e);
+  border-color:#ffd886;color:#fff;transform:translateY(-1px);
+  box-shadow:0 0 16px #78c8ff55;
+}
+.hero-btn.active[data-hero="1"]{background:linear-gradient(135deg,#d65682,#88397a);border-color:#ffd2e2}
+.hero-btn.active[data-hero="2"]{background:linear-gradient(135deg,#b56828,#7a3c1d);border-color:#ffe09c}
+.hero-btn.active small{color:#fff3cc}
+.hero-btn:hover{filter:brightness(1.08);background:#334a85;color:#fff}
+.hero-btn.active:hover{background:linear-gradient(135deg,#2d6bc4,#593c9e);color:#fff}
+.hero-btn.active[data-hero="1"]:hover{background:linear-gradient(135deg,#d65682,#88397a)}
+.hero-btn.active[data-hero="2"]:hover{background:linear-gradient(135deg,#b56828,#7a3c1d)}
+#recallBtn{padding:6px 11px;font-size:12px;border-radius:16px;background:#26396b;border-color:#98e2ff55}
+#btnCount{cursor:default;color:#ff94a8;white-space:nowrap}
+header a,header>button{white-space:nowrap}
+
+#flightHud,#bossHud{
+  left:50%;top:82px;transform:translateX(-50%);z-index:22;
+  pointer-events:none;text-align:center;max-width:92vw;
+  padding:8px 18px;font-size:13px;border:2px solid #78ecff;
+  background:#11234be8;color:#eaf9ff;
+}
+#bossHud{border-color:#ff8498;background:#2d1532eb;color:#ffeef2}
+#bossHud strong{color:#ffd978}
+
+#intro{
+  inset:0;display:grid;place-items:center;padding:20px;z-index:40;
+  background:radial-gradient(circle at 50% 42%,#1d2e5eb8,#0a1024ee);
+}
+.intro-card{
+  width:min(700px,94vw);padding:26px 28px;border-radius:30px;text-align:center;
+  background:linear-gradient(180deg,#1c2a52eb,#101936f4);
+  border:2px solid #ffd99655;box-shadow:0 24px 60px #040818cc;
+}
+.intro-card small{display:block;color:#7ef2ff;letter-spacing:2.4px;font-size:12px}
+.intro-card h1{font:700 clamp(26px,4.8vw,42px) serif;letter-spacing:.1em;margin:8px 0 14px}
+.intro-card p{margin:0 0 10px;font-size:14px;line-height:1.75;color:#e8f0ff;font-weight:500}
+.squad-grid{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0 6px;text-align:left;
+}
+.squad-card{
+  padding:10px 12px;border-radius:16px;background:#121c3cb8;border:1px solid #ffe2a438;font-size:12px;line-height:1.5;
+}
+.squad-card strong{display:block;font-size:14px;color:#ffe294;margin-bottom:3px}
+.intro-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.intro-btns button,.intro-btns a{padding:10px 22px}
+@media(max-width:640px){.squad-grid{grid-template-columns:1fr}}
+
+footer{
+  bottom:12px;left:50%;transform:translateX(-50%);width:96%;text-align:center;
+  font-size:13px;color:#edf5ffdd;text-shadow:0 1px 6px #060918;pointer-events:none;z-index:15;
+}
+kbd{
+  display:inline-block;padding:1px 6px;margin:0 1px;border-radius:6px;
+  background:#0a122899;border:1px solid #ffe7b848;font:700 11px system-ui;color:#fff6dc;
+}
+#line{
+  left:50%;bottom:18%;transform:translateX(-50%);max-width:90vw;width:max-content;
+  text-align:center;pointer-events:none;background:#172348eb;color:#fff8e6;z-index:25;
+}
+#use{left:50%;bottom:10%;transform:translateX(-50%);white-space:nowrap;font-weight:700;padding:10px 20px;z-index:25}
+#reticle{
+  transform:translate(-50%,-100%);pointer-events:none;padding:5px 12px;font-size:12px;
+  background:#17244ee6;border:2px solid #ffd886;color:#fff8dc;white-space:nowrap;z-index:25;
+  animation:pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse{0%,100%{transform:translate(-50%,-105%) scale(1)}50%{transform:translate(-50%,-115%) scale(1.06)}}
+
+dialog.mini-tool{
+  background:linear-gradient(180deg,#1d2b52,#131d3b);color:#fff8ea;
+  border:2px solid #ffd88a66;border-radius:26px;width:min(580px,95vw);
+  padding:22px 24px;text-align:center;touch-action:pan-y;
+}
+dialog.mini-tool::backdrop{background:#060a1aa6;backdrop-filter:blur(5px)}
+dialog.mini-tool h2{margin:0 0 8px;color:#ffe194;font-size:21px}
+dialog.mini-tool p{margin:6px 0 12px;font-size:14px;color:#e5eeff;font-weight:500;white-space:pre-line;line-height:1.7}
+.tool-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+
+#pad,#moves{display:none;bottom:22px;z-index:25}
+#pad{left:18px;width:110px;height:110px;border-radius:50%;background:#ffffff24;border:1px solid #fff7;place-items:center}
+#pad i{width:42px;height:42px;border-radius:50%;background:#fff9}
+#moves{right:14px;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:190px}
+#moves button{padding:12px 14px;border-radius:50%;min-width:54px;min-height:54px;font-size:13px}
+#moves button.active{background:#9cf0ff;color:#172245;border-color:#fff}
+[hidden]{display:none!important}
+@media(pointer:coarse),(max-width:960px){
+  #pad{display:grid}#moves{display:flex}footer{display:none}
+  #use{bottom:150px}#line{bottom:auto;top:24%}
+  header{font-size:12px;gap:5px}header>*{padding:5px 9px}
+  #placeCard{max-width:54vw;padding:6px 10px}#placeCard #placeName{font-size:13px}
+  .hero-btn small{display:none}
+}
+</style>
+<body>
+
+<div id="intro">
+  <div class="intro-card">
+    <small>布布回家记　/　第四章 · SYD 悉尼 → PEK 北京已落地</small>
+    <h1>北京国际机场 · 玩具行李塔</h1>
+    <p>凌晨三点半，载着布布的国际航班终于降落在<strong>北京首都国际机场 T3 航站楼</strong>！布布被当成「贵宾遗失毛绒行李」送上了高空分拣塔的玻璃展示柜，由一台一丝不苟的<strong>发条行李守卫</strong>看管着……</p>
+    <p>萌萌带着<strong>小兔子跳跳</strong>和<strong>熊哥哥</strong>连夜赶来接机！按 <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> 随时切换角色，<strong>留守原地真协作</strong>——每个人都有独一无二的本领：</p>
+    <div class="squad-grid">
+      <div class="squad-card"><strong>1 · 🐻 萌萌</strong>白帽绳荡钩（<kbd>F</kbd>）、缩成毛绒球钻进 X 光安检暗道（<kbd>Shift</kbd>）</div>
+      <div class="squad-card"><strong>2 · 🐰 小兔子跳跳</strong>超高二段跳、钻过粉色高空通风口、跳上守卫背后拔发条！</div>
+      <div class="squad-card"><strong>3 · 🐻 熊哥哥</strong>力量担当！踩下重型踏板、搬起重行李箱垫脚或砸晕发条守卫！</div>
+    </div>
+    <div class="intro-btns">
+      <button class="gold" id="start">进入 T3 航站楼接机布布！</button>
+      <a href="./storybook.html">回第三章</a>
+      <a href="./home.html">回萌萌的家</a>
+    </div>
+  </div>
+</div>
+
+<section hidden id="hud">
+  <header>
+    <div id="placeCard" class="pill">
+      <small id="zoneLabel">✈️ 北京国际机场 T3 · 到达大厅</small>
+      <strong id="placeName">三人接机小队已就位</strong>
+      <span id="goalText">按 3 切熊哥哥站上重型踏板打开粉色通风口，让小兔跳跳钻进玻璃控制室！</span>
+    </div>
+    <div id="squadBar">
+      <button class="hero-btn active" data-hero="0"><kbd>1</kbd><div><span>🐻 萌萌</span><small>帽绳 · 缩球</small></div></button>
+      <button class="hero-btn" data-hero="1"><kbd>2</kbd><div><span>🐰 跳跳</span><small>二段跳 · 钻洞</small></div></button>
+      <button class="hero-btn" data-hero="2"><kbd>3</kbd><div><span>🐻 熊哥哥</span><small>搬重箱 · 压板</small></div></button>
+      <button id="recallBtn" title="把待命伙伴叫到身边 (R)">📣 集合 <kbd>R</kbd></button>
+    </div>
+    <div id="btnCount" class="pill">🎀 0/6</div>
+    <button id="mute" title="开关音效">🔊</button>
+    <button id="journalBtn">📖 手账</button>
+    <a href="./home.html">回家</a>
+  </header>
+  <div hidden id="flightHud"></div>
+  <div hidden id="bossHud"></div>
+  <footer>
+    <kbd>W A S D</kbd> 移动 · <kbd>空格</kbd> 跳（小兔二段跳）· <kbd>1-3</kbd> 切伙伴 · <kbd>R</kbd> 集合 · <kbd>F</kbd> 萌萌帽绳 · <kbd>Shift</kbd> 缩球 · <kbd>H</kbd> 抱抱击掌 · <kbd>E</kbd> 互动
+  </footer>
+  <div id="pad"><i></i></div>
+  <div id="moves">
+    <button id="shiftBtn">缩球</button>
+    <button id="fBtn">帽绳</button>
+    <button id="jumpBtn">跳</button>
+  </div>
+  <button hidden id="use"></button>
+</section>
+
+<div hidden id="reticle"><span id="reticleLabel">F · 白帽绳</span></div>
+<div hidden id="line"></div>
+
+<dialog id="endModal" class="mini-tool">
+  <h2>🎉 第四章完成 · 北京机场首次 3D 重逢布布！</h2>
+  <p id="endBody"></p>
+  <div class="tool-btns" id="endBtns"></div>
+</dialog>
+
+<script type="module" src="./airport.js"></script>
+</body>
+</html>

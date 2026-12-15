@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>？？？ · 未知篇章</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none}
+body{margin:0;background:#09132b;color:#fff8ea;font:600 15px/1.6 system-ui,"Microsoft YaHei",sans-serif;overflow:hidden}
+canvas{display:block}
+button,a,.pill,#line,#reticle{
+  color:inherit;background:#15203fde;border:1px solid #ffe4a842;
+  border-radius:22px;padding:8px 15px;font:inherit;text-decoration:none;
+  cursor:pointer;backdrop-filter:blur(12px);box-shadow:0 4px 16px #060b1d66;
+}
+button:hover,a:hover,.gold,#use{background:#ffd98b;color:#2b1a36;border-color:#fff5d6}
+header,footer,#intro,#line,#use,#pad,#moves,#reticle{position:fixed}
+header{
+  top:14px;left:2.2%;right:2.2%;
+  display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;
+  pointer-events:none;z-index:20;
+}
+header>*{pointer-events:auto}
+#placeCard{margin-right:auto;cursor:default;padding:9px 16px;max-width:min(410px,58vw)}
+#placeCard small{display:block;color:#9cf0ff;font-size:11px;letter-spacing:1.3px}
+#placeCard #placeName{font-size:16px;color:#fff9eb}
+#placeCard #goalText{display:block;font-size:12px;color:#ffe69b;font-weight:500;margin-top:2px}
+#switchBtn{
+  display:flex;align-items:center;gap:8px;padding:7px 14px;
+  background:linear-gradient(135deg,#1d5682,#8d1c34);
+  border:2px solid #ffd98b;color:#fff9ec;
+}
+#switchBtn:hover{filter:brightness(1.1);color:#fff}
+#switchBtn kbd{background:#00000044;border-color:#ffffff44;color:#ffe69b}
+#statusPill{cursor:default;color:#9ef5ff;white-space:nowrap}
+#btnCount{cursor:default;color:#ff94a8;white-space:nowrap}
+header a,header button{white-space:nowrap}
+
+#intro{
+  inset:0;display:grid;place-items:center;padding:20px;z-index:40;
+  background:radial-gradient(circle at 50% 42%,#102447b8,#060b1be8);
+}
+.intro-card{
+  width:min(660px,94vw);padding:26px 28px;border-radius:30px;text-align:center;
+  background:linear-gradient(180deg,#152548eb,#0e1832f4);
+  border:2px solid #ffd99655;box-shadow:0 24px 60px #030714cc;
+}
+.intro-card small{display:block;color:#9cf0ff;letter-spacing:2.4px;font-size:12px}
+.intro-card h1{font:700 clamp(26px,4.8vw,44px) serif;letter-spacing:.1em;margin:8px 0 14px}
+.intro-card p{margin:0 0 10px;font-size:14px;line-height:1.75;color:#e5efff;font-weight:500}
+.intro-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:20px}
+.intro-btns button,.intro-btns a{padding:10px 22px}
+
+footer{
+  bottom:12px;left:50%;transform:translateX(-50%);width:96%;text-align:center;
+  font-size:13px;color:#edf5ffdd;text-shadow:0 1px 6px #040918;pointer-events:none;z-index:15;
+}
+kbd{
+  display:inline-block;padding:1px 7px;margin:0 2px;border-radius:7px;
+  background:#22345edd;border:1px solid #ffe7b848;font:700 12px system-ui;color:#fff6dc;
+}
+#line{
+  left:50%;bottom:18%;transform:translateX(-50%);max-width:90vw;width:max-content;
+  text-align:center;pointer-events:none;background:#142244eb;color:#fff8e6;z-index:25;
+}
+#use{left:50%;bottom:10%;transform:translateX(-50%);white-space:nowrap;font-weight:700;padding:10px 20px;z-index:25}
+#reticle{
+  transform:translate(-50%,-100%);pointer-events:none;padding:5px 12px;font-size:12px;
+  background:#18274ee6;border:2px solid #ffd886;color:#fff8dc;white-space:nowrap;z-index:25;
+  animation:pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse{0%,100%{transform:translate(-50%,-105%) scale(1)}50%{transform:translate(-50%,-115%) scale(1.06)}}
+
+dialog.mini-tool{
+  background:linear-gradient(180deg,#1a2b4f,#111d38);color:#fff8ea;
+  border:2px solid #ffd88a66;border-radius:26px;width:min(450px,94vw);
+  padding:22px;text-align:center;touch-action:pan-y;
+}
+dialog.mini-tool::backdrop{background:#060c1c66;backdrop-filter:blur(2px)}
+dialog.mini-tool h2{margin:0 0 8px;color:#ffe194;font-size:20px}
+dialog.mini-tool p{margin:6px 0 12px;font-size:13px;color:#ddeaff;font-weight:500;white-space:pre-line}
+.angle-readout{
+  padding:12px;border-radius:16px;background:#0c172e;border:2px solid #ffd985;
+  font:700 32px monospace;color:#ffe48c;letter-spacing:2px;margin-bottom:12px;
+}
+input[type=range]{width:100%;accent-color:#ffd778;cursor:pointer;height:28px}
+.tool-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+
+#pad,#moves{display:none;bottom:22px;z-index:25}
+#pad{left:18px;width:110px;height:110px;border-radius:50%;background:#ffffff24;border:1px solid #fff7;place-items:center}
+#pad i{width:42px;height:42px;border-radius:50%;background:#fff9}
+#moves{right:14px;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:190px}
+#moves button{padding:12px 14px;border-radius:50%;min-width:54px;min-height:54px;font-size:13px}
+#moves button.active{background:#9cf0ff;color:#17284a;border-color:#fff}
+[hidden]{display:none!important}
+@media(pointer:coarse),(max-width:860px){
+  #pad{display:grid}#moves{display:flex}footer{display:none}
+  #use{bottom:150px}#line{bottom:auto;top:24%}
+  header{font-size:12px;gap:5px}header>*{padding:6px 10px}
+  #placeCard{max-width:56vw;padding:6px 10px}#placeCard #placeName{font-size:14px}
+}
+</style>
+<body>
+
+<div id="intro">
+  <div class="intro-card">
+    <small>布布回家记　/　第二章 · 跨越太平洋的第一帆</small>
+    <h1>悉尼港灯塔大航海 × 北京浴室造海潮</h1>
+    <p>跳出悉尼夜车后，布布沿着海风来到了星光闪烁的<strong>悉尼港码头</strong>——远处是发光的悉尼歌剧院、海港大桥与熄灭的霍恩比灯塔。</p>
+    <p>帆船「红丝带号」因大退潮搁浅，灯塔也失去了光束。9,000 公里外的北京浴室里，萌萌惊喜地发现：<strong>浴缸里的水位，正与悉尼港的潮汐神奇共振！</strong></p>
+    <p style="color:#ffe296">✨ <strong>玩法亮点</strong>：北京调潮汐水位 + 吸水变重压总阀 + 擦雾镜看星图 + 吹风机造顺风 ⇄ 悉尼低潮探暗礁 + 亲手驾驶帆船 + 攀登红白灯塔校准光束！</p>
+    <div class="intro-btns">
+      <button class="gold" id="start">踏上悉尼港码头 · 扬帆起航</button>
+      <a href="./sydney.html">回第一章</a>
+      <a href="./home.html">回萌萌的家</a>
+    </div>
+  </div>
+</div>
+
+<section hidden id="hud">
+  <header>
+    <div id="placeCard" class="pill">
+      <small id="hemiLabel">🇦🇺 悉尼港 · 璀璨夜海</small>
+      <strong id="placeName">达令港木码头</strong>
+      <span id="goalText">和企鹅船长企企聊聊，准备修复帆船与灯塔</span>
+    </div>
+    <button id="switchBtn" title="切换悉尼港布布 / 北京浴室萌萌 (Tab)">
+      <span id="switchLabel">切换至 🐻 北京浴室</span>
+      <kbd>Tab</kbd>
+    </button>
+    <div id="statusPill" class="pill">🌊 低潮</div>
+    <div id="btnCount" class="pill">🎀 0/6</div>
+    <button id="mute" title="开关音效">🔊</button>
+    <button id="journalBtn">📖 手账 / 提示</button>
+    <a href="./home.html">回家</a>
+  </header>
+  <footer>
+    <kbd>WASD</kbd> <span id="moveHelp">移动</span> · <kbd>空格</kbd> <span id="jumpHelp">跳跃</span> · <kbd>Shift</kbd> <span id="shiftHelp">熊熊重压</span> · <kbd>F</kbd> / 右键 <span id="fHelp">红丝带套索</span> · <kbd>E</kbd> 互动 · <kbd>Tab</kbd> 切半球
+  </footer>
+  <div id="pad"><i></i></div>
+  <div id="moves">
+    <button id="shiftBtn">重压</button>
+    <button id="fBtn">丝带</button>
+    <button id="jumpBtn">跳</button>
+  </div>
+  <button hidden id="use"></button>
+</section>
+
+<div hidden id="reticle"><span id="reticleLabel">F · 互动</span></div>
+<div hidden id="line"></div>
+
+<!-- Interactive Lighthouse Beam Alignment Dial -->
+<dialog id="beamModal" class="mini-tool">
+  <h2>🗼 霍恩比灯塔 · 棱镜光束校准</h2>
+  <p id="beamHint">旋转灯塔棱镜，将金色光束对准海港大桥中央航道！</p>
+  <div class="angle-readout" id="beamVal">120°</div>
+  <input id="beamSlider" type="range" min="0" max="355" step="5" value="120">
+  <div class="tool-btns">
+    <button class="gold" id="beamLock">锁定光束方向</button>
+    <button id="beamClose">先离开</button>
+  </div>
+</dialog>
+
+<!-- Ending Celebration Dialog -->
+<dialog id="endModal" class="mini-tool">
+  <h2>⛵ 第二章完成 · 驶过悉尼港大桥！</h2>
+  <p id="endBody"></p>
+  <div class="tool-btns" id="endBtns"></div>
+</dialog>
+
+<script type="module" src="./harbour.js"></script>
+</body>
+</html>

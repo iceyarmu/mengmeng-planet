@@ -6,6 +6,7 @@ import {readSave,savePark,saveWheelPhoto,names,parkNames} from './world-save.js'
 import {parkSunset} from './park-sunset.js'
 import {rememberMoment} from './memories.js'
 import {makeStar} from './levels.js'
+import {upgradeScene,mountFloatingCinemaBar,MEDIA,createStoryCard,playCinema,syncCollectionBadges} from './cinema.js'
 
 const ui=id=>document.getElementById(id)
 const renderer=new T.WebGLRenderer({antialias:true})
@@ -14,8 +15,10 @@ document.body.append(canvas)
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 const scene=new T.Scene()
-scene.background=new T.Color(0x98dffc)
-scene.fog=new T.FogExp2(0xc4eeff,.023)
+scene.background=new T.Color(0x78cbf5)
+scene.fog=new T.FogExp2(0xaee4ff,.0115)
+upgradeScene(renderer,scene,{exposure:.9,envIntensity:.12})
+mountFloatingCinemaBar({videoKey:'wheel',videoLabel:'🎬 摩天轮短片',galleryTab:'cinema'})
 const camera=new T.PerspectiveCamera(50,1,.08,130)
 function resize(){
   renderer.setPixelRatio(Math.min(1.4,devicePixelRatio))
@@ -25,14 +28,14 @@ function resize(){
 }
 onresize=resize
 resize()
-const sun=new T.DirectionalLight(0xffefce,2.34)
+const sun=new T.DirectionalLight(0xffe8bd,2.38)
 sun.position.set(-15,26,11)
 sun.castShadow=true
 Object.assign(sun.shadow.camera,{left:-28,right:28,top:28,bottom:-28,far:75})
 sun.shadow.mapSize.set(2048,2048)
 sun.shadow.normalBias=.035
 sun.shadow.bias=-.00022
-scene.add(sun,new T.HemisphereLight(0xfffafa,0xffdabe,1.73))
+scene.add(sun,new T.HemisphereLight(0xf6f6ff,0xdca580,1.15))
 const world=new T.Group()
 scene.add(world)
 const park=fairground(world)
@@ -165,6 +168,14 @@ function showPhoto(){
   ui('sunsetPrint').src=wishes.photo
   ui('photoText').textContent='熊哥哥说「快看，整个游乐场都变成蜂蜜色了！」'
   ui('framePhoto').textContent=wishes.wheel==='done'?'回家看合照':'回家挂合照'
+  if(wishes.wheel==='done'&&!ui('watchWheelFilm')){
+    const btn=document.createElement('button')
+    btn.id='watchWheelFilm'
+    btn.type='button'
+    btn.textContent='🎬 重播摩天轮纪念短片'
+    btn.onclick=()=>{dialog.close();playCinema('wheel')}
+    ui('keepPlaying').before(btn)
+  }
   dialog.showModal()
 }
 ui('viewPhoto').onclick=showPhoto
@@ -173,6 +184,11 @@ function guide(){
   clearInput()
   ui('parkMap').hidden=false
   ui('souvenir').hidden=true
+  if(found.size>0&&!ui('parkHeroArt')){
+    const card=createStoryCard({img:MEDIA.worlds.park.img,caption:MEDIA.worlds.park.caption,video:'wheel'})
+    card.id='parkHeroArt'
+    ui('guide').before(card)
+  }
   ui('guide').replaceChildren()
   const missing=friends.filter(f=>!found.has(f.id))
   ui('tip').textContent=missing.length

@@ -1,10 +1,12 @@
 import * as T from 'three'
 import {rooms} from './home-world.js'
+import {upgradeScene} from './cinema.js'
 
 export function createView(scene){
   const renderer=new T.WebGLRenderer({antialias:true,alpha:true})
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFSoftShadowMap
+  upgradeScene(renderer,scene,{exposure:.92,envIntensity:.12})
   const canvas=renderer.domElement
   document.body.prepend(canvas)
   const camera=new T.PerspectiveCamera(47,1,.06,80)
@@ -16,8 +18,8 @@ export function createView(scene){
   }
   window.addEventListener('resize',resize)
   resize()
-  const light=new T.HemisphereLight(0xfff6ed,0xffc7aa,1.93)
-  const sun=new T.DirectionalLight(0xffedcb,2.28)
+  const light=new T.HemisphereLight(0xfff1dc,0xd99b72,1.18)
+  const sun=new T.DirectionalLight(0xffe5b8,2.35)
   sun.target.position.set(6,0,5)
   sun.position.set(1,13,12)
   sun.castShadow=true
@@ -33,8 +35,8 @@ export function createView(scene){
     return lamp
   })
   scene.background=new T.Color()
-  const daySky=new T.Color(0xffe6b5), nightSky=new T.Color(0x353755)
-  const dayLight=light.color.clone(), nightLight=new T.Color(0x899bf0)
+  const daySky=new T.Color(0xf6cf92), nightSky=new T.Color(0x282a48)
+  const dayLight=light.color.clone(), nightLight=new T.Color(0x7c90ea)
   const orbit={yaw:0,pitch:.43,zoom:8.7}
   const focus=new T.Vector3()
   const target=new T.Vector3()
@@ -118,9 +120,9 @@ export function createView(scene){
   function render(world,actor,dt,night,snap,inspect){
     scene.background.lerpColors(daySky,nightSky,night)
     light.color.lerpColors(dayLight,nightLight,night)
-    light.intensity=1.9-night*.74
+    light.intensity=1.18-night*.5
     const weather=world.sky??'sun'
-    sun.intensity=(2.25-night*1.69)*(weather==='rain'?.72:weather==='snow'?.88:1)
+    sun.intensity=(2.32-night*1.72)*(weather==='rain'?.72:weather==='snow'?.88:1)
     lamps.forEach(lamp=>lamp.intensity=night*16)
     world.interiors.forEach(obj=>obj.userData.setNight?.(night))
     const shot=typeof inspect==='object'?inspect:shots[inspect]

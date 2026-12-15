@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>？？？ · 未知篇章</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none}
+body{margin:0;background:#0b1024;color:#fff8ea;font:600 15px/1.6 system-ui,"Microsoft YaHei",sans-serif;overflow:hidden}
+canvas{display:block}
+button,a,.pill,#line,#reticle{
+  color:inherit;background:#1a1939de;border:1px solid #ffe4a842;
+  border-radius:22px;padding:8px 15px;font:inherit;text-decoration:none;
+  cursor:pointer;backdrop-filter:blur(12px);box-shadow:0 4px 16px #07051660;
+}
+button:hover,a:hover,.gold,#use{background:#ffd98b;color:#2f1938;border-color:#fff5d6}
+header,footer,#intro,#line,#use,#pad,#moves,#reticle{position:fixed}
+header{
+  top:14px;left:2.2%;right:2.2%;
+  display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;
+  pointer-events:none;z-index:20;
+}
+header>*{pointer-events:auto}
+#placeCard{margin-right:auto;cursor:default;padding:9px 16px;max-width:min(410px,60vw)}
+#placeCard small{display:block;color:#ffcf87;font-size:11px;letter-spacing:1.4px}
+#placeCard #placeName{font-size:16px;color:#fff9eb}
+#placeCard #goalText{display:block;font-size:12px;color:#d8e6ff;font-weight:500;margin-top:2px}
+#switchBtn{
+  display:flex;align-items:center;gap:8px;padding:7px 14px;
+  background:linear-gradient(135deg,#8d1c34,#313672);
+  border:2px solid #ffd98b;color:#fff9ec;
+}
+#switchBtn:hover{background:linear-gradient(135deg,#b42442,#3f4691);color:#fff}
+#switchBtn kbd{background:#00000044;border-color:#ffffff44;color:#ffe69b}
+#btnCount{cursor:default;color:#ff94a8;white-space:nowrap}
+header a,header button{white-space:nowrap}
+
+#intro{
+  inset:0;display:grid;place-items:center;padding:20px;z-index:40;
+  background:radial-gradient(circle at 50% 42%,#151b3ab8,#070917e6);
+}
+.intro-card{
+  width:min(680px,94vw);padding:26px 28px;border-radius:30px;text-align:center;
+  background:linear-gradient(180deg,#1a1c3be8,#12122af2);
+  border:2px solid #ffd99655;box-shadow:0 24px 60px #040310cc;
+}
+.intro-card small{display:block;color:#ffcf87;letter-spacing:2.4px;font-size:12px}
+.intro-card h1{font:700 clamp(28px,5vw,48px) serif;letter-spacing:.1em;margin:8px 0 12px}
+.intro-row{display:flex;gap:18px;align-items:center;text-align:left;margin:16px 0 22px}
+.intro-photo{
+  width:190px;flex:none;background:#fffaf0;padding:7px 7px 14px;border-radius:10px;
+  transform:rotate(-2.5deg);box-shadow:0 12px 26px #00000066;color:#4a332b;text-align:center;
+}
+.intro-photo img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:5px;display:block}
+.intro-photo span{display:block;font-size:11px;font-weight:700;margin-top:6px}
+.intro-copy p{margin:0 0 8px;font-size:14px;line-height:1.7;color:#ece5ff;font-weight:500}
+@media(max-width:600px){.intro-row{flex-direction:column;text-align:center}.intro-photo{width:150px}}
+.intro-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.intro-btns button,.intro-btns a{padding:10px 22px}
+
+footer{
+  bottom:12px;left:50%;transform:translateX(-50%);width:96%;text-align:center;
+  font-size:13px;color:#edf1ffdd;text-shadow:0 1px 6px #060514;pointer-events:none;z-index:15;
+}
+kbd{
+  display:inline-block;padding:1px 7px;margin:0 2px;border-radius:7px;
+  background:#2d2c58dd;border:1px solid #ffe7b848;font:700 12px system-ui;color:#fff6dc;
+}
+#line{
+  left:50%;bottom:18%;transform:translateX(-50%);max-width:90vw;width:max-content;
+  text-align:center;pointer-events:none;background:#1b1a3ce8;color:#fff8e6;z-index:25;
+}
+#use{left:50%;bottom:10%;transform:translateX(-50%);white-space:nowrap;font-weight:700;padding:10px 20px;z-index:25}
+#reticle{
+  transform:translate(-50%,-100%);pointer-events:none;padding:5px 12px;font-size:12px;
+  background:#231b46e6;border:2px solid #ffd886;color:#fff8dc;white-space:nowrap;z-index:25;
+  animation:pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse{0%,100%{transform:translate(-50%,-105%) scale(1)}50%{transform:translate(-50%,-115%) scale(1.06)}}
+
+/* Interactive FM Radio Tuner & Safety Lock Modals */
+dialog.mini-tool{
+  background:linear-gradient(180deg,#232043,#171530);color:#fff8ea;
+  border:2px solid #ffd88a66;border-radius:26px;width:min(440px,94vw);
+  padding:22px;text-align:center;touch-action:pan-y;
+}
+dialog.mini-tool::backdrop{background:#08061699;backdrop-filter:blur(4px)}
+dialog.mini-tool h2{margin:0 0 8px;color:#ffe194;font-size:20px}
+dialog.mini-tool p{margin:6px 0 12px;font-size:13px;color:#dfd9fa;font-weight:500;white-space:pre-line}
+.fm-display{
+  padding:14px;border-radius:16px;background:#0d1a22;border:2px solid #59c9ae;
+  font:700 32px monospace;color:#9cf7dc;letter-spacing:2px;margin-bottom:12px;
+}
+.fm-meter{height:10px;border-radius:99px;background:#1c253b;overflow:hidden;margin:10px 0 14px}
+.fm-meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff768e,#ffd778,#7af2c4);transition:width .08s}
+input[type=range]{width:100%;accent-color:#ffd778;cursor:pointer;height:28px}
+.code-box{
+  display:flex;justify-content:center;gap:14px;margin:12px 0;
+  font:800 28px monospace;color:#ffe394;
+}
+.code-slot{
+  width:64px;padding:10px 0;border-radius:14px;background:#121029;border:2px solid #ffe0a355;
+}
+.code-slot small{display:block;font-size:12px;color:#9ed4ff;font-family:system-ui;margin-bottom:4px}
+.keypad{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0}
+.keypad button{padding:10px 0;border-radius:14px;font-size:16px}
+.tool-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+
+#pad,#moves{display:none;bottom:22px;z-index:25}
+#pad{left:18px;width:110px;height:110px;border-radius:50%;background:#ffffff24;border:1px solid #fff7;place-items:center}
+#pad i{width:42px;height:42px;border-radius:50%;background:#fff9}
+#moves{right:14px;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:190px}
+#moves button{padding:12px 14px;border-radius:50%;min-width:54px;min-height:54px;font-size:13px}
+#moves button.active{background:#9cf0ff;color:#231845;border-color:#fff}
+[hidden]{display:none!important}
+@media(pointer:coarse),(max-width:860px){
+  #pad{display:grid}#moves{display:flex}footer{display:none}
+  #use{bottom:150px}#line{bottom:auto;top:24%}
+  header{font-size:12px;gap:5px}header>*{padding:6px 10px}
+  #placeCard{max-width:58vw;padding:6px 10px}#placeCard #placeName{font-size:14px}
+}
+</style>
+<body>
+
+<div id="intro">
+  <div class="intro-card">
+    <small>布布回家记　/　第一章 · 9,000 公里的起点</small>
+    <h1>悉尼夜车 × 北京午夜电波</h1>
+    <div class="intro-row">
+      <div class="intro-photo">
+        <img id="introImg" alt="被落在澳洲悉尼车后座上的布布">
+        <span>悉尼 · 深夜的黑色车后座</span>
+      </div>
+      <div class="intro-copy">
+        <p>布布被落在了澳洲悉尼的一辆车里，独自熬过了三夜孤独梦魇。终于在午夜惊醒的那一刻，车门依然紧锁，窗外仍是南半球的夜空和悉尼港大桥……</p>
+        <p>可这一次，前排收音机竟然真的亮起了 <strong>FM 98.6</strong> 的微光——与此同时，9,000 公里外的北京家里，午夜电视也响起一阵滋滋电流声……</p>
+        <p style="color:#ffe296">✨ <strong>双主角跨半球联动</strong>：按 <kbd>Tab</kbd> 随时在<strong>悉尼的布布</strong>（重压推物 / 红丝带）与<strong>北京的萌萌</strong>（缩毛绒球 / 白帽绳）之间切换，一起帮布布踏出回家的第一步！</p>
+      </div>
+    </div>
+    <div class="intro-btns">
+      <button class="gold" id="start">睁开眼睛 · 从悉尼夜车出发</button>
+      <a href="./nightmare1.html">🌑 体验梦魇前传 01</a>
+      <a href="./home.html">回萌萌的家</a>
+    </div>
+  </div>
+</div>
+
+<section hidden id="hud">
+  <header>
+    <div id="placeCard" class="pill">
+      <small id="hemiLabel">🇦🇺 悉尼 · 深夜车厢</small>
+      <strong id="placeName">黑色汽车后座</strong>
+      <span id="goalText">探索车厢，寻找与北京联系的线索</span>
+    </div>
+    <button id="switchBtn" title="切换悉尼布布 / 北京萌萌 (Tab)">
+      <span id="switchLabel">切换至 🐻 北京萌萌</span>
+      <kbd>Tab</kbd>
+    </button>
+    <div id="btnCount" class="pill">🎀 0/6</div>
+    <button id="mute" title="开关音效">🔊</button>
+    <button id="journalBtn">📖 手账 / 提示</button>
+    <a href="./home.html">回家</a>
+  </header>
+  <footer>
+    <kbd>WASD</kbd> 移动 · <kbd>空格</kbd> 跳跃 · <kbd>Shift</kbd> <span id="shiftHelp">熊熊重压/推物</span> · <kbd>F</kbd> / 右键 <span id="fHelp">红丝带套索</span> · <kbd>E</kbd> 互动 · <kbd>Tab</kbd> 切半球
+  </footer>
+  <div id="pad"><i></i></div>
+  <div id="moves">
+    <button id="shiftBtn">重压</button>
+    <button id="fBtn">丝带</button>
+    <button id="jumpBtn">跳</button>
+  </div>
+  <button hidden id="use"></button>
+</section>
+
+<div hidden id="reticle"><span id="reticleLabel">F · 互动</span></div>
+<div hidden id="line"></div>
+
+<!-- Interactive FM Radio Tuner (Beijing TV) -->
+<dialog id="radioModal" class="mini-tool">
+  <h2>📡 北京客厅 · 老式调频收音机</h2>
+  <p id="radioHint">拖动旋钮调准来自悉尼的电波频率…</p>
+  <div class="fm-display" id="fmVal">FM 88.0</div>
+  <input id="fmSlider" type="range" min="880" max="1080" step="2" value="880">
+  <div class="fm-meter"><i id="fmBar"></i></div>
+  <div class="tool-btns">
+    <button id="fmClose">离开收音机</button>
+  </div>
+</dialog>
+
+<!-- Interactive Car Child-Safety Lock Keypad (Sydney Car Dash) -->
+<dialog id="lockModal" class="mini-tool">
+  <h2>🔒 悉尼汽车 · 儿童安全锁</h2>
+  <p id="lockClueSummary">输入来自北京家里的 3 位车主解锁码</p>
+  <div class="code-box">
+    <div class="code-slot"><small>月</small><span id="c0">_</span></div>
+    <div class="code-slot"><small>风</small><span id="c1">_</span></div>
+    <div class="code-slot"><small>熊</small><span id="c2">_</span></div>
+  </div>
+  <div class="keypad" id="keypad"></div>
+  <div class="tool-btns">
+    <button id="lockClear">清空</button>
+    <button id="lockClose">离开</button>
+  </div>
+</dialog>
+
+<!-- Ending Celebration Dialog -->
+<dialog id="endModal" class="mini-tool">
+  <h2>🌟 第一章完成 · 驶离悉尼夜车！</h2>
+  <p id="endBody"></p>
+  <div class="tool-btns" id="endBtns"></div>
+</dialog>
+
+<script type="module" src="./sydney.js"></script>
+</body>
+</html>

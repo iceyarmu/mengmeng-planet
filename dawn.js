@@ -5,6 +5,7 @@ import {buildBunnyActor} from './toybox-world.js'
 import {buildDawnWorld,buildPenguinActor} from './dawn-world.js'
 import {createDawnSound} from './dawn-sound.js'
 import {rememberMoment} from './memories.js'
+import {upgradeScene,enhanceChapterIntro,playCinema,openGallery,createStoryCard,MEDIA} from './cinema.js'
 
 const $=id=>document.getElementById(id)
 const dialog=document.querySelector('dialog')
@@ -18,6 +19,8 @@ const camera=new T.PerspectiveCamera(56,1,.08,155)
 const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
+upgradeScene(renderer,scene,{exposure:1.06,envIntensity:.38})
+enhanceChapterIntro(7)
 const canvas=renderer.domElement
 document.body.prepend(canvas)
 
@@ -306,9 +309,11 @@ function lightLantern(idx){
 }
 
 // ===== Dialog / Help / Map =====
-function popup(title,body,buttons){
+function popup(title,body,buttons,art){
   keys.clear();stickX=stickY=0
   dialog.querySelector('h2').textContent=title
+  dialog.querySelector('.mm-story-cg')?.remove()
+  if(art)dialog.querySelector('h2').after(createStoryCard({...art,dark:true}))
   dialog.querySelector('p').textContent=body
   const row=dialog.querySelector('.btns')
   row.replaceChildren()
@@ -435,6 +440,7 @@ function updateGrapple(dt){
 }
 
 // ===== Heartfelt 06:00 AM Sunrise Finale =====
+let endingCinemaPlayed=false
 function triggerSunriseFinale(){
   state.finaleDone=true
   persist()
@@ -442,7 +448,7 @@ function triggerSunriseFinale(){
   freezeTimer=0;gravityDir=1
   burst(V(world.arena.x,world.arena.y+2.2,world.arena.z),52,9.5)
   sound.sunriseFinale()
-  phase='ending';endingTime=0;endingShotTaken=false
+  phase='ending';endingTime=0;endingShotTaken=false;endingCinemaPlayed=false
   $('hud').hidden=true;$('reticle').hidden=true
   // Arrange the whole family + brand-new friend 阿旧 right beside Mengmeng in the golden sunrise!!
   squad[0].actor.root.position.set(world.arena.x-.75,world.arena.y+.4,world.arena.z+1.4)
@@ -476,10 +482,12 @@ function showEndingModal(){
       :'☆ 黎明守护大师（回忆星 '+state.stars.length+'/3 · 彩蛋 '+state.toys.length+'/4）')
   popup('终章 · 天亮之前 ♥',summary,[
     ['回到萌萌的家（看新相册）',()=>location.href='./home.html',true],
+    ['🎬 重播终章日出短片',()=>playCinema('ch8',showEndingModal)],
+    ['📖 完整绘本画廊',()=>openGallery('cinema')],
     ['继续留在日出阁楼玩',()=>{phase='play';$('hud').hidden=false;updateHud()}],
     ['回第七章',()=>location.href='./balcony.html'],
     ['重玩终章',resetChapter]
-  ])
+  ],{img:MEDIA.chapters[7].img,caption:MEDIA.chapters[7].caption,video:'ch8'})
 }
 
 // ===== Context Interactions (E Key) =====
@@ -807,7 +815,10 @@ function updateCamera(dt){
       renderer.render(scene,camera)
       rememberMoment('dawn-finale','天亮之前 · 萌萌身边的新伙伴阿旧',canvas)
     }
-    if(endingTime>5.2&&!dialog.open)showEndingModal()
+    if(endingTime>5.2&&!endingCinemaPlayed){
+      endingCinemaPlayed=true
+      playCinema('ch8',showEndingModal)
+    }
     return
   }
 

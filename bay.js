@@ -12,6 +12,7 @@ import {family,shells,treasures,updatePals,clues} from './pals.js'
 import {weather} from './tide.js'
 import {chimeHunt} from './bay-wish.js'
 import {rememberMoment} from './memories.js'
+import {upgradeScene,mountFloatingCinemaBar,MEDIA,createStoryCard,getUnlockState} from './cinema.js'
 
 const ui=id=>document.getElementById(id)
 const view=ui('view')
@@ -19,6 +20,16 @@ const renderer=new T.WebGLRenderer({canvas:view,antialias:true,alpha:true})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 const scene=new T.Scene()
+upgradeScene(renderer,scene,{exposure:.92,envIntensity:.14})
+mountFloatingCinemaBar({videoKey:'chime',videoLabel:'🎬 海浪风铃短片',galleryTab:'cinema',position:'top-left'})
+{
+  const pauseSec=ui('pause')
+  if(pauseSec&&!ui('bayHeroArt')&&getUnlockState().worlds.bay){
+    const card=createStoryCard({img:MEDIA.worlds.bay.img,caption:MEDIA.worlds.bay.caption,video:'chime'})
+    card.id='bayHeroArt'
+    pauseSec.prepend(card)
+  }
+}
 const camera=new T.PerspectiveCamera(52,1,.055,160)
 const openingYaw=()=>camera.aspect<.85?.38:.102
 const openingTilt=()=>camera.aspect<.85?.11:.17
@@ -43,23 +54,15 @@ if(save.guests.length)ui('chartHint').textContent='点名字看线索，点同�
 const pos=bear.root.position
 const sound=baySound()
 function portrait(){
-  const portraitScene=new T.Scene()
-  const radius=bear.height*.38
-  const faceCamera=new T.OrthographicCamera(-radius,radius,radius,-radius,.1,8)
-  faceCamera.position.set(0,bear.height*.69,4)
-  const model=bear.root.clone()
-  model.position.set(0,0,0)
-  model.rotation.set(.04,-.15,0)
-  const sun=new T.DirectionalLight(0xffedcd,2.2)
-  sun.position.set(-4,7,6)
-  portraitScene.add(model,sun,new T.HemisphereLight(0xfffafa,0xffe1c7,1.75))
-  const size=renderer.getSize(new T.Vector2())
-  renderer.setSize(144,144,false)
-  renderer.render(portraitScene,faceCamera)
-  ui('face').getContext('2d').drawImage(view,0,0,144,144)
-  renderer.setSize(size.x,size.y,false)
+  const img=new Image()
+  img.onload=()=>{
+    const ctx=ui('face').getContext('2d')
+    ctx.clearRect(0,0,144,144)
+    ctx.drawImage(img,0,0,144,144)
+  }
+  img.src=MEDIA.portraits[save.player]||MEDIA.portraits[0]
 }
-actorsReady.then(portrait)
+portrait()
 
 const seaLevel=-.69
 function overlaps(b,x,z,padding=0){

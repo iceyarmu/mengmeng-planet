@@ -68,6 +68,22 @@ function lifeFrom(life){
     food:meter('food',68),energy:meter('energy',92)
   }
 }
+function storyFrom(story){
+  const validIds=['sydney','ocean','book','airport','balcony','reunion']
+  const validStarted=['nightmare1','nightmare2','nightmare3',...validIds]
+  const validOutfits=['hat','shades','pack','crown']
+  const chapters=[...new Set(Array.isArray(story?.chapters)?story.chapters:[])].filter(id=>validIds.includes(id))
+  const started=[...new Set([...(Array.isArray(story?.started)?story.started:[]),...chapters])].filter(id=>validStarted.includes(id))
+  const keepsakes=[...new Set(Array.isArray(story?.keepsakes)?story.keepsakes:[])].filter(s=>typeof s==='string'&&s.length<40)
+  const bubuOutfit=[...new Set(Array.isArray(story?.bubuOutfit)?story.bubuOutfit:[])].filter(id=>validOutfits.includes(id))
+  const buttons={}
+  if(story?.buttons&&typeof story.buttons==='object'){
+    for(const id of validIds){
+      if(Array.isArray(story.buttons[id]))buttons[id]=ids(story.buttons[id],12)
+    }
+  }
+  return {chapters,started,keepsakes,buttons,bubuOutfit,bubuHome:story?.bubuHome===true}
+}
 function normalize(data){
   const player=ids([data.player],names.length)[0]??0
   const save={
@@ -80,6 +96,7 @@ function normalize(data){
     wishes:wishesFrom(data.wishes),
     design:designFrom(data.design),
     life:lifeFrom(data.life),
+    story:storyFrom(data.story),
     furniture:furniture.map(item=>item.id).filter(id=>Array.isArray(data.furniture)&&data.furniture.includes(id))
   }
   save.displayed=owned(save).filter(id=>Array.isArray(data.displayed)&&data.displayed.includes(id))
@@ -230,5 +247,57 @@ export function finishWish(key){
   const save=readSave()
   if(save.wishes[key]!==stages[key]?.at(-2))return false
   save.wishes[key]='done'
+  return persist(save)
+}
+const BUBU_STARTED_CHECKS={
+  nightmare1:['mengmeng.nightmare.garage.v1',s=>!!(s?.started||s?.completed||s?.bankedFuses?.length||s?.fuses?.length||s?.memories?.length||s?.lastSafe>0)],
+  nightmare2:['mengmeng.nightmare.luna.v1',s=>!!(s?.started||s?.completed||s?.room>1)],
+  nightmare3:['mengmeng.nightmare.abyss.v1',s=>!!(s?.started||s?.completed||s?.room>1)],
+  sydney:['mengmeng.story.sydney.v1',s=>!!(s?.started||s?.completed||s?.gloveOpen||s?.radioLinked||s?.buttons?.length)],
+  ocean:['mengmeng.story.ocean.v1',s=>!!(s?.started||s?.completed||s?.cranePulled||s?.hasLens||s?.tideLevel>0||s?.buttons?.length)],
+  book:['mengmeng.story.book.v2',s=>!!(s?.started||s?.completed||s?.inkErased||s?.page>0||s?.buttons?.length)],
+  airport:['mengmeng.story.airport.v1',s=>!!(s?.started||s?.completed||s?.gateOpen||s?.skybridgeOpen||s?.buttons?.length)],
+  balcony:['mengmeng.story.balcony.v1',s=>!!(s?.started||s?.completed||s?.watered||s?.buttons?.length)],
+  reunion:['mengmeng.story.reunion.v1',s=>!!(s?.started||s?.completed||s?.dawnKey1||s?.dawnKey2||s?.buttons?.length)]
+}
+export function isStoryStarted(chapterId){
+  const save=readSave()
+  if(save.story.started.includes(chapterId)||save.story.chapters.includes(chapterId))return true
+  const entry=BUBU_STARTED_CHECKS[chapterId]
+  if(!entry)return false
+  const [key,check]=entry
+  try{return check(JSON.parse(localStorage.getItem(key)))}catch{return false}
+}
+export function markStoryStarted(chapterId){
+  if(!BUBU_STARTED_CHECKS[chapterId])return false
+  const save=readSave()
+  if(save.story.started.includes(chapterId))return true
+  save.story.started.push(chapterId)
+  return persist(save)
+}
+export function saveStoryProgress(chapterId,patch={}){
+  const save=readSave()
+  const st=save.story
+  if(patch.started&&BUBU_STARTED_CHECKS[chapterId]&&!st.started.includes(chapterId))st.started.push(chapterId)
+  if(patch.completed){
+    if(!st.chapters.includes(chapterId))st.chapters.push(chapterId)
+    if(BUBU_STARTED_CHECKS[chapterId]&&!st.started.includes(chapterId))st.started.push(chapterId)
+  }
+  if(Array.isArray(patch.buttons)){
+    const prev=st.buttons[chapterId]??[]
+    st.buttons[chapterId]=ids([...prev,...patch.buttons],12)
+  }
+  if(Array.isArray(patch.keepsakes)){
+    for(const k of patch.keepsakes){
+      if(typeof k==='string'&&!st.keepsakes.includes(k))st.keepsakes.push(k)
+    }
+  }
+  if(patch.bubuHome===true)st.bubuHome=true
+  return persist(save)
+}
+export function saveBubuOutfit(list){
+  const save=readSave()
+  const valid=['hat','shades','pack','crown']
+  save.story.bubuOutfit=[...new Set(Array.isArray(list)?list:[])].filter(id=>valid.includes(id))
   return persist(save)
 }

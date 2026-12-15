@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>？？？ · 未知梦境</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none}
+body{margin:0;background:#03060c;color:#eef4ff;font:600 15px/1.6 system-ui,"Microsoft YaHei",sans-serif;overflow:hidden}
+canvas{display:block;cursor:crosshair}
+button,a,.pill,#line,#stealthPill{
+  color:inherit;background:#0b1322e0;border:1px solid #96c8e03d;
+  border-radius:22px;padding:7px 14px;font:inherit;text-decoration:none;
+  cursor:pointer;backdrop-filter:blur(10px);box-shadow:0 4px 18px #02040ab8;
+}
+button:hover,a:hover,.gold,#use{background:#ffd782;color:#1b1526;border-color:#fff2cc}
+header,footer,#intro,#cinemaOverlay,#line,#use,#pad,#moves,#stealthPill,#staminaBar,#dangerFx,#caughtFx,#roomBanner{position:fixed}
+
+/* Atmospheric High-Contrast Vignettes & Grab Screen */
+#dangerFx,#caughtFx{inset:0;pointer-events:none;transition:opacity .2s ease}
+#dangerFx{
+  z-index:11;opacity:0;
+  background:radial-gradient(circle at 50% 50%,transparent 34%,rgba(210,24,52,0.68) 100%);
+}
+#caughtFx{
+  z-index:55;opacity:0;background:radial-gradient(circle at 50% 50%,#14060b,#020306 72%);
+  display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;
+  color:#ffd68f;font-size:21px;letter-spacing:1.8px;text-align:center;padding:24px;
+}
+#caughtFx small{font-size:14px;color:#ff9ba8;letter-spacing:.6px;max-width:520px}
+
+/* Minimalist Cinematic Room Title Banner */
+#roomBanner{
+  left:50%;top:22%;transform:translate(-50%,-10px);z-index:26;pointer-events:none;
+  padding:12px 28px;border-radius:16px;background:#060c18d8;border:1px solid #ffd88644;
+  text-align:center;opacity:0;transition:opacity .5s,transform .5s;
+}
+#roomBanner.show{opacity:1;transform:translate(-50%,0)}
+#roomBanner small{display:block;color:#7fd2e8;font-size:11px;letter-spacing:3px}
+#roomBanner strong{display:block;color:#fff4dc;font:700 22px serif;letter-spacing:.14em;margin-top:2px}
+
+header{
+  top:12px;left:1.8%;right:1.8%;
+  display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;
+  pointer-events:none;z-index:20;
+}
+header>*{pointer-events:auto}
+#placeCard{margin-right:auto;cursor:default;padding:7px 14px;max-width:min(360px,46vw)}
+#placeCard small{display:block;color:#78d2e8;font-size:11px;letter-spacing:1.4px}
+#placeCard #placeName{font-size:15px;color:#fff7e6}
+#placeCard #goalText{display:block;font-size:12px;color:#ffdca0;font-weight:500;margin-top:1px}
+#roomPill{cursor:default;color:#ffe27a;white-space:nowrap}
+header a,header>button{white-space:nowrap}
+
+#stealthPill{
+  left:50%;top:68px;transform:translateX(-50%);z-index:22;pointer-events:none;
+  padding:5px 15px;font-size:12.5px;border:2px solid #72c8e055;
+  background:#081220e8;color:#d6f2ff;white-space:nowrap;
+}
+#stealthPill.frozen{border-color:#ffd778;background:#261f0de8;color:#fff2bd}
+#stealthPill.danger{border-color:#ff4560;background:#3a0814f2;color:#ffe0e5;animation:pulseWarn .42s ease-in-out infinite alternate}
+@keyframes pulseWarn{from{transform:translateX(-50%) scale(1)}to{transform:translateX(-50%) scale(1.045)}}
+
+#staminaBar{
+  left:50%;top:106px;transform:translateX(-50%);width:170px;height:6px;border-radius:99px;
+  background:#0a1424c8;border:1px solid #96c8e044;overflow:hidden;z-index:22;pointer-events:none;
+}
+#staminaBar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ffbe5c,#7af0c8);transition:width .06s}
+
+/* Opening Title Screen with Stylized 2.5D Diorama Key Art */
+#intro{
+  inset:0;display:grid;place-items:center;padding:14px;z-index:45;overflow-y:auto;
+  background:radial-gradient(circle at 50% 42%,#101c30c8,#03060cf7);
+}
+.intro-card{
+  width:min(880px,95vw);max-height:94dvh;overflow-y:auto;padding:18px 22px;border-radius:26px;text-align:center;
+  background:linear-gradient(180deg,#111d2ff0,#070c16f7);
+  border:2px solid #86c4de44;box-shadow:0 24px 68px #000000dd;
+}
+.intro-card small{display:block;color:#78d2e8;letter-spacing:2.2px;font-size:12px}
+.intro-card h1{font:700 clamp(24px,4vw,36px) serif;letter-spacing:.12em;margin:4px 0 12px;color:#fff4dc}
+.intro-body{display:grid;grid-template-columns:1.18fr 1fr;gap:16px;align-items:center;text-align:left}
+.intro-hero{
+  position:relative;width:100%;aspect-ratio:16/9;margin:0;
+  border-radius:16px;overflow:hidden;border:2px solid #ffd58466;box-shadow:0 12px 32px #000a;
+}
+.intro-hero img{width:100%;height:100%;object-fit:cover;display:block}
+.intro-hero::after{
+  content:'SYDNEY LUNA PARK · NIGHT 03 · 01:30 AM';position:absolute;left:10px;bottom:8px;
+  font:700 11px monospace;letter-spacing:1.3px;color:#ffe296;
+  background:#050b14c0;padding:3px 9px;border-radius:99px;border:1px solid #ffd88444;
+}
+.intro-copy p{margin:0 0 9px;font-size:13.5px;line-height:1.62;color:#dce8f7;font-weight:500}
+.mech-row{display:grid;grid-template-columns:1fr;gap:6px;margin:0;text-align:left}
+.mech-box{
+  padding:7px 10px;border-radius:12px;background:#0b1424c8;border:1px solid #82c4de30;font-size:12px;line-height:1.4;
+}
+.mech-box strong{color:#ffe296;font-size:12.5px;margin-right:6px}
+@media(max-width:740px){.intro-body{grid-template-columns:1fr}}
+.intro-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+.intro-btns button,.intro-btns a{padding:10px 20px}
+
+/* Full-Screen MiniMax H3 Opening Video Overlay */
+#cinemaOverlay{inset:0;z-index:60;background:#020408;display:grid;place-items:center}
+#cinemaVideo{width:100%;height:100%;max-width:1280px;max-height:100dvh;object-fit:contain}
+.cinema-bar{
+  position:fixed;left:0;right:0;bottom:22px;display:flex;justify-content:center;align-items:center;gap:14px;
+  padding:0 20px;z-index:62;
+}
+.cinema-sub{
+  padding:8px 18px;border-radius:99px;background:#080f1ce0;border:1px solid #ffe09444;
+  font-size:14px;color:#fff6de;text-align:center;max-width:74vw;
+}
+
+footer{
+  bottom:10px;left:50%;transform:translateX(-50%);width:96%;text-align:center;
+  font-size:12.5px;color:#d6e8f8cc;text-shadow:0 1px 6px #02050c;pointer-events:none;z-index:15;
+}
+kbd{
+  display:inline-block;padding:1px 6px;margin:0 1px;border-radius:6px;
+  background:#070f1da8;border:1px solid #96cce048;font:700 11px system-ui;color:#fff5d8;
+}
+#line{
+  left:50%;bottom:17%;transform:translateX(-50%);max-width:90vw;width:max-content;
+  text-align:center;pointer-events:none;background:#091324ef;color:#fff6df;z-index:25;
+}
+#use{left:50%;bottom:9.5%;transform:translateX(-50%);white-space:nowrap;font-weight:700;padding:9px 20px;z-index:25}
+
+dialog.end-modal{
+  background:linear-gradient(180deg,#122036,#080e1a);color:#fff6e6;
+  border:2px solid #ffd88655;border-radius:26px;width:min(650px,95vw);max-height:90dvh;overflow:auto;
+  padding:22px 24px;text-align:center;touch-action:pan-y;box-shadow:0 24px 68px #000d;
+}
+dialog.end-modal::backdrop{background:#02050cd0;backdrop-filter:blur(6px)}
+dialog.end-modal h2{margin:0 0 8px;color:#ffe294;font-size:22px}
+dialog.end-modal p{margin:6px 0 12px;font-size:14px;color:#ddeaff;font-weight:500;white-space:pre-line;line-height:1.7}
+.teaser-wrap{
+  position:relative;width:100%;max-width:540px;aspect-ratio:16/9;border-radius:16px;overflow:hidden;
+  margin:10px auto 12px;border:2px solid #ffd98666;box-shadow:0 10px 28px #000a;
+}
+.teaser-wrap img{width:100%;height:100%;object-fit:cover;display:block}
+.teaser-wrap span{
+  position:absolute;left:50%;bottom:10px;transform:translateX(-50%);white-space:nowrap;
+  padding:5px 14px;border-radius:99px;background:#08101de0;border:1px solid #ffd98466;
+  color:#ffe796;font:700 13px system-ui,"Microsoft YaHei",sans-serif;
+}
+.tool-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+
+#pad,#moves{display:none;bottom:22px;z-index:25}
+#pad{left:18px;width:110px;height:110px;border-radius:50%;background:#ffffff1e;border:1px solid #fff5;place-items:center}
+#pad i{width:42px;height:42px;border-radius:50%;background:#fff8}
+#moves{right:14px;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:220px}
+#moves button{padding:11px 13px;border-radius:50%;min-width:54px;min-height:54px;font-size:12px}
+#moves button.active{background:#ffe084;color:#1b1526;border-color:#fff}
+[hidden]{display:none!important}
+@media(pointer:coarse),(max-width:960px){
+  #pad{display:grid}#moves{display:flex}footer{display:none}
+  #use{bottom:150px}#line{bottom:auto;top:24%}
+  header{font-size:12px;gap:5px}header>*{padding:5px 8px}
+  #placeCard{max-width:50vw;padding:6px 9px}#placeCard #placeName{font-size:13px}
+}
+</style>
+<body>
+
+<div id="dangerFx"></div>
+<div id="caughtFx"><strong id="caughtTitle">冰冷的木偶关节从暗处合拢了……</strong><small id="caughtSub">当前房间机关与木偶已全部重置——屏住呼吸，一命闯过这一段！</small></div>
+<div id="roomBanner"><small id="rbSub">ROOM 1 / 5</small><strong id="rbTitle">雾夜码头 · 咧嘴月亮大门</strong></div>
+
+<div id="intro">
+  <div class="intro-card">
+    <small>布布回家记 · 梦魇前传 2/3　/　梦境第 2 层 · 遗忘之惧</small>
+    <h1>雾夜月亮公园 · 遗忘玩具屋</h1>
+    <div class="intro-body">
+      <div class="intro-hero"><img data-real-src="./nightmare2-cover.jpg" alt="布布用手电定格两只扑来的发条木偶"></div>
+      <div class="intro-copy">
+        <p>逃出梦中车库后，外面根本不是北京，而是白天路过悉尼港时在车窗外瞥见过的月亮公园。梦境把它扭曲成了<strong>遗忘玩具屋</strong>——黑暗里扑来的旧木偶，正是布布心底最深的恐惧：<strong>「如果家人再也不回来，我也会变成被遗忘在异乡的发条木偶吗？」</strong></p>
+        <div class="mech-row">
+          <div class="mech-box"><strong>🔦 360° 手电定格木偶（鼠标瞄准 + F/左键）</strong>木偶在黑暗中会咔哒逼近！<strong>用暖光手电照住它们就会瞬间僵直</strong>，倒退照光边解机关！</div>
+          <div class="mech-box"><strong>📦 2.5D 立体攀爬 &amp; 物理陷阱（5 间递进屋）</strong>推箱爬售票亭、二楼铁笼抓木偶、转盘旋转木马躲红光、终章连续滑铲逃生！</div>
+          <div class="mech-box"><strong>🕯️ 真实原子化存档（死后重置本房间）</strong>跨过每扇大门自动存档；房间内失手则本屋全部机关与木偶重置，绝不靠送命混关！</div>
+        </div>
+      </div>
+    </div>
+    <div class="intro-btns">
+      <button class="gold" id="start">🎬 播放序幕短片并进入月亮公园</button>
+      <button id="startDirect">直接踏上雾夜码头</button>
+      <a href="./nightmare1.html">回前传第一章</a>
+      <a href="./home.html">回萌萌的家</a>
+    </div>
+  </div>
+</div>
+
+<!-- Full-Screen ComfyUI MiniMax H3 FL2VA Opening Cutscene Video -->
+<div hidden id="cinemaOverlay">
+  <video id="cinemaVideo" playsinline preload="auto" src="./nightmare2-intro.mp4"></video>
+  <div class="cinema-bar">
+    <div class="cinema-sub">🎬 悉尼月亮公园 · 序幕短片播放中（承接第一章结局 · 原生配音与木偶咔哒声）</div>
+    <button class="gold" id="skipVideo">跳过影片 ⏭</button>
+  </div>
+</div>
+
+<section hidden id="hud">
+  <header>
+    <div id="placeCard" class="pill">
+      <small id="zoneLabel">🎪 梦境第 2 层 · 遗忘玩具屋</small>
+      <strong id="placeName">雾夜码头 · 咧嘴月亮大门</strong>
+      <span id="goalText">向右探索，推箱子爬上售票亭开启笑脸大门</span>
+    </div>
+    <div id="roomPill" class="pill">🚪 房间 1/5</div>
+    <button id="voiceBtn" title="开关中文语音朗读">🗣️ 语音开</button>
+    <button id="mute" title="开关音效与配乐">🔊</button>
+    <button id="resetRoom" title="重置当前房间">↻ 重试本屋</button>
+    <a href="./home.html">回家</a>
+  </header>
+  <div hidden id="stealthPill">🔦 移动鼠标 360° 瞄准手电 · 按 F 或左键开关</div>
+  <div hidden id="staminaBar"><i></i></div>
+  <footer>
+    <kbd>W A S D</kbd> 移动 · <strong>鼠标</strong> 360° 瞄准手电 · <kbd>F</kbd> / <strong>左键</strong> 暖光手电（照住木偶定格！）· <kbd>Shift</kbd> 冲刺 · <kbd>C</kbd>/<kbd>Ctrl</kbd> 蹲伏/滑铲 · <kbd>空格</kbd> 跳 · <kbd>E</kbd> 互动
+  </footer>
+  <div id="pad"><i></i></div>
+  <div id="moves">
+    <button id="aimBackBtn">照身后</button>
+    <button id="sprintBtn">冲刺</button>
+    <button id="crouchBtn">蹲铲</button>
+    <button id="torchBtn">手电</button>
+    <button id="jumpBtn">跳</button>
+  </div>
+  <button hidden id="use"></button>
+</section>
+
+<div hidden id="line"></div>
+
+<dialog id="endModal" class="end-modal">
+  <h2>🚗 第 2 层梦境通关 · 逃回有家人气味的悉尼黑车！</h2>
+  <div class="teaser-wrap">
+    <img src="./nightmare2-ending.jpg" alt="布布安全躲回悉尼黑色汽车后座，前方收音机亮起微光">
+    <span id="teaserCaption">NEXT · 下一层未知梦境 · ？？？</span>
+  </div>
+  <p id="endBody"></p>
+  <div class="tool-btns" id="endBtns"></div>
+</dialog>
+
+<script type="module" src="./nightmare2.js"></script>
+</body>
+</html>

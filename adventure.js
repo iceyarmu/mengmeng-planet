@@ -2,6 +2,7 @@ import * as T from 'three'
 import {teddy,disc,ball} from './art.js'
 import {travelActor} from './travel-actors.js'
 import {livingRoom} from './midnight.js'
+import {upgradeScene,enhanceChapterIntro,playCinema,createStoryCard,MEDIA} from './cinema.js'
 
 const $=id=>document.getElementById(id),dialog=document.querySelector('dialog')
 const V=(...args)=>new T.Vector3(...args),{sin,cos,PI,hypot,abs}=Math,{clamp,smoothstep}=T.MathUtils
@@ -11,6 +12,8 @@ renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 renderer.shadowMap.autoUpdate=false
 renderer.shadowMap.needsUpdate=true
+upgradeScene(renderer,scene,{exposure:1.08,envIntensity:.3})
+enhanceChapterIntro(0)
 const canvas=renderer.domElement
 document.body.prepend(canvas)
 onresize=()=>{
@@ -60,9 +63,11 @@ const hints=[
  '红车停在窗户和电视之间。上车前可以找找窗帘后的合影。',
  '车会自动转向行驶方向。依次经过发亮的毛线轴，最后回到第一根。被碰到只重试追逐。',
  '天亮了。']
-function popup(title,body,buttons){
+function popup(title,body,buttons,art){
   keys.clear();stickX=stickY=0
   dialog.querySelector('h2').textContent=title
+  dialog.querySelector('.mm-story-cg')?.remove()
+  if(art)dialog.querySelector('h2').after(createStoryCard({...art,dark:true}))
   dialog.querySelector('p').textContent=body
   const row=dialog.querySelector('div');row.replaceChildren()
   for(const [label,fn] of buttons){
@@ -98,9 +103,12 @@ $('start').onclick=()=>{
   if(window.AudioContext)sound=new AudioContext()
   $('intro').hidden=true
   if(step||state.box!==-8||state.photo)return resume()
-  phase='intro';ping(220,3);ping(330,2,.1);ping(220,3,1.7)
-  say('十二点了。客厅里，谁还没睡？',2.7)
-  action=null
+  const beginIntro=()=>{
+    phase='intro';ping(220,3);ping(330,2,.1);ping(220,3,1.7)
+    say('十二点了。客厅里，谁还没睡？',2.7)
+    action=null
+  }
+  playCinema('ch1',beginIntro)
 }
 function lock(code=''){
   if(code==='472'){
@@ -141,7 +149,7 @@ function interact(){
   }
   if(!state.photo&&near(13,-11.8,2.1))return offer('翻看相框',()=>{
     state.photo=true;save();ping()
-    popup('♥　遗落的全家福','背面有一行小字。\n「萌萌、熊哥哥、小笨笨、宝宝熊。\n第一张大家都没眨眼的照片！」',[['收好照片']])
+    popup('♥　遗落的全家福','背面有一行小字。\n「萌萌、熊哥哥、小笨笨、宝宝熊。\n第一张大家都没眨眼的照片！」',[['收好照片']],{img:MEDIA.worlds.home.img,caption:'萌萌一家四口的第一张全家福 ♥',video:'home'})
   })
   if(step===0&&near(cube.position.x,1,2.6)&&state.box>-11.5)return offer('推向书架',()=>{
     state.box=Math.max(-11.5,state.box-1.2);save();ping(210)
@@ -222,7 +230,7 @@ function startRace(){
 dialog.oncancel=e=>{if(phase==='end')e.preventDefault()}
 function ending(){
   phase='end';$('hud').hidden=true;$('line').hidden=true
-  popup('第一章　午夜客厅','毛线把小家伙缠成了一个蝴蝶结。\n小笨笨打了个哈欠，靠着萌萌睡着了。\n被窝里，悄悄亮起一颗星。\n\n'+(state.photo?'♥ 收藏了全家福':'还有一张照片藏在窗边'),[['前往第二章 · 被子下面的王国',()=>location.href='./blanket.html'],['再玩一次',reset],['回家',()=>location.href='./home.html']])
+  popup('第一章　午夜客厅','毛线把小家伙缠成了一个蝴蝶结。\n小笨笨打了个哈欠，靠着萌萌睡着了。\n被窝里，悄悄亮起一颗星。\n\n'+(state.photo?'♥ 收藏了全家福':'还有一张照片藏在窗边'),[['前往第二章 · 被子下面的王国',()=>location.href='./blanket.html'],['🎬 重播第一章短片',()=>playCinema('ch1',ending)],['再玩一次',reset],['回家',()=>location.href='./home.html']],{img:MEDIA.chapters[0].img,caption:MEDIA.chapters[0].caption,video:'ch1'})
 }
 function race(dt,moving){
   const b=bot.position

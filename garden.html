@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>？？？ · 未知篇章</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none}
+body{margin:0;background:#24305c;color:#fff8ea;font:600 15px/1.6 system-ui,"Microsoft YaHei",sans-serif;overflow:hidden}
+canvas{display:block}
+button,a,.pill,#line,#reticle,#weatherPill{
+  color:inherit;background:#1e294fe0;border:1px solid #ffe4a84a;
+  border-radius:22px;padding:8px 15px;font:inherit;text-decoration:none;
+  cursor:pointer;backdrop-filter:blur(12px);box-shadow:0 4px 16px #070a1c66;
+}
+button:hover,a:hover,.gold,#use{background:#ffd98b;color:#271a33;border-color:#fff5d6}
+header,footer,#intro,#line,#use,#pad,#moves,#reticle,#weatherPill{position:fixed}
+header{
+  top:12px;left:1.8%;right:1.8%;
+  display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;
+  pointer-events:none;z-index:20;
+}
+header>*{pointer-events:auto}
+#placeCard{margin-right:auto;cursor:default;padding:8px 15px;max-width:min(395px,48vw)}
+#placeCard small{display:block;color:#9cf7b4;font-size:11px;letter-spacing:1.2px}
+#placeCard #placeName{font-size:15px;color:#fff9eb}
+#placeCard #goalText{display:block;font-size:12px;color:#ffe6aa;font-weight:500;margin-top:2px}
+
+#duoBar{
+  display:flex;align-items:center;gap:6px;padding:5px 7px;border-radius:24px;
+  background:#182347e6;border:1px solid #ffe4a844;backdrop-filter:blur(12px);
+  box-shadow:0 6px 20px #06091877;
+}
+.hero-btn{
+  display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:18px;
+  background:#253564d9;border:2px solid #ffffff22;font-size:13px;line-height:1.2;
+  transition:transform .16s,border-color .16s,background .16s;
+}
+.hero-btn small{display:block;font-size:10px;color:#cde4ff;font-weight:500}
+.hero-btn.active{
+  background:linear-gradient(135deg,#2a72cc,#4d43a3);
+  border-color:#ffd886;color:#fff;transform:translateY(-1px);
+  box-shadow:0 0 16px #78c8ff55;
+}
+.hero-btn.active[data-hero="1"]{
+  background:linear-gradient(135deg,#c94156,#a66729);
+  border-color:#ffe3a8;box-shadow:0 0 16px #ff96a866;
+}
+.hero-btn.active small{color:#fff3cc}
+.hero-btn:hover{filter:brightness(1.08);background:#344c88;color:#fff}
+.hero-btn.active:hover{background:linear-gradient(135deg,#2a72cc,#4d43a3);color:#fff}
+.hero-btn.active[data-hero="1"]:hover{background:linear-gradient(135deg,#c94156,#a66729)}
+#followBtn{padding:6px 11px;font-size:12px;border-radius:16px;background:#264559;border-color:#98ffc955}
+#followBtn.stay{background:#66394c;border-color:#ffb0c277}
+
+#lanternCount{cursor:default;color:#ffe28a;white-space:nowrap}
+#btnCount{cursor:default;color:#ff94a8;white-space:nowrap}
+header a,header>button{white-space:nowrap}
+
+#weatherPill{
+  left:50%;top:82px;transform:translateX(-50%);z-index:22;
+  pointer-events:none;text-align:center;max-width:92vw;
+  padding:6px 16px;font-size:13px;border:2px solid #96e8ff88;
+  background:#182b4ee8;color:#eef9ff;transition:background .3s,border-color .3s;
+}
+#weatherPill.warn{border-color:#ffd978;background:#3a2b1ee8;color:#fff3cf}
+#weatherPill.rain{border-color:#6bd2ff;background:#102447f2;color:#cfefff}
+#weatherPill.safe{border-color:#7af2a8;background:#163832ec;color:#dcffea}
+
+#intro{
+  inset:0;display:grid;place-items:center;padding:20px;z-index:40;
+  background:radial-gradient(circle at 50% 42%,#2a3a6eb8,#0d1329ee);
+}
+.intro-card{
+  width:min(700px,94vw);padding:26px 28px;border-radius:30px;text-align:center;
+  background:linear-gradient(180deg,#243461eb,#141d3df4);
+  border:2px solid #ffd99655;box-shadow:0 24px 60px #060918cc;
+}
+.intro-card small{display:block;color:#9cf7b4;letter-spacing:2.4px;font-size:12px}
+.intro-card h1{font:700 clamp(26px,4.8vw,42px) serif;letter-spacing:.1em;margin:8px 0 14px}
+.intro-card p{margin:0 0 10px;font-size:14px;line-height:1.75;color:#ebf3ff;font-weight:500}
+.duo-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0 6px;text-align:left}
+.duo-card{
+  padding:11px 14px;border-radius:16px;background:#162244b8;border:1px solid #ffe2a438;font-size:12px;line-height:1.55;
+}
+.duo-card strong{display:block;font-size:14px;color:#ffe294;margin-bottom:3px}
+.intro-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.intro-btns button,.intro-btns a{padding:10px 22px}
+@media(max-width:620px){.duo-grid{grid-template-columns:1fr}}
+
+footer{
+  bottom:12px;left:50%;transform:translateX(-50%);width:96%;text-align:center;
+  font-size:13px;color:#eef6ffdd;text-shadow:0 1px 6px #070b1a;pointer-events:none;z-index:15;
+}
+kbd{
+  display:inline-block;padding:1px 6px;margin:0 1px;border-radius:6px;
+  background:#0a122899;border:1px solid #ffe7b848;font:700 11px system-ui;color:#fff6dc;
+}
+#line{
+  left:50%;bottom:18%;transform:translateX(-50%);max-width:90vw;width:max-content;
+  text-align:center;pointer-events:none;background:#19274ceb;color:#fff8e6;z-index:25;
+}
+#use{left:50%;bottom:10%;transform:translateX(-50%);white-space:nowrap;font-weight:700;padding:10px 20px;z-index:25}
+#reticle{
+  transform:translate(-50%,-100%);pointer-events:none;padding:5px 12px;font-size:12px;
+  background:#192952e6;border:2px solid #ffd886;color:#fff8dc;white-space:nowrap;z-index:25;
+  animation:pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse{0%,100%{transform:translate(-50%,-105%) scale(1)}50%{transform:translate(-50%,-115%) scale(1.06)}}
+
+dialog.mini-tool{
+  background:linear-gradient(180deg,#253461,#151f3e);color:#fff8ea;
+  border:2px solid #ffd88a66;border-radius:26px;width:min(580px,95vw);
+  padding:22px 24px;text-align:center;touch-action:pan-y;
+}
+dialog.mini-tool::backdrop{background:#060a1aa6;backdrop-filter:blur(5px)}
+dialog.mini-tool h2{margin:0 0 8px;color:#ffe194;font-size:21px}
+dialog.mini-tool p{margin:6px 0 12px;font-size:14px;color:#e7f0ff;font-weight:500;white-space:pre-line;line-height:1.7}
+.tool-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+
+#pad,#moves{display:none;bottom:22px;z-index:25}
+#pad{left:18px;width:110px;height:110px;border-radius:50%;background:#ffffff24;border:1px solid #fff7;place-items:center}
+#pad i{width:42px;height:42px;border-radius:50%;background:#fff9}
+#moves{right:14px;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:190px}
+#moves button{padding:12px 14px;border-radius:50%;min-width:54px;min-height:54px;font-size:13px}
+#moves button.active{background:#9cf0ff;color:#172245;border-color:#fff}
+[hidden]{display:none!important}
+@media(pointer:coarse),(max-width:960px){
+  #pad{display:grid}#moves{display:flex}footer{display:none}
+  #use{bottom:150px}#line{bottom:auto;top:24%}
+  header{font-size:12px;gap:5px}header>*{padding:5px 9px}
+  #placeCard{max-width:54vw;padding:6px 10px}#placeCard #placeName{font-size:13px}
+  .hero-btn small{display:none}
+}
+</style>
+<body>
+
+<div id="intro">
+  <div class="intro-card">
+    <small>布布回家记　/　第五章 · 凌晨 4:30 北京清晨微风与阵雨</small>
+    <h1>阳台上的微型森林</h1>
+    <p>离开北京机场后，布布和萌萌终于赶到了自家楼下！可是凌晨四点半防盗门还锁着——唯一回家的路，是顺着满是巨型花盆、发光露珠与蒲公英风柱的<strong>阳台微型森林</strong>，一路攀到亮着暖光的家门推拉门！</p>
+    <p>这是两只小熊<strong>第一次在 3D 世界里并肩冒险</strong>：骑蜗牛过溪、乘蒲公英滑翔、躲过清晨阵雨并点亮三盏阳台暖铜灯！</p>
+    <div class="duo-grid">
+      <div class="duo-card"><strong>1 · 🐻 萌萌</strong>白帽绳（<kbd>F</kbd>）倾倒洒水壶、荡上蘑菇林冠、拉开家门锁；缩成毛绒球（<kbd>Shift</kbd>）钻花盆与空心竹管！</div>
+      <div class="duo-card"><strong>2 · 🧸 布布（首次同屏并肩！）</strong>空中长按 <kbd>空格</kbd> 展开<strong>蒲公英滑翔伞</strong>乘上升气流飞越峡谷、敲响铜风铃并放下藤梯接应萌萌！</div>
+    </div>
+    <div class="intro-btns">
+      <button class="gold" id="start">踏入清晨 4:30 阳台微型森林</button>
+      <a href="./airport.html">回第四章</a>
+      <a href="./home.html">回萌萌的家</a>
+    </div>
+  </div>
+</div>
+
+<section hidden id="hud">
+  <header>
+    <div id="placeCard" class="pill">
+      <small id="zoneLabel">🌿 凌晨 4:30 · 北京阳台微型森林</small>
+      <strong id="placeName">萌萌 × 布布并肩回家冲刺</strong>
+      <span id="goalText">用萌萌的白帽绳（F）拉倾绿色洒水壶浇出晨露巨藤，唤醒慢吞吞蜗牛载你们过溪！</span>
+    </div>
+    <div id="duoBar">
+      <button class="hero-btn active" data-hero="0"><kbd>1</kbd><div><span>🐻 萌萌</span><small>帽绳 · 缩球</small></div></button>
+      <button class="hero-btn" data-hero="1"><kbd>2</kbd><div><span>🧸 布布</span><small>蒲公英滑翔</small></div></button>
+      <button id="followBtn" title="切换伙伴跟随或原地留守 (R)">🤝 跟着我 <kbd>R</kbd></button>
+    </div>
+    <div id="lanternCount" class="pill">🏮 0/3</div>
+    <div id="btnCount" class="pill">🎀 0/6</div>
+    <button id="mute" title="开关音效">🔊</button>
+    <button id="journalBtn">📖 手账</button>
+    <a href="./home.html">回家</a>
+  </header>
+  <div hidden id="weatherPill">🌤️ 凌晨 4:35 清晨微风 · 蒲公英上升气流稳定</div>
+  <footer>
+    <kbd>W A S D</kbd> 移动 · <kbd>空格</kbd> 跳（布布长按=滑翔）· <kbd>1/2</kbd> 切换萌萌/布布 · <kbd>R</kbd> 跟随/留守 · <kbd>F</kbd> 萌萌帽绳 · <kbd>Shift</kbd> 缩球 · <kbd>H</kbd> 双熊抱抱 · <kbd>E</kbd> 互动
+  </footer>
+  <div id="pad"><i></i></div>
+  <div id="moves">
+    <button id="shiftBtn">缩球</button>
+    <button id="fBtn">帽绳</button>
+    <button id="jumpBtn">跳/滑翔</button>
+  </div>
+  <button hidden id="use"></button>
+</section>
+
+<div hidden id="reticle"><span id="reticleLabel">F · 白帽绳</span></div>
+<div hidden id="line"></div>
+
+<dialog id="endModal" class="mini-tool">
+  <h2>🌈 第五章完成 · 凌晨五点，家门近在咫尺！</h2>
+  <p id="endBody"></p>
+  <div class="tool-btns" id="endBtns"></div>
+</dialog>
+
+<script type="module" src="./garden.js"></script>
+</body>
+</html>

@@ -16,8 +16,8 @@ em{font-style:normal;font-size:18px}
 .house:after{background:#cc5b39;inset:6px 6px 18px;clip-path:polygon(50% 0,100% 100%,0 100%)}
 #clock{font-size:14px;min-width:92px}
 nav{right:22px;top:19px}
-nav button{display:grid;justify-items:center;gap:1px;padding:3px 5px 4px;min-width:57px;border-radius:30px 30px 18px 18px;font-size:12px}
-nav img{width:45px;height:45px;object-fit:cover;border-radius:50%;background:#f4d5a3}
+nav button{display:grid;justify-items:center;gap:2px;padding:4px 6px 5px;min-width:60px;border-radius:30px 30px 18px 18px;font-size:12px}
+nav img{width:48px;height:48px;object-fit:cover;border-radius:50%;background:#f4d5a3;border:2px solid #fffdf5;box-shadow:0 3px 10px #5c311833}
 nav button[aria-pressed=true],#actions button:first-child,#watch.active,#choices .primary{background:var(--blue);color:white;box-shadow:0 3px 0 #19564e,0 6px 16px #532d2a40}
 footer{bottom:22px;left:50%;translate:-50%;white-space:nowrap}
 footer button{font-size:14px}
@@ -128,4 +128,53 @@ body.viewing>:is(header,nav,#notice,#actions,#stick,footer){display:none}
   #clock{position:fixed;top:70px;right:9px;max-width:none;font-size:11px}
   .team{padding:18px 11px}
   #collection .bag-tabs button{padding:6px}
+}
+
+/* Mysterious Unrevealed Bubu-Line & Nightmare Cards */
+#choices .mystery{
+  background:linear-gradient(135deg,#1d1834,#121024)!important;
+  color:#f4e6c8!important;
+  border-color:rgba(255,218,145,.36)!important;
+  box-shadow:0 3px 0 #090714,0 8px 20px rgba(10,7,24,.36)!important;
+}
+#choices .mystery small{color:#b8b0dc!important}
+#choices.mm-adventure-grid a.mm-nm-mystery{
+  background:linear-gradient(180deg,#161326,#0c0b18)!important;
+  border-color:rgba(154,198,224,.28)!important;
+  color:#ede5d5!important;
+}
+#choices.mm-adventure-grid a.mm-nm-mystery .mm-ch-meta strong{
+  color:#f5e4bc;letter-spacing:.08em;
+}
+#choices.mm-adventure-grid a.mm-nm-mystery .mm-ch-meta small{
+  color:#9da8c8;
+}
+#choices.mm-adventure-grid .mm-nm-void{
+  display:grid;place-items:center;
+  aspect-ratio:16/9;min-height:118px;
+  background:
+    radial-gradient(circle at 50% 42%,rgba(110,185,220,.16) 0%,rgba(12,16,32,.92) 56%,#060812 100%),
+    repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 4px);
+}
+#choices.mm-adventure-grid .mm-nm-void.wide-void{
+  aspect-ratio:auto;height:142px;
+}
+.mm-nm-void-inner{
+  display:flex;flex-direction:column;align-items:center;gap:6px;
+  color:#cfe0f5;text-align:center;
+}
+.mm-nm-void-inner i{
+  font-style:normal;width:44px;height:44px;border-radius:50%;
+  display:grid;place-items:center;font:700 22px serif;
+  color:#ffe39e;background:rgba(18,24,44,.84);
+  border:1.5px solid rgba(255,220,145,.42);
+  box-shadow:0 0 22px rgba(120,200,235,.22);
+}
+.mm-nm-void-inner span{
+  font-size:11.5px;letter-spacing:.14em;color:#9eb8d6;opacity:.92;
+}
+#choices.mm-adventure-grid .mm-ch-badge.mystery{
+  background:rgba(10,14,28,.86);
+  color:#9ad8ec;
+  border:1px solid rgba(154,216,236,.35);
 }
