@@ -67,7 +67,7 @@ export function createBag({decor,view,panel,refresh,inspect}){
       }
       const footer=element(list,'div','','inventory-row')
       element(footer,'span','已拥有 '+save.furniture.length+' / '+furniture.length)
-      link(footer,'去奇妙房间赚星星 ↗','./')
+      link(footer,'去奇妙房间赚星星 ↗','./challenge.html')
       return
     }
     const shells=save.shells.map(i=>'shell-'+i)

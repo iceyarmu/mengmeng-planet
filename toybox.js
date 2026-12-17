@@ -467,7 +467,7 @@ function showEndingModal(){
   popup('第六章 · 玩具箱大作战',summary,[
     ['前往第七章 · 阳台上的微型森林',()=>location.href='./balcony.html',true],
     ['继续留在玩具房玩',()=>{phase='play';$('hud').hidden=false;updateHud()}],
-    ['回萌萌的家',()=>location.href='./home.html'],
+    ['回萌萌的家',()=>location.href='./index.html'],
     ['回第五章',()=>location.href='./desk.html'],
     ['再玩一次',resetChapter]
   ],{img:MEDIA.chapters[5].img,caption:MEDIA.chapters[5].caption})

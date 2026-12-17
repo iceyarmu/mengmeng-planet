@@ -196,7 +196,7 @@ export function createStories({actors,world,view,clearInput,refresh}){
     }else if(balance(save)>0){
       answer('用 1 ★ 买夜灯',()=>write(buy('lamp'),lamp))
     }else{
-      answer('去奇妙房间赚星星',()=>{location.href='./#lamp'})
+      answer('去奇妙房间赚星星',()=>{location.href='./challenge.html#lamp'})
     }
   }
   function workshop(){

@@ -54,7 +54,7 @@ export const MEDIA = {
       title: '萌萌的家',
       tag: '温暖枢纽',
       img: './media/img/world-home.webp',
-      url: './home.html',
+      url: './index.html',
       caption: '午后阳光透过蕾丝窗帘，四只毛绒伙伴围着蜂蜜饼干等你回家。',
       unlockHint: '踏入「萌萌的家」即可收录'
     },
@@ -63,7 +63,7 @@ export const MEDIA = {
       title: '奇妙房间 · 饼干大冒险',
       tag: '40 关经典闯关',
       img: './media/img/world-room.webp',
-      url: './index.html',
+      url: './challenge.html',
       caption: '跃过积木塔与针织坐墩，收集漂浮在金色光束里的蜂蜜饼干。',
       unlockHint: '在「奇妙房间」通过任意 1 关即可收录'
     },
@@ -92,7 +92,7 @@ export const MEDIA = {
       title: '留一颗星星陪我',
       tag: '宝宝熊的心愿',
       img: './media/img/wish-lamp.webp',
-      url: './home.html#lamp',
+      url: './index.html#lamp',
       video: 'lamp',
       caption: '一颗暖金色星星夜灯，把温柔星光洒满整个睡前卧室。',
       unlockHint: '在卧室为宝宝熊点亮星星夜灯后收录'
@@ -102,7 +102,7 @@ export const MEDIA = {
       title: '把海浪带回家',
       tag: '小笨笨的心愿',
       img: './media/img/wish-chime.webp',
-      url: './home.html#chime',
+      url: './index.html#chime',
       video: 'chime',
       caption: '珊瑚贝、浪花贝与暮光贝随微风轻响，客厅里满是海湾的气息。',
       unlockHint: '和小笨笨找齐 3 枚彩贝并串起风铃后收录'
@@ -112,7 +112,7 @@ export const MEDIA = {
       title: '摩天轮的约定',
       tag: '熊哥哥的心愿',
       img: './media/img/wish-wheel.webp',
-      url: './home.html#wheel',
+      url: './index.html#wheel',
       video: 'wheel',
       caption: '在摩天轮最高处的灯串下，将那片玫瑰色晚霞永久珍藏。',
       unlockHint: '与熊哥哥坐上摩天轮最高处拍下黄昏合照后收录'
@@ -217,7 +217,7 @@ export const MEDIA = {
       title: '回到萌萌的家',
       src: './media/video/v1-home-welcome.mp4',
       poster: './media/img/world-home.webp',
-      url: './home.html',
+      url: './index.html',
       caption: '午后暖阳与串灯交织，萌萌、熊哥哥、小笨笨与宝宝熊捧着蜂蜜饼干欢迎你回家。',
       unlockHint: '踏入「萌萌的家」即可放映'
     },
@@ -227,7 +227,7 @@ export const MEDIA = {
       title: '留一颗星星陪我',
       src: './media/video/v2-wish-lamp.mp4',
       poster: './media/img/wish-lamp.webp',
-      url: './home.html#lamp',
+      url: './index.html#lamp',
       caption: '床头的小星星温柔点亮，宝宝熊依偎在萌萌怀里安心进入梦乡。',
       unlockHint: '完成宝宝熊心愿「留一颗星星陪我」后解锁'
     },
@@ -237,7 +237,7 @@ export const MEDIA = {
       title: '把海浪带回家',
       src: './media/video/v3-wish-chime.mp4',
       poster: './media/img/wish-chime.webp',
-      url: './home.html#chime',
+      url: './index.html#chime',
       caption: '海湾拾来的三枚彩贝在窗前轻晃叮当，阳光与浪声一起飘进家里。',
       unlockHint: '完成小笨笨心愿「把海浪带回家」后解锁'
     },
@@ -247,7 +247,7 @@ export const MEDIA = {
       title: '摩天轮的约定',
       src: './media/video/v4-wish-wheel.mp4',
       poster: './media/img/wish-wheel.webp',
-      url: './home.html#wheel',
+      url: './index.html#wheel',
       caption: '在游乐场摩天轮的最高处，与熊哥哥一起定格玫瑰金色的黄昏。',
       unlockHint: '完成熊哥哥心愿「摩天轮的约定」后解锁'
     },

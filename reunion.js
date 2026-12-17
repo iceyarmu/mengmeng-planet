@@ -790,7 +790,7 @@ function showGrandEndingCard(){
     b.onclick=()=>{$('endModal').close();fn()}
     btns.append(b)
   }
-  addB('🏠 带着布布回到「萌萌的家」（永久入住！）',()=>location.href='./home.html',true)
+  addB('🏠 带着布布回到「萌萌的家」（永久入住！）',()=>location.href='./index.html',true)
   addB('继续在清晨阳光客厅自由玩耍',()=>{
     phase='play';$('hud').hidden=false;activeRing.visible=true
     heroes.forEach(h=>h.shade.visible=true)

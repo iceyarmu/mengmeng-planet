@@ -854,7 +854,7 @@ function showEndingCard(){
     for(let i=1;i<=5;i++)world.resetRoomMechanics(i,st)
     phase='play';$('hud').hidden=false;atomicResetCurrentRoom(true);showRoomBanner(1)
   })
-  addB('回萌萌的家',()=>location.href='./home.html')
+  addB('回萌萌的家',()=>location.href='./index.html')
   $('endModal').showModal()
 }
 

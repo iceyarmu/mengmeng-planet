@@ -761,7 +761,7 @@ function showEndingCard(){
     phase='play';$('hud').hidden=false;atomicResetCurrentRoom(true);showRoomBanner(1)
   })
   addB(sydneyKnown?'跳至正篇第一章 · 悉尼夜车 (FM 98.6)':'跳至另一段未知线索 →',()=>location.href='./sydney.html')
-  addB('回萌萌的家',()=>location.href='./home.html')
+  addB('回萌萌的家',()=>location.href='./index.html')
   $('endModal').showModal()
 }
 

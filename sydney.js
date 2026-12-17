@@ -1009,7 +1009,7 @@ function showEndingCard(){
     updateHud()
     $('journalBtn').click()
   })
-  makeBtn('回萌萌的家',()=>location.href='./home.html')
+  makeBtn('回萌萌的家',()=>location.href='./index.html')
   $('endModal').showModal()
 }
 

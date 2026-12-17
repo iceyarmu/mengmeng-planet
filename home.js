@@ -538,7 +538,7 @@ function team(destinationId){
     back.onclick=()=>destination(destinationId)
     ui('choices').append(back)
   }else{
-    const routes=[['奇妙房间','./'],['游乐场','./park.html'],['海湾','./bay.html']]
+    const routes=[['奇妙房间','./challenge.html'],['游乐场','./park.html'],['海湾','./bay.html']]
     for(const [name,url] of routes){
       const link=document.createElement('a')
       link.href=url
@@ -552,7 +552,7 @@ function destination(id){
   const routes=door?[
     ['玩具游乐场','盖章领纪念品','./park.html'],
     ['萌萌的海湾','游泳、找金贝壳','./bay.html']
-  ]:[['萌萌的奇妙房间','挑战 40 关，赚星星','./','primary wide']]
+  ]:[['萌萌的奇妙房间','挑战 40 关，赚星星','./challenge.html','primary wide']]
   if(!door){
     const {started:mainStarted}=bubuCounts()
     const {started:preStarted}=nightmareCounts()

@@ -288,7 +288,7 @@ function modal(title,description,label,action){
   ui('#resume').textContent=label
   ui('#resume').onclick=action
   const lamp=readSave().wishes.lamp==='active'
-  ui('#shop').href=lamp?'./home.html#lamp':'./home.html#shop'
+  ui('#shop').href=lamp?'./index.html#lamp':'./index.html#shop'
   ui('#shop').textContent=lamp?'回家陪宝宝熊点夜灯':'回家用星星买家具'
   if(!dialog.open)dialog.showModal()
   ui('#resume').focus()

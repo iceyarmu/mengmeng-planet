@@ -868,7 +868,7 @@ function showEndingCard(){
   addB('打开 📖 布布回家手账',()=>{
     phase='play';$('hud').hidden=false;updateHud();$('journalBtn').click()
   })
-  addB('回萌萌的家',()=>location.href='./home.html')
+  addB('回萌萌的家',()=>location.href='./index.html')
   $('endModal').showModal()
 }
 

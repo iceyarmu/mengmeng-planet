@@ -473,7 +473,7 @@ export function createStoryCore({chapterId,sound,onPauseChange,onLine}){
         </div>
         <div class="sc-actions">
           <button class="sc-btn" id="scReset">重玩本章</button>
-          <a class="sc-btn" href="./home.html" style="text-decoration:none">回萌萌的家</a>
+          <a class="sc-btn" href="./index.html" style="text-decoration:none">回萌萌的家</a>
           <button class="sc-btn gold" id="scResume">继续冒险</button>
         </div>
       `

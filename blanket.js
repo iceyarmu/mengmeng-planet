@@ -529,7 +529,7 @@ function showEndingModal(){
       $('hud').hidden=false
       updateHud()
     }],
-    ['回萌萌的家',()=>location.href='./home.html'],
+    ['回萌萌的家',()=>location.href='./index.html'],
     ['重玩第一章',()=>location.href='./adventure.html'],
     ['再玩一次',resetChapter]
   ],{img:MEDIA.chapters[1].img,caption:MEDIA.chapters[1].caption})

@@ -481,7 +481,7 @@ function showEndingModal(){
       ?'⭐ 黎明守护大师（回忆星 '+state.stars.length+'/3 · 彩蛋 '+state.toys.length+'/4）　✓'
       :'☆ 黎明守护大师（回忆星 '+state.stars.length+'/3 · 彩蛋 '+state.toys.length+'/4）')
   popup('终章 · 天亮之前 ♥',summary,[
-    ['回到萌萌的家（看新相册）',()=>location.href='./home.html',true],
+    ['回到萌萌的家（看新相册）',()=>location.href='./index.html',true],
     ['🎬 重播终章日出短片',()=>playCinema('ch8',showEndingModal)],
     ['📖 完整绘本画廊',()=>openGallery('cinema')],
     ['继续留在日出阁楼玩',()=>{phase='play';$('hud').hidden=false;updateHud()}],

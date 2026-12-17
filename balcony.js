@@ -364,7 +364,7 @@ function showEndingModal(){
   popup('第七章 · 阳台上的微型森林',summary,[
     ['前往第八章 · 凌晨五点的最后冒险',()=>location.href='./dawn.html',true],
     ['继续留在彩虹阳台玩',()=>{phase='play';$('hud').hidden=false;updateHud()}],
-    ['回萌萌的家',()=>location.href='./home.html'],
+    ['回萌萌的家',()=>location.href='./index.html'],
     ['回第六章',()=>location.href='./toybox.html'],
     ['再玩一次',resetChapter]
   ],{img:MEDIA.chapters[6].img,caption:MEDIA.chapters[6].caption})
