@@ -4,6 +4,7 @@ import {travelActor} from './travel-actors.js'
 import {buildBathWorld} from './bath-world.js'
 import {createBathSound} from './bath-sound.js'
 import {rememberMoment} from './memories.js'
+import './mobile-chapter.js'
 import {upgradeScene,enhanceChapterIntro,createStoryCard,MEDIA} from './cinema.js'
 
 const $=id=>document.getElementById(id)

@@ -23,6 +23,7 @@ function resize(){
   camera.updateProjectionMatrix()
 }
 onresize=resize
+addEventListener('orientationchange',()=>{setTimeout(resize,90);setTimeout(resize,280)},{passive:true})
 resize()
 scene.add(new T.HemisphereLight(0xfff0d8,0xd99f7c,1.18))
 const sun=new T.DirectionalLight(0xffe7bd,2.25)
@@ -396,19 +397,43 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>keys.delete(e.code))
 addEventListener('blur',()=>{keys.clear();stopStick()})
 addEventListener('pointerdown',unlock)
-canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId)
+const cTouches=new Map()
+let cPinch=null
+canvas.onpointerdown=e=>{
+  canvas.setPointerCapture(e.pointerId)
+  cTouches.set(e.pointerId,{x:e.clientX,y:e.clientY})
+  if(cTouches.size===2){
+    const [a,b]=[...cTouches.values()]
+    cPinch=Math.hypot(a.x-b.x,a.y-b.y)
+  }
+}
 canvas.onpointermove=e=>{
-  if(!canvas.hasPointerCapture(e.pointerId))return
-  yaw=clamp(yaw-e.movementX*.006,-.85,.85)
-  pitch=clamp(pitch+e.movementY*.005,.29,1.23)
+  const prev=cTouches.get(e.pointerId)
+  if(!prev)return
+  const dx=e.clientX-prev.x,dy=e.clientY-prev.y
+  prev.x=e.clientX;prev.y=e.clientY
+  if(cTouches.size>=2){
+    const [a,b]=[...cTouches.values()]
+    const d=Math.hypot(a.x-b.x,a.y-b.y)
+    if(cPinch)zoom=clamp(zoom-(d-cPinch)*.03,5,14)
+    cPinch=d
+    return
+  }
+  yaw=clamp(yaw-dx*.006,-.85,.85)
+  pitch=clamp(pitch+dy*.005,.29,1.23)
+}
+canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+  cTouches.delete(e.pointerId)
+  if(cTouches.size<2)cPinch=null
 }
 canvas.onwheel=e=>zoom=clamp(zoom+e.deltaY*.006,5,14)
 ui('#jump').onpointerdown=()=>buffer=.16
 const pad=ui('#pad')
 function joystick(e){
   const rect=pad.getBoundingClientRect()
-  stick.set(e.clientX-rect.left-57,e.clientY-rect.top-57).divideScalar(32).clampLength(0,1)
-  pad.firstChild.style.transform='translate('+stick.x*32+'px,'+stick.y*32+'px)'
+  const r=Math.max(24,rect.width*.28)
+  stick.set(e.clientX-rect.left-rect.width/2,e.clientY-rect.top-rect.height/2).divideScalar(r).clampLength(0,1)
+  pad.firstChild.style.transform='translate('+stick.x*r+'px,'+stick.y*r+'px)'
 }
 function stopStick(){
   stick.set(0,0)

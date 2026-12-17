@@ -1,6 +1,6 @@
-*{box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 :root{--panel:rgba(21,48,55,.87);--sand:#fff6dc;--gold:#ffc450;--line:1px solid #fff7cf70}
-body{margin:0;overflow:hidden;background:#73cbfa;color:var(--sand);font:bold 16px "Microsoft YaHei",sans-serif}
+html,body{width:100%;height:100dvh;margin:0;overflow:hidden;background:#73cbfa;color:var(--sand);font:bold 16px "Microsoft YaHei",sans-serif}
 #view{display:block;touch-action:none;cursor:grab}
 #view:active{cursor:grabbing}
 button,a{color:inherit;cursor:pointer;font:inherit;text-decoration:none;border:0;padding:0;background:none;transition:scale .15s}
@@ -58,7 +58,8 @@ kbd+kbd{margin-left:-3px}
 #chimeRoute a{grid-column:1/-1;background:var(--gold);border-radius:22px;padding:9px;font-size:14px}
 #pointer b{display:inline-block;font-size:19px;color:var(--gold)}
 #stick,#jump{display:none;bottom:max(25px,env(safe-area-inset-bottom));touch-action:none}
-dialog{width:min(465px,95vw);padding:18px 24px;text-align:center;max-height:94dvh}
+dialog{width:min(465px,95vw);padding:18px 24px;text-align:center;max-height:calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+dialog,dialog *{touch-action:pan-y}
 dialog::backdrop{background:#15344277;backdrop-filter:blur(5px)}
 h2{margin:0 0 12px}
 #close{position:absolute;right:18px;top:11px;font-size:30px}
@@ -100,27 +101,30 @@ footer{gap:12px;padding:9px 10px;font-size:12px}
 @media(max-width:895px),(pointer:coarse){
 footer,#sit kbd,#talk:before{display:none}
 #stick,#jump{display:grid;place-items:center;border-radius:50%}
-#stick{left:22px;width:115px;height:115px;background:#35291d55;border:3px solid #ffffffe0}
-#stick i{border-radius:50%;background:#fffc;width:47px;height:47px}
-#jump{right:22px;width:76px;height:76px;background:var(--gold);border:2px solid var(--sand);color:#493328}
-#talk{bottom:152px}
-header,nav{top:max(14px,env(safe-area-inset-top))}
-header{left:10px;scale:.75;transform-origin:left top}
-nav{right:10px;scale:.78;transform-origin:right top;gap:6px}
-#map{top:86px;bottom:auto;left:12px;width:92px;height:92px}
+#stick{left:max(18px,env(safe-area-inset-left));width:108px;height:108px;background:#35291d55;border:3px solid #ffffffe0}
+#stick i{border-radius:50%;background:#fffc;width:44px;height:44px}
+#jump{right:max(18px,env(safe-area-inset-right));width:72px;height:72px;background:var(--gold);border:2px solid var(--sand);color:#493328}
+#talk{bottom:calc(max(20px,env(safe-area-inset-bottom)) + 124px)}
+header,nav{top:max(12px,env(safe-area-inset-top))}
+header{left:max(10px,env(safe-area-inset-left));scale:.75;transform-origin:left top}
+nav{right:max(10px,env(safe-area-inset-right));scale:.78;transform-origin:right top;gap:6px}
+#map{top:calc(max(12px,env(safe-area-inset-top)) + 68px);bottom:auto;left:max(12px,env(safe-area-inset-left));width:88px;height:88px}
 #area{font-size:11px;padding:3px 8px}
-.tools{right:12px;bottom:116px;flex-direction:column}
+.tools{right:max(12px,env(safe-area-inset-right));bottom:calc(max(20px,env(safe-area-inset-bottom)) + 88px);flex-direction:column}
 .tools button,#sit{width:43px;height:43px;padding:0}
 #pointer,#chimeHome{top:82px;left:auto;right:10px;translate:0;padding:8px 12px;font-size:12px}
 #speech{top:auto;bottom:205px;font-size:14px}
 }
 @media(max-width:350px){#phase{display:none}#light{padding:0 10px}}
 @media(max-height:510px){
-#map{width:82px;height:82px;top:77px}
+#map{width:76px;height:76px;top:calc(max(10px,env(safe-area-inset-top)) + 58px)}
+#stick{width:90px;height:90px;bottom:max(12px,env(safe-area-inset-bottom))}
+#stick i{width:36px;height:36px}
+#jump{width:64px;height:64px;bottom:max(12px,env(safe-area-inset-bottom));font-size:14px}
 #speech{top:26%;bottom:auto;max-width:56vw}
-#talk{bottom:25px}
-.tools{flex-direction:row;bottom:110px}
-#pointer,#chimeHome{right:auto;left:50%;translate:-50%;top:14px}
+#talk{bottom:max(16px,env(safe-area-inset-bottom))}
+.tools{flex-direction:row;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 76px)}
+#pointer,#chimeHome{right:auto;left:50%;translate:-50%;top:max(10px,env(safe-area-inset-top))}
 }
 @media(max-height:510px) and (max-width:565px){
 #pointer,#chimeHome{right:10px;left:auto;translate:0;top:68px}

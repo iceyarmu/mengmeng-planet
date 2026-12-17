@@ -1240,7 +1240,7 @@ canvas.onpointercancel=()=>{dragging=false}
 // Touch joystick & mobile buttons
 const pad=$('pad'),knob=pad.querySelector('i')
 let padId=null
-pad.onpointerdown=e=>{padId=e.pointerId;pad.setPointerCapture(e.pointerId)}
+pad.onpointerdown=e=>{sound.unlock();padId=e.pointerId;pad.setPointerCapture(e.pointerId)}
 pad.onpointermove=e=>{
   if(e.pointerId!==padId)return
   const r=pad.getBoundingClientRect()

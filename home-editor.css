@@ -4,12 +4,12 @@
 #editor button[aria-pressed=true],#editor .confirm{background:var(--blue);color:white}
 #editor .strip{display:flex;align-items:center;gap:6px}
 #editor .paper{background:var(--paper);border:2px solid #fffefa;box-shadow:var(--shadow);padding:7px;border-radius:23px;pointer-events:auto}
-#editor .top{position:absolute;top:15px;left:50%;transform:translateX(-50%);white-space:nowrap;justify-content:center}
+#editor .top{position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);white-space:nowrap;justify-content:center;max-width:calc(100vw - 16px)}
 #editor .top b{padding:0 10px}
 #editor .top strong{background:#ffd77b;padding:6px 12px;border-radius:17px}
-#editor .panel{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);width:min(820px,97%);padding:10px 12px}
+#editor .panel{position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(820px,97%);padding:10px 12px}
 #editor .stamp{width:52px;height:50px;display:block;margin:0 auto 4px;object-fit:contain;border-radius:10px}
-#editor .tiles{display:flex;align-items:stretch;overflow-x:auto;padding:7px 0;gap:6px;overscroll-behavior:contain;scrollbar-width:thin}
+#editor .tiles{display:flex;align-items:stretch;overflow-x:auto;padding:7px 0;gap:6px;overscroll-behavior:contain;scrollbar-width:thin;touch-action:pan-x;-webkit-overflow-scrolling:touch}
 #editor .tiles button{flex:1 0 75px;padding:6px;font-size:12px}
 #editor .tiles button small{font-size:11px;display:block;margin-top:3px;font-weight:500}
 #editor .tiles .sample{flex-basis:63px}
@@ -41,8 +41,8 @@
  #editor .top button,#editor .top strong{padding:7px 5px}
 }
 @media (max-height:540px) and (orientation:landscape){
- #editor .panel{top:58px;bottom:auto;right:7px;left:auto;transform:none;width:235px;max-height:calc(100% - 65px);display:flex;flex-direction:column}
- #editor .tiles{display:grid;grid-template-columns:repeat(3,1fr);overflow-y:auto}
+ #editor .panel{top:calc(max(8px,env(safe-area-inset-top)) + 48px);bottom:auto;right:max(8px,env(safe-area-inset-right));left:auto;transform:none;width:235px;max-height:calc(100dvh - 60px - env(safe-area-inset-top) - env(safe-area-inset-bottom));display:flex;flex-direction:column}
+ #editor .tiles{display:grid;grid-template-columns:repeat(3,1fr);overflow-y:auto;touch-action:pan-y}
  #editor .tabs,#editor .actions{gap:3px;flex-wrap:wrap}
  #editor .tabs button{padding:6px}
  #editor .actions .status{flex-basis:100%}

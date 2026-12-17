@@ -900,8 +900,9 @@ pad.onpointerdown=e=>{
 pad.onpointermove=e=>{
   if(!pad.hasPointerCapture(e.pointerId))return
   const rect=pad.getBoundingClientRect()
-  stick.set(e.clientX-rect.left-51,e.clientY-rect.top-51).divideScalar(30).clampLength(0,1)
-  pad.firstChild.style.transform='translate('+stick.x*30+'px,'+stick.y*30+'px)'
+  const r=Math.max(22,rect.width*.29)
+  stick.set(e.clientX-rect.left-rect.width/2,e.clientY-rect.top-rect.height/2).divideScalar(r).clampLength(0,1)
+  pad.firstChild.style.transform='translate('+stick.x*r+'px,'+stick.y*r+'px)'
 }
 pad.onlostpointercapture=clearInput
 

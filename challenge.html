@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="zh-CN">
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>萌萌的奇妙房间 · 饼干大冒险</title>
 <link rel="icon" type="image/png" href="./icon.png">
 <style>
-*{box-sizing:border-box;touch-action:none;user-select:none}
-body{margin:0;overflow:hidden;background:#fae6bf;color:#563521;font: bold 16px "Microsoft YaHei",sans-serif}
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100dvh;margin:0;overflow:hidden;background:#fae6bf;color:#563521;font: bold 16px "Microsoft YaHei",sans-serif}
 canvas{display:block}
 header,footer,#pad,#jump,dialog,button{background:#fff7df;border:3px solid #fffdf4;box-shadow:0 4px 0 #b57241,0 7px 20px #50281440;border-radius:28px}
 header,footer,nav,#pad,#jump{position:fixed;display:flex;align-items:center;gap:12px}
@@ -58,15 +58,37 @@ dialog:has(.chapter) #list{max-height:min(44dvh,calc(100dvh - 330px));min-height
 #parkLink a:hover{text-decoration:underline}
 @media(max-width:700px){#hint{max-width:94vw}#hint.dream::after{display:none}}
 #parkLink{position:fixed;right:24px;top:90px;border:3px solid #fff6d9;background:#00867f;color:white;border-radius:30px;padding:9px 16px;text-decoration:none;box-shadow:0 4px #0d5e59}
-@media(max-width:700px),(pointer:coarse){#parkLink{right:10px;top:56px;padding:5px 10px;font-size:13px}#hint,#hint.dream{top:98px}}
 @media(min-width:850px) and (pointer:fine){
   .journey #parkLink{top:25px;right:235px;font-size:13px}
 }
 #attempt{position:fixed;pointer-events:none;left:50%;transform:translateX(-50%);top:88px;background:#25183cee;color:white;padding:7px 12px;border-radius:16px;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #lives{color:#ff8396;letter-spacing:2px}
 #gate{color:#ffe47a}
-@media(max-width:700px),(pointer:coarse){#attempt{top:127px;font-size:12px}}
-@media(max-height:530px){#attempt{top:auto;bottom:10px}}
+@media(max-width:700px),(pointer:coarse){
+  header{top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));transform:scale(.75);transform-origin:top left}
+  nav{top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));gap:5px}
+  #pad{left:max(16px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom))}
+  #jump{right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom))}
+  #parkLink{right:max(10px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 48px);padding:5px 10px;font-size:12px;max-width:calc(100vw - 20px);white-space:nowrap}
+  #hint,#hint.dream{top:calc(max(10px,env(safe-area-inset-top)) + 90px);left:max(10px,env(safe-area-inset-left));font-size:12px}
+  #hint.dream{left:50%}
+  #attempt{top:calc(max(10px,env(safe-area-inset-top)) + 124px);font-size:12px}
+}
+@media(max-width:520px){
+  #parkLink{left:max(10px,env(safe-area-inset-left));right:auto;top:calc(max(10px,env(safe-area-inset-top)) + 54px);font-size:11.5px;padding:4px 10px}
+  #hint,#hint.dream{top:calc(max(10px,env(safe-area-inset-top)) + 92px)}
+  #attempt{top:calc(max(10px,env(safe-area-inset-top)) + 126px)}
+  #pad{width:98px;height:98px}#pad i{width:42px;height:42px}
+  #jump{width:70px;height:70px;font-size:14px}
+}
+dialog{max-height:calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+@media(max-height:530px){
+  #attempt{top:auto;bottom:max(10px,env(safe-area-inset-bottom))}
+  #pad{width:90px;height:90px;bottom:max(12px,env(safe-area-inset-bottom))}#pad i{width:38px;height:38px}
+  #jump{width:66px;height:66px;bottom:max(12px,env(safe-area-inset-bottom));font-size:14px}
+  #hint,#hint.dream{top:calc(max(10px,env(safe-area-inset-top)) + 56px);font-size:11.5px}
+  dialog{padding:14px 18px}
+}
 </style>
 <div id="parkLink"><a href="./index.html">萌萌的家</a>　<a href="./park.html">玩具游乐场 ↗</a>　<a href="./bay.html">萌萌的海湾 ↗</a></div>
 <header><div class="cookie"></div><div><small id="name"></small><span id="objective"></span><b id="score">0</b> / <span id="total"></span> <span id="bonus"></span></div></header>

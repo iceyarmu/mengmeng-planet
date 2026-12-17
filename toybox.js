@@ -4,6 +4,7 @@ import {travelActor} from './travel-actors.js'
 import {buildBunnyActor,buildToyboxWorld} from './toybox-world.js'
 import {createToyboxSound} from './toybox-sound.js'
 import {rememberMoment} from './memories.js'
+import './mobile-chapter.js'
 import {upgradeScene,enhanceChapterIntro,createStoryCard,MEDIA} from './cinema.js'
 
 const $=id=>document.getElementById(id)

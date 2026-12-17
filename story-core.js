@@ -3,6 +3,7 @@ import {readSave,isStoryStarted,markStoryStarted} from './world-save.js'
 import bubuSydneyUrl from './bubu-sydney.jpg'
 import bubuHomeUrl from './bubu-home.jpg'
 import './story-core.css'
+import './mobile-chapter.js'
 
 export const ROUTE_STOPS=[
   {id:'sydney',label:'悉尼夜车',icon:'🚗',keepsake:'sydney-ticket',kName:'悉尼停车票'},

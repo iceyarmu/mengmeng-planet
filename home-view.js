@@ -17,6 +17,7 @@ export function createView(scene){
     camera.updateProjectionMatrix()
   }
   window.addEventListener('resize',resize)
+  window.addEventListener('orientationchange',()=>{setTimeout(resize,90);setTimeout(resize,280)},{passive:true})
   resize()
   const light=new T.HemisphereLight(0xfff1dc,0xd99b72,1.18)
   const sun=new T.DirectionalLight(0xffe5b8,2.35)

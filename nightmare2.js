@@ -1072,9 +1072,10 @@ addEventListener('keydown',e=>{
 })
 addEventListener('keyup',e=>keys.delete(e.code))
 
-// Mouse 360° Flashlight Aim + Left Click Toggle Flashlight!
+// Mouse & Touch 360° Flashlight Aim + Left Click Toggle Flashlight!
+let aimTouchId=null
 canvas.onpointermove=e=>{
-  if(e.pointerType==='mouse'){
+  if(e.pointerType==='mouse'||e.pointerId===aimTouchId){
     pointerActive=true
     pointerNDC.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1)
   }
@@ -1086,12 +1087,21 @@ canvas.onpointerdown=e=>{
     pointerActive=true
     pointerNDC.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1)
     toggleTorch()
+  }else if(e.pointerType!=='mouse'&&aimTouchId===null){
+    aimTouchId=e.pointerId
+    canvas.setPointerCapture(e.pointerId)
+    pointerActive=true
+    pointerNDC.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1)
+    if(!hero.torchOn)toggleTorch()
   }
+}
+canvas.onpointerup=canvas.onpointercancel=e=>{
+  if(e.pointerId===aimTouchId)aimTouchId=null
 }
 
 const pad=$('pad'),knob=pad.querySelector('i')
 let padId=null
-pad.onpointerdown=e=>{padId=e.pointerId;pad.setPointerCapture(e.pointerId)}
+pad.onpointerdown=e=>{sound.unlock();padId=e.pointerId;pad.setPointerCapture(e.pointerId)}
 pad.onpointermove=e=>{
   if(e.pointerId!==padId)return
   const r=pad.getBoundingClientRect()

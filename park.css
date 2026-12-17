@@ -1,6 +1,6 @@
-*{box-sizing:border-box;touch-action:none;user-select:none}
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-body{margin:0;overflow:hidden;background:#94dffa;color:#513925;font:bold 15px "Microsoft YaHei",sans-serif}
+html,body{width:100%;height:100dvh;margin:0;overflow:hidden;background:#94dffa;color:#513925;font:bold 15px "Microsoft YaHei",sans-serif}
 canvas{display:block}
 button,a,footer,dialog{font:inherit;color:inherit;text-decoration:none;border:3px solid #fffdf6;background:#fff8e1;border-radius:25px;box-shadow:0 4px #b37949,0 8px 17px #34303e33;padding:10px 16px}
 button,a{cursor:pointer}
@@ -20,7 +20,7 @@ output{top:max(13%,100px);width:max-content;max-width:94vw;white-space:normal;te
 output:empty,#jump,#pad,#roll{display:none}
 #compass{position:fixed;left:50%;top:24%;translate:-50%;background:#42253de8;color:#ffe48b;border-radius:24px;padding:6px 14px;pointer-events:none}
 #compass b{display:inline-block;font-size:21px;margin-right:8px;vertical-align:middle}
-dialog{width:min(520px,94vw);text-align:center;padding:16px;max-height:94dvh}
+dialog{width:min(520px,94vw);text-align:center;padding:16px;max-height:calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 dialog,dialog *{touch-action:pan-y}
 dialog::backdrop{background:#1a253a77}
 h2{margin:4px 0 12px}
@@ -41,19 +41,28 @@ h2{margin:4px 0 12px}
 body:has(#viewPhoto:not([hidden]),#meetUp:not([hidden])) output{top:max(19%,145px)}
 @media(pointer:coarse),(max-width:700px){
   footer{display:none}
-  #viewPhoto,#meetUp{top:68px;right:8px;font-size:12px;padding:6px 11px}
+  #viewPhoto,#meetUp{top:calc(max(10px,env(safe-area-inset-top)) + 56px);right:max(8px,env(safe-area-inset-right));font-size:12px;padding:6px 11px}
   #photoText,#souvenir :is(a,button){font-size:13px}
-  #compass.wheel{bottom:193px;font-size:13px}
-  body:has(#viewPhoto:not([hidden]),#meetUp:not([hidden])) output{top:116px}
-  header{top:10px;left:8px}
-  nav{gap:5px;top:10px;right:8px}
+  #compass.wheel{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 150px);font-size:13px}
+  body:has(#viewPhoto:not([hidden]),#meetUp:not([hidden])) output{top:calc(max(10px,env(safe-area-inset-top)) + 102px)}
+  header{top:max(10px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left))}
+  nav{gap:5px;top:max(10px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right))}
   nav a,nav button,#book{font-size:13px;padding:7px}
   #score{font-size:11px}
-  #pad,#jump,#roll{display:grid;place-items:center;bottom:24px;border-radius:50%;opacity:.87}
-  #pad{background:#fff8e1aa;border:3px solid white;width:112px;height:112px;left:18px}
-  #pad i{width:48px;height:48px;border-radius:50%;background:#b98150}
-  #jump{right:15px;width:72px;height:72px}
-  #roll{right:94px;width:65px;height:65px;padding:0}
-  #action{bottom:151px;font-size:14px}
-  output{top:83px;font-size:12px}
+  #pad,#jump,#roll{display:grid;place-items:center;bottom:max(18px,env(safe-area-inset-bottom));border-radius:50%;opacity:.87}
+  #pad{background:#fff8e1aa;border:3px solid white;width:104px;height:104px;left:max(16px,env(safe-area-inset-left))}
+  #pad i{width:44px;height:44px;border-radius:50%;background:#b98150}
+  #jump{right:max(14px,env(safe-area-inset-right));width:70px;height:70px}
+  #roll{right:calc(max(14px,env(safe-area-inset-right)) + 78px);width:62px;height:62px;padding:0}
+  #action{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 124px);font-size:14px}
+  output{top:calc(max(10px,env(safe-area-inset-top)) + 72px);font-size:12px}
+}
+@media(max-height:500px){
+  #pad{width:88px;height:88px;bottom:max(10px,env(safe-area-inset-bottom))}
+  #pad i{width:36px;height:36px}
+  #jump{width:62px;height:62px;bottom:max(10px,env(safe-area-inset-bottom));font-size:13px}
+  #roll{width:56px;height:56px;right:calc(max(14px,env(safe-area-inset-right)) + 70px);bottom:max(10px,env(safe-area-inset-bottom));font-size:13px}
+  #action{bottom:max(14px,env(safe-area-inset-bottom));font-size:13px;padding:7px 14px}
+  #compass.wheel{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 54px)}
+  output{top:calc(max(10px,env(safe-area-inset-top)) + 52px);max-width:60vw}
 }

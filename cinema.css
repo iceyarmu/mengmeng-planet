@@ -69,8 +69,8 @@
   .mm-floating-bar,
   .mm-floating-bar.top-left {
     left: auto;
-    right: 10px;
-    top: 102px;
+    right: max(10px, env(safe-area-inset-right));
+    top: calc(max(10px, env(safe-area-inset-top)) + 92px);
     bottom: auto;
   }
   .mm-cinema-pill {
@@ -88,7 +88,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: clamp(14px, 3vw, 32px);
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   background:
     radial-gradient(ellipse at 50% 35%, rgba(62, 44, 30, 0.55) 0%, rgba(12, 10, 22, 0.96) 72%),
     #0b0916;
@@ -98,6 +98,7 @@
   opacity: 0;
   animation: mmFadeIn 0.34s ease forwards;
   touch-action: auto;
+  overflow-y: auto;
 }
 @keyframes mmFadeIn {
   from { opacity: 0; }
@@ -942,7 +943,21 @@ dialog.mm-welcome-dialog #tips {
     grid-template-columns: 1fr;
   }
   .mm-gallery-header {
-    padding: 14px 16px 12px;
+    padding: 12px 14px 10px;
+  }
+  .mm-gallery-tabs {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    touch-action: pan-x;
+  }
+  .mm-gallery-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .mm-gallery-tab {
+    padding: 6px 11px;
+    font-size: 12px;
+    white-space: nowrap;
   }
   .mm-gallery-body {
     padding: 14px 14px 20px;
@@ -951,4 +966,59 @@ dialog.mm-welcome-dialog #tips {
   .mm-art-grid {
     grid-template-columns: 1fr;
   }
+  .mm-cinema-progress {
+    height: 8px;
+    bottom: 10px;
+  }
+  .mm-cinema-btn {
+    padding: 7px 12px;
+    font-size: 12px;
+  }
+}
+@media (max-height: 500px) {
+  .mm-cinema-shell {
+    gap: 6px;
+  }
+  .mm-cinema-title {
+    font-size: 15px;
+  }
+  .mm-cinema-badge {
+    font-size: 10.5px;
+    padding: 2px 8px;
+  }
+  .mm-cinema-btn {
+    padding: 5px 11px;
+    font-size: 12px;
+  }
+  .mm-cinema-stage {
+    max-height: 58dvh;
+    width: auto;
+    max-width: 100%;
+    margin: 0 auto;
+    border-radius: 14px;
+  }
+  .mm-cinema-caption {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .mm-gallery-card {
+    max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    border-radius: 18px;
+  }
+  .mm-gallery-header {
+    padding: 8px 14px;
+  }
+  .mm-lightbox-img {
+    max-height: 58dvh;
+  }
+  #intro.mm-intro-upgraded {
+    bottom: max(8px, env(safe-area-inset-bottom)) !important;
+    padding: 10px 16px !important;
+    max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
+    overflow-y: auto !important;
+  }
+}
+.mm-unlock-toast {
+  top: max(16px, env(safe-area-inset-top));
+  max-width: calc(100vw - 24px);
 }
