@@ -160,13 +160,7 @@ export function lagoon(root,kit,ground,block,rand){
     parasol(-58,54,1.71)
     parasol(-52,56,1.53)
     parasol(-34,53,1.73)
-    // Inflatable beach balls with a white seam.
-    for(const [u,v] of [[-58.8,58.7],[-33,55.6],[-51,54]]){
-      const h=ground(u,v)+.34
-      rock(berry,u,h,v,.393,.393,.393)
-      rock(cream,u,h,v,.401,.398,.225,.3,.43)
-      rock(sky,u,h,v,.413,.177,.404,.3,.43)
-    }
+    // Dynamic kickable beach balls are spawned by bay-interact.js at these sandy spots.
     finish()
   }
 
@@ -178,7 +172,7 @@ export function lagoon(root,kit,ground,block,rand){
     function hut(x,z,color){
       const y=ground(x,z)
       cube(color,x,y+.98,z,3.44,4,3.1)
-      block(x,z,3.5,3.2,y+2.97,'house')
+      block(x,z,3.5,3.2,y+2.97,'house','x')
       for(let j=-5;j<=5;j++){
         cube(color,x+j*.316,y+1.03,z,.31,3.95,3.23)
         cube(color,x+j*.316,y+3,z,.31,(6-Math.abs(j))*.302,3.23)

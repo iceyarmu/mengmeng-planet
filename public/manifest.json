@@ -1,0 +1,15 @@
+{
+  "name": "萌萌的家 · 萌萌星球与布布回家记",
+  "short_name": "萌萌星球",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f3c795",
+  "theme_color": "#fff1cf",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

@@ -4,7 +4,7 @@ import {buildBubu} from './bubu-actor.js'
 import {buildNightmareGarageWorld,createVolumetricBeamMat} from './nightmare1-world.js'
 import {createNightmareSound} from './nightmare1-sound.js'
 import {createStoryCore,createWayfinder,createJumpJuice,setupMysteryIntro} from './story-core.js'
-import {saveStoryProgress,isStoryStarted} from './world-save.js'
+import {saveStoryProgress,isStoryStarted,getMuted,setMuted} from './world-save.js'
 import {rememberMoment} from './memories.js'
 
 const $=id=>document.getElementById(id)
@@ -13,15 +13,17 @@ const {sin,cos,PI,hypot,abs,max,min}=Math
 const {clamp,damp}=T.MathUtils
 
 // ===== Renderer & Camera =====
-const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
+const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
+renderer.toneMapping=T.ACESFilmicToneMapping
+renderer.toneMappingExposure=1.08
 const canvas=renderer.domElement
 document.body.prepend(canvas)
 
 const camera=new T.PerspectiveCamera(56,1,.08,150)
 function resize(){
-  renderer.setPixelRatio(min(devicePixelRatio,1.5))
+  renderer.setPixelRatio(min(devicePixelRatio,1.25))
   renderer.setSize(innerWidth,innerHeight)
   camera.aspect=innerWidth/innerHeight
   camera.updateProjectionMatrix()
@@ -87,7 +89,7 @@ function persist(){
       completed:st.completed
     }))
   }catch{}
-  if(st.completed)saveStoryProgress('sydney',{keepsakes:['garage-torch']})
+  if(st.completed)saveStoryProgress('nightmare1',{completed:true,keepsakes:['garage-torch']})
 }
 
 const mysteryIntro=setupMysteryIntro({
@@ -117,9 +119,12 @@ syncFuseProps()
 for(const id of st.memories){const m=world.memories.find(x=>x.id===id);if(m)m.collected=true}
 world.safeLamps.forEach((l,i)=>{if(i<=st.lastSafe)l.reached=true})
 
-// ===== Playable Tiny Brave 3D Bubu + Warm Flashlight Cone =====
+// ===== Playable Tiny Brave 3D Bubu + Personal Warm Rim-Light & Flashlight Cone =====
 const bubu=buildBubu(world.scene)
 bubu.root.scale.setScalar(.86)
+const bubuRim=new T.PointLight(0xffcf88,3.6,4.8,1.8)
+bubuRim.position.set(0,1.6,.9)
+bubu.root.add(bubuRim)
 const shadowMat=new T.MeshBasicMaterial({color:0x020408,transparent:true,opacity:.48,depthWrite:false})
 const bubuShade=disc(world.scene,shadowMat,0,.03,22.0,.52,.02)
 bubuShade.castShadow=false
@@ -194,6 +199,7 @@ const hero={
   stamina:1,
   exhausted:false,
   slideTimer:0,
+  autoStandSlide:false,
   slideDir:V(0,0,-1),
   torchOn:false,
   cans:0,
@@ -265,6 +271,10 @@ function hasLineOfSight(sx,sz,tx,tz,targetCrouched){
     if(oc.h<minH)continue
     if(segmentHitsBox(sx,sz,tx,tz,oc))return false
   }
+  // Parked Giant SUVs physically block searchlight line-of-sight across opposite sides (matches visual shadow fan 100%!)
+  for(const cz of world.carZones){
+    if(segmentHitsBox(sx,sz,tx,tz,cz))return false
+  }
   return true
 }
 
@@ -298,61 +308,69 @@ function moveStalker(s,dx,dz,spd,dt){
   return moved
 }
 
-// ===== Dynamic Objective & Stealth HUD =====
+// ===== Dynamic Objective & Stealth HUD (Dirty-checked — zero 60Hz DOM thrashing!) =====
+const hudCache={}
+function setHudText(id,val){if(hudCache[id]!==val){hudCache[id]=val;$(id).textContent=val}}
 function updateHud(){
   const unbanked=st.fuses.filter(id=>!st.bankedFuses.includes(id)).length
-  $('fusePill').textContent='⚡ '+st.fuses.length+'/2'+(unbanked?' (未存灯!)':'')
-  $('canPill').textContent='🥫 '+hero.cans
-  $('memPill').textContent='✨ '+st.memories.length+'/4'
+  setHudText('fusePill','⚡ '+st.fuses.length+'/2'+(unbanked?' (未存灯!)':''))
+  setHudText('canPill','🥫 '+hero.cans)
+  setHudText('memPill','✨ '+st.memories.length+'/4')
 
   if(!st.shutterOpen){
     if(st.fuses.length<2){
-      $('placeName').textContent='潜行寻回 2 枚车库配电保险丝（'+st.fuses.length+'/2）'
-      $('goalText').textContent=unbanked
+      setHudText('placeName','潜行寻回 2 枚车库配电保险丝（'+st.fuses.length+'/2）')
+      setHudText('goalText',unbanked
         ?'⚠️ 带着未存保险丝！先回暖黄安全夜灯存好，或冲去拿另一枚！'
-        :'用 C 蹲伏/钻停放汽车底盘躲探照灯，Shift 冲刺逃生，F 手电驱散黑绒尘怪！'
+        :'用 C 蹲伏/钻停放汽车底盘躲探照灯，Shift 冲刺逃生，F 手电驱散黑绒尘怪！')
     }else{
-      $('placeName').textContent='保险丝已集齐！去最北侧配电箱拉开铁门！'
-      $('goalText').textContent='潜行至最北面红色 EXIT 旁的配电箱（-6, -25）按 E 通电开启 5.5 秒绝命逃生！'
+      setHudText('placeName','保险丝已集齐！去最北侧配电箱拉开铁门！')
+      setHudText('goalText','潜行至最北面红色 EXIT 旁的配电箱（-6, -25）按 E 通电开启 5.5 秒绝命逃生！')
     }
   }else{
     const pct=Math.min(100,Math.round(world.shutterProgress*100))
-    $('placeName').textContent='🚨 铁卷门开启中（'+pct+'%）——巨影正冲过来！！'
-    $('goalText').textContent=world.shutterProgress>=.44
+    setHudText('placeName','🚨 铁卷门开启中（'+pct+'%）——巨影正冲过来！！')
+    setHudText('goalText',world.shutterProgress>=.44
       ?'门缝够钻了！立刻 Shift 冲刺 + 按 C 滑铲钻出北面铁卷门！！'
-      :'警报惊动了所有探照灯巨影！躲在箱子后撑住，等门升起一半就滑铲钻出去！'
+      :'警报惊动了所有探照灯巨影！躲在箱子后撑住，等门升起一半就滑铲钻出去！')
   }
 
   const sp=$('stealthPill')
   const sb=$('staminaBar')
-  if(phase!=='play'){sp.hidden=true;sb.hidden=true;return}
-  sp.hidden=false
-  sb.hidden=hero.stamina>.99&&!hero.sprinting
-  sb.querySelector('i').style.width=(hero.stamina*100).toFixed(0)+'%'
-  sb.querySelector('i').style.background=hero.exhausted?'#ff5268':hero.stamina<.3?'#ffa94d':'linear-gradient(90deg,#ffbe5c,#7af0c8)'
-
-  if(anyChasing){
-    sp.className='danger'
-    sp.textContent='🚨 探照灯巨影正在全速追捕你！Shift 冲刺 + 按 C 滑铲钻进汽车底盘甩掉他！！'
-  }else if(anySuspicious){
-    sp.className='warn'
-    sp.textContent='👀 巨影听到了动静或瞥见了影子！立刻静止蹲伏或躲到掩体另一侧！'
-  }else if(underCarLabel){
-    sp.className='hidden-safe'
-    sp.textContent='🫣 '+underCarLabel
-  }else if(inRealCover&&hero.crouching){
-    sp.className='hidden-safe'
-    sp.textContent='🫣 掩体阴影遮挡中 · 探照灯视线已被挡住'
-  }else if(hero.torchOn){
-    sp.className='warn'
-    sp.textContent='🔦 暖光手电已开启 · 探照灯发现距离大幅增加，照完黑绒尘怪快关灯！'
-  }else if(hero.crouching){
-    sp.className=''
-    sp.textContent='🐾 静音蹲伏中 · 贴紧箱子/轮胎背面或钻入汽车底盘即可完全隐蔽'
-  }else{
-    sp.className=''
-    sp.textContent='🌑 脚步平稳 · 按 C 蹲伏/钻车底，按住 Shift 冲刺逃命，按 Q 放红丝带'
+  if(phase!=='play'){sp.hidden=true;sb.hidden=true;hudCache.stamVis=false;return}
+  if(sp.hidden)sp.hidden=false
+  const showBar=!(hero.stamina>.99&&!hero.sprinting)
+  if(hudCache.stamVis!==showBar){hudCache.stamVis=showBar;sb.hidden=!showBar}
+  if(showBar){
+    const pct=Math.round(hero.stamina*100)
+    const bg=hero.exhausted?'#ff5268':hero.stamina<.3?'#ffa94d':'linear-gradient(90deg,#ffbe5c,#7af0c8)'
+    if(hudCache.stamPct!==pct){hudCache.stamPct=pct;sb.querySelector('i').style.width=pct+'%'}
+    if(hudCache.stamBg!==bg){hudCache.stamBg=bg;sb.querySelector('i').style.background=bg}
   }
+
+  let nextCls='',nextText=''
+  if(anyChasing){
+    nextCls='danger'
+    nextText='🚨 探照灯巨影正在全速追捕你！Shift 冲刺 + 按 C 滑铲钻进汽车底盘甩掉他！！'
+  }else if(anySuspicious){
+    nextCls='warn'
+    nextText='👀 巨影听到了动静或瞥见了影子！立刻静止蹲伏或躲到掩体另一侧！'
+  }else if(underCarLabel){
+    nextCls='hidden-safe'
+    nextText='🫣 '+underCarLabel
+  }else if(inRealCover&&hero.crouching){
+    nextCls='hidden-safe'
+    nextText='🫣 掩体阴影遮挡中 · 探照灯视线已被挡住'
+  }else if(hero.torchOn){
+    nextCls='warn'
+    nextText='🔦 暖光手电已开启 · 探照灯发现距离大幅增加，照完黑绒尘怪快关灯！'
+  }else if(hero.crouching){
+    nextText='🐾 静音蹲伏中 · 贴紧箱子/轮胎背面或钻入汽车底盘即可完全隐蔽'
+  }else{
+    nextText='🌑 脚步平稳 · 按 C 蹲伏/钻车底，按住 Shift 冲刺逃命，按 Q 放红丝带'
+  }
+  if(hudCache.spCls!==nextCls){hudCache.spCls=nextCls;sp.className=nextCls}
+  setHudText('stealthPill',nextText)
 }
 
 // ===== Q-Key Red-Ribbon Wayfinder =====
@@ -685,7 +703,7 @@ function stepCaughtCinematic(dt){
     grabber.lampArm.rotation.z=-p*.35
     grabber.eyeMat.color.setHex(0xff2c48)
   }
-  bubu.animate(time,dt,false,false,false,'dizzy')
+  bubu.animate(time,dt,false,false,true,'')
 
   // At 1.45s: sudden pitch-black impact cut right as the shadow hands engulf Bubu!
   if(caughtTime>=1.45&&$('caughtFx').style.opacity!=='1'){
@@ -706,8 +724,11 @@ function stepCaughtCinematic(dt){
       grabber.torso.rotation.x=0
       grabber.leftArm.rotation.set(0,0,0)
       grabber.lampArm.rotation.set(0,0,0)
+      grabber.eyeMat.color.setHex(0x86e8ff)
       grabber=null
     }
+    // Replenish distraction tin cans if player ran out before getting caught
+    if(hero.cans===0){for(const c of world.cans)c.picked=false}
     // Roll back unbanked fuses & incomplete shutter escape!
     st.fuses=[...st.bankedFuses]
     syncFuseProps()
@@ -734,7 +755,9 @@ function respawnAtSafeLamp(silent=false){
   hero.stamina=1
   hero.exhausted=false
   hero.crouching=false
+  crouchToggled=false
   hero.slideTimer=0
+  hero.autoStandSlide=false
   hero.torchOn=false
   anyChasing=false
   sound.setChasing(false)
@@ -933,7 +956,7 @@ function showEndingCard(){
     phase='play';$('hud').hidden=false;respawnAtSafeLamp(true);updateHud()
   })
   addB(sydneyKnown?'跳至正篇第一章 · 悉尼夜车 (FM 98.6)':'跳至另一段未知线索 →',()=>location.href='./sydney.html')
-  addB('回萌萌的家',()=>location.href='./home.html')
+  addB('回萌萌的家',()=>location.href='./index.html')
   $('endModal').showModal()
 }
 
@@ -944,6 +967,9 @@ function stepPlayer(dt){
   // Hold Ctrl OR toggle C for Crouch (stays crouched automatically while underneath an SUV!)
   const ctrlHeld=keys.has('ControlLeft')||keys.has('ControlRight')
   if(ctrlHeld&&!hero.crouching)enterCrouchOrSlide()
+  if(hero.autoStandSlide&&hero.slideTimer<=0&&!ceilingBlockedAt(p.x,p.z)){
+    hero.autoStandSlide=false;crouchToggled=false;hero.crouching=false;$('crouchBtn').classList.remove('active')
+  }
   if(!ctrlHeld&&!crouchToggled&&hero.crouching&&hero.slideTimer<=0&&!ceilingBlockedAt(p.x,p.z)){
     hero.crouching=false
     $('crouchBtn').classList.remove('active')
@@ -1129,7 +1155,7 @@ function stepPlayer(dt){
   bubu.root.scale.y=damp(bubu.root.scale.y,targetSy,14,dt)
   bubu.root.scale.x=bubu.root.scale.z=.86
   bubu.pivot.rotation.x=damp(bubu.pivot.rotation.x,hero.slideTimer>0?.32:(hero.sprinting?.18:0),10,dt)
-  bubu.animate(time,dt,hSpd>.25,!hero.ground,hero.sprinting,hero.crouching?'sit':'',{speed:hSpd,wind:hero.sprinting?.6:.25})
+  bubu.animate(time,dt,hSpd>.25,!hero.ground,false,hero.crouching?'sit':'',{speed:hSpd,wind:hero.sprinting?.6:.25})
   bubuShade.position.set(p.x,floorY+.03,p.z)
 }
 
@@ -1187,8 +1213,10 @@ function updateCamera(dt){
 
   // Dynamic FOV & tight stealth framing!
   const wantFov=anyChasing?63:(hero.crouching?51:(hero.sprinting?60:56))
-  camera.fov=damp(camera.fov,wantFov,6,dt)
-  camera.updateProjectionMatrix()
+  if(abs(camera.fov-wantFov)>.03){
+    camera.fov=damp(camera.fov,wantFov,6,dt)
+    camera.updateProjectionMatrix()
+  }
 
   const p=hero.pos
   const dist=hero.crouching?7.2:(anyChasing?10.4:9.4)
@@ -1211,14 +1239,16 @@ function enterCrouchOrSlide(){
   if(phase!=='play'||pausedByUI)return
   const hSpd=hypot(hero.vel.x,hero.vel.z)
   // Pressing Crouch while Sprinting triggers a crisp Little Nightmares DIVE-SLIDE!
-  if(hero.sprinting&&hSpd>6.5&&hero.ground){
+  if(hero.sprinting&&hSpd>4.8&&hero.ground){
     hero.crouching=true
     hero.slideTimer=.42
+    hero.autoStandSlide=true
     hero.slideDir.set(sin(hero.rotY),0,cos(hero.rotY)).normalize()
     sound.slideWhoosh()
     shakeAmp=max(shakeAmp,.09)
   }else{
     hero.crouching=true
+    hero.autoStandSlide=false
     sound.crouch(true)
   }
   $('crouchBtn').classList.add('active')
@@ -1273,6 +1303,7 @@ addEventListener('keydown',e=>{
   if(!keys.has(e.code)){keys.add(e.code);handleKey(e.code)}
 })
 addEventListener('keyup',e=>keys.delete(e.code))
+addEventListener('blur',()=>{keys.clear();stickX=stickY=0;sprintHoldTouch=false})
 
 let dragging=false,lastX=0,lastY=0
 canvas.onpointerdown=e=>{
@@ -1301,15 +1332,17 @@ pad.onpointermove=e=>{
   knob.style.transform=`translate(${stickX*28}px,${stickY*28}px)`
 }
 pad.onpointerup=pad.onpointercancel=()=>{padId=null;stickX=stickY=0;knob.style.transform=''}
-$('sprintBtn').onpointerdown=e=>{e.preventDefault();sound.unlock();sprintHoldTouch=true}
+$('sprintBtn').onpointerdown=e=>{e.preventDefault();sound.unlock();$('sprintBtn').setPointerCapture?.(e.pointerId);sprintHoldTouch=true}
 $('sprintBtn').onpointerup=$('sprintBtn').onpointercancel=()=>{sprintHoldTouch=false}
 $('jumpBtn').onpointerdown=e=>{e.preventDefault();sound.unlock();hero.jumpBuf=.16}
 $('crouchBtn').onclick=()=>{sound.unlock();toggleCrouch()}
 $('torchBtn').onclick=()=>{sound.unlock();toggleTorch()}
 $('use').onclick=()=>{sound.unlock();actionFn?.()}
 $('resetPos').onclick=()=>{sound.unlock();respawnAtSafeLamp()}
+sound.setMuted(getMuted());$('mute').textContent=sound.muted?'🔇':'🔊'
 $('mute').onclick=()=>{
   sound.setMuted(!sound.muted)
+  setMuted(sound.muted)
   $('mute').textContent=sound.muted?'🔇':'🔊'
 }
 $('voiceBtn').onclick=()=>{
@@ -1353,7 +1386,7 @@ $('start').onclick=()=>{
   $('intro').hidden=true
   phase='video'
   cinema.hidden=false
-  video.currentTime=0
+  if(video.readyState>0)video.currentTime=0
   const pr=video.play()
   if(pr&&typeof pr.catch==='function')pr.catch(()=>enterPlayableGarage())
 }
@@ -1367,11 +1400,16 @@ let prev=performance.now()
 function frame(now){
   const dt=min(.05,(now-prev)/1000)
   prev=now
-  time+=dt
+  if(phase==='video'){
+    requestAnimationFrame(frame)
+    return
+  }
+  const simDt=(phase==='play'&&pausedByUI)?0:dt
+  time+=simDt
   if(time>noticeUntil)$('line').hidden=true
 
-  world.update(time,dt,st,()=>sound.thunder(),()=>sound.shutterGrind())
-  if(phase==='title'||phase==='video'){
+  world.update(time,simDt,st,()=>sound.thunder(),()=>sound.shutterGrind())
+  if(phase==='title'){
     for(const s of world.stalkers){
       const sw=sin(time*1.3+s.sweepPhase)*.46
       s.root.rotation.y=s.yaw+sw
@@ -1381,7 +1419,7 @@ function frame(now){
 
   if(phase==='caught'){
     stepCaughtCinematic(dt)
-  }else if(phase==='play'){
+  }else if(phase==='play'&&!pausedByUI){
     stepPlayer(dt)
     stepStalkers(dt)
     updateFlashlight(dt)

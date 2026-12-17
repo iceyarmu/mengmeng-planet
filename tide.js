@@ -211,7 +211,8 @@ export function weather(scene,lamps){
   scene.add(sun,sun.target,skyLight)
   sun.castShadow=true
   Object.assign(sun.shadow.camera,{left:-32,right:32,top:32,bottom:-32,far:100})
-  sun.shadow.mapSize.set(2048,2048)
+  const shadowSize=innerWidth<900||devicePixelRatio>2?1024:1536
+  sun.shadow.mapSize.set(shadowSize,shadowSize)
   sun.shadow.normalBias=.023
   sun.shadow.bias=-.00014
   scene.fog=new T.FogExp2(0xfff9db,.0155)

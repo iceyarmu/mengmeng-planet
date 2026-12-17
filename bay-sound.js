@@ -25,22 +25,24 @@ export function baySound(){
   }
   function unlock(){
     if(muted||!window.AudioContext)return
-    if(!audio){
-      audio=new AudioContext()
-      master=audio.createGain()
-      master.gain.value=0
-      master.connect(audio.destination)
-      noise=audio.createBuffer(2,audio.sampleRate*3,audio.sampleRate)
-      for(let channel=0;channel<2;channel++){
-        const data=noise.getChannelData(channel)
-        for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
+    try{
+      if(!audio){
+        audio=new AudioContext()
+        master=audio.createGain()
+        master.gain.value=0
+        master.connect(audio.destination)
+        noise=audio.createBuffer(2,audio.sampleRate*3,audio.sampleRate)
+        for(let channel=0;channel<2;channel++){
+          const data=noise.getChannelData(channel)
+          for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
+        }
+        surf=filteredNoise(360)
+        surf.source.loop=true
+        surf.source.start()
+        fade()
       }
-      surf=filteredNoise(360)
-      surf.source.loop=true
-      surf.source.start()
-      fade()
-    }
-    if(audio.state!=='running')audio.resume().catch(()=>{})
+      if(audio.state!=='running')audio.resume().catch(()=>{})
+    }catch{}
   }
   function setMuted(value){
     if(value===muted)return
@@ -59,22 +61,26 @@ export function baySound(){
     gain.exponentialRampToValueAtTime(.0001,start+duration)
   }
   function rustle(hz,duration,volume,delay=0){
-    const start=audio.currentTime+delay
-    const burst=filteredNoise(hz)
-    envelope(burst.gain,start,duration,volume,duration*.12)
-    burst.source.start(start,Math.random()*2)
-    burst.source.stop(start+duration)
+    try{
+      const start=audio.currentTime+delay
+      const burst=filteredNoise(hz)
+      envelope(burst.gain,start,duration,volume,duration*.12)
+      burst.source.start(start,Math.random()*2)
+      burst.source.stop(start+duration)
+    }catch{}
   }
   function note(hz,duration,volume,delay=0,endHz=hz){
-    const start=audio.currentTime+delay
-    const tone=audio.createOscillator()
-    const gain=audio.createGain()
-    tone.connect(gain).connect(master)
-    tone.frequency.setValueAtTime(hz,start)
-    tone.frequency.exponentialRampToValueAtTime(endHz,start+duration*.57)
-    envelope(gain.gain,start,duration,volume,.009)
-    tone.start(start)
-    tone.stop(start+duration)
+    try{
+      const start=audio.currentTime+delay
+      const tone=audio.createOscillator()
+      const gain=audio.createGain()
+      tone.connect(gain).connect(master)
+      tone.frequency.setValueAtTime(hz,start)
+      tone.frequency.exponentialRampToValueAtTime(endHz,start+duration*.57)
+      envelope(gain.gain,start,duration,volume,.009)
+      tone.start(start)
+      tone.stop(start+duration)
+    }catch{}
   }
   function bells(notes,volume,spacing){
     notes.forEach((hz,i)=>{
@@ -114,9 +120,9 @@ export function baySound(){
       rustle(440*pitch,.09,.06*weight,.04)
     }
   }
-  function effect(name){
+  function effect(name,pitch=1){
     if(!audio||paused||muted||audio.currentTime<(nextCue.get(name)??0))return
-    nextCue.set(name,audio.currentTime+.115)
+    nextCue.set(name,audio.currentTime+.095)
     switch(name){
       case 'jump':
         note(244,.24,.032,0,580)
@@ -153,6 +159,61 @@ export function baySound(){
       case 'photo':
         rustle(1700,.064,.13)
         rustle(1120,.092,.11,.087)
+        break
+      case 'bell':
+        note(587,1.45,.07,0,584)
+        note(1175,.95,.035,0,1170)
+        note(1760,.55,.018,.02,1750)
+        break
+      case 'horn':
+        note(146,1.15,.085,0,142)
+        note(220,1.05,.055,.04,216)
+        rustle(320,.8,.045,.05)
+        break
+      case 'chime':
+        bells([659,784,988,1175,1319],.042,.09)
+        break
+      case 'bounce':
+        note(210,.19,.06,0,460)
+        break
+      case 'bubble':
+        note(520,.14,.035,0,890)
+        note(710,.13,.03,.08,1160)
+        note(880,.15,.028,.16,1420)
+        break
+      case 'surf':
+        rustle(1400,.42,.14)
+        note(420,.26,.04,.04,840)
+        break
+      case 'firework':
+        rustle(1900,.45,.16,.12)
+        bells([523,659,784,1046,1319,1568],.048,.075)
+        break
+      case 'crystal':
+        bells([880*pitch,1175*pitch,1568*pitch],.044,.055)
+        note(2093*pitch,.42,.018,.04,2080*pitch)
+        break
+      case 'crystalHit':
+        note(988*pitch,.28,.055,0,1319*pitch)
+        note(1976*pitch,.22,.024,.01,1960*pitch)
+        rustle(2600,.06,.09)
+        break
+      case 'petal':
+        bells([659*pitch,880*pitch,1046*pitch],.034,.065)
+        rustle(2100,.14,.05)
+        break
+      case 'rustle':
+        rustle(1650,.18,.13)
+        rustle(920,.22,.08,.05)
+        note(520,.14,.02,.04,740)
+        break
+      case 'breeze':
+        rustle(1350,.52,.11)
+        bells([784,988,1175,1568],.028,.07)
+        break
+      case 'boing':
+        note(185,.28,.075,0,590)
+        note(370,.22,.038,.05,760)
         break
     }
   }

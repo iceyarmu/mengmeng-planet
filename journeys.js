@@ -150,7 +150,7 @@ export function signalsFor(root,level){
   }
   function move(time){
     if(!gate.visible)return
-    const red=level.pads[edge][3]==='soft'?.67:1.15+(edge%3)*.23
+    const red=level.pads[edge][3]==='soft'?.45:1.15+(edge%3)*.23
     const green=level.window??1.55
     const phase=(time-activated)%(red+green)
     open=low||phase>=red

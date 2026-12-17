@@ -4,6 +4,7 @@ import {travelActor} from './travel-actors.js'
 import {buildBunnyActor,buildToyboxWorld} from './toybox-world.js'
 import {createToyboxSound} from './toybox-sound.js'
 import {rememberMoment} from './memories.js'
+import {getMuted,setMuted} from './world-save.js'
 import {upgradeScene,enhanceChapterIntro,createStoryCard,MEDIA} from './cinema.js'
 
 const $=id=>document.getElementById(id)
@@ -15,7 +16,7 @@ const {clamp,damp,smoothstep}=T.MathUtils
 // ===== Renderer & Scene =====
 const scene=new T.Scene()
 const camera=new T.PerspectiveCamera(56,1,.08,145)
-const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
+const renderer=new T.WebGLRenderer({antialias:true})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 upgradeScene(renderer,scene,{exposure:1.05,envIntensity:.38})
@@ -234,13 +235,15 @@ function updateHud(){
 function switchCharacter(idx){
   if(phase!=='play'||grapple||onTrain||inPlane)return
   if(idx===activeChar)return
-  if(carriedBlock){
-    // Drop carried block gently if switching away from Bear Brother
-    carriedBlock.carried=false
-    carriedBlock=null
-  }
   const oldP=pPos().clone()
   const oldRot=playerActor().root.rotation.y
+  if(carriedBlock){
+    // Drop carried block gently onto the ground if switching away from Bear Brother
+    carriedBlock.carried=false
+    carriedBlock.x=oldP.x;carriedBlock.y=oldP.y;carriedBlock.z=oldP.z
+    carriedBlock.node.position.set(oldP.x,oldP.y+1.0,oldP.z)
+    carriedBlock=null
+  }
   activeChar=idx%3
   // Swap positions cleanly so camera & player never jolt!
   const newP=pPos()
@@ -314,8 +317,10 @@ function openMap(){
 }
 $('help').onclick=openMap
 
+sound.setMuted(getMuted());$('mute').textContent=sound.muted?'🔇':'🔊'
 $('mute').onclick=()=>{
   sound.setMuted(!sound.muted)
+  setMuted(sound.muted)
   $('mute').textContent=sound.muted?'🔇':'🔊'
 }
 for(let i=0;i<3;i++){
@@ -467,7 +472,7 @@ function showEndingModal(){
   popup('第六章 · 玩具箱大作战',summary,[
     ['前往第七章 · 阳台上的微型森林',()=>location.href='./balcony.html',true],
     ['继续留在玩具房玩',()=>{phase='play';$('hud').hidden=false;updateHud()}],
-    ['回萌萌的家',()=>location.href='./home.html'],
+    ['回萌萌的家',()=>location.href='./index.html'],
     ['回第五章',()=>location.href='./desk.html'],
     ['再玩一次',resetChapter]
   ],{img:MEDIA.chapters[5].img,caption:MEDIA.chapters[5].caption})
@@ -582,6 +587,7 @@ function checkInteractions(){
     return offer('收好积木城堡合影！',()=>{
       state.photo=true;world.photoFrame.visible=false;persist()
       sound.fanfare();burst(V(23.0,1.4,2.8),28,6.5)
+      renderer.render(scene,camera)
       rememberMoment('toybox-photo','玩具箱积木城堡大合影',canvas)
       popup('♥ 积木城堡合影','积木相框背面写着：\n「熊哥哥搬积木，小兔子蹦最高，\n萌萌把纸飞机折得像星星一样远！」\n\n（已收录进萌萌的家 · 成长相册）',[['收好照片',null,true]])
       updateHud()

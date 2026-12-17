@@ -3,24 +3,107 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>？？？ · 未知篇章</title>
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <style>
-*{box-sizing:border-box;touch-action:none;user-select:none}
-body{margin:0;background:#1f1c3b;color:#fff8ea;font:600 15px/1.6 system-ui,"Microsoft YaHei",sans-serif;overflow:hidden}
+*{box-sizing:border-box;user-select:none}
+body{margin:0;background:#272048;color:#fff8ea;font:600 15px/1.6 system-ui,"Microsoft YaHei",sans-serif;overflow:hidden}
 canvas{display:block}
 button,a,.pill,#line,#reticle,#watchHud{
-  color:inherit;background:#221c44e0;border:1px solid #ffe4a84a;
+  color:inherit;background:#281f47e2;border:1px solid #ffe4a84e;
   border-radius:22px;padding:8px 14px;font:inherit;text-decoration:none;
   cursor:pointer;backdrop-filter:blur(12px);box-shadow:0 4px 16px #07051866;
 }
 button:hover,a:hover,.gold,#use{background:#ffd98b;color:#2c1936;border-color:#fff5d6}
-header,footer,#intro,#line,#use,#pad,#moves,#reticle,#watchHud,#freezeFx{position:fixed}
+header,footer,#intro,#line,#use,#pad,#moves,#reticle,#watchHud,#freezeFx,#cinemaBars,#cinemaStage,#cinemaFlash{position:fixed}
+
+/* Dramatic Golden Pocket-Watch Time-Freeze Overlay + Clock-Dial Halo! */
 #freezeFx{
   inset:0;pointer-events:none;z-index:12;opacity:0;transition:opacity .28s ease;
-  background:radial-gradient(circle at 50% 50%,transparent 48%,rgba(255,204,92,0.34) 100%);
-  box-shadow:inset 0 0 80px rgba(255,214,112,0.45);
+  background:radial-gradient(circle at 50% 50%,transparent 42%,rgba(255,198,74,0.38) 100%);
+  box-shadow:inset 0 0 100px rgba(255,214,102,0.55);
+  display:grid;place-items:center;
 }
 #freezeFx.on{opacity:1}
+#freezeFx svg{
+  width:min(88vmin,720px);height:min(88vmin,720px);opacity:.26;
+  animation:clockBreath 2.4s ease-in-out infinite;
+}
+@keyframes clockBreath{0%,100%{transform:scale(1) rotate(0deg)}50%{transform:scale(1.03) rotate(2deg)}}
+
+/* Widescreen 2.35:1 Cinema Letterbox Bars for 06:00 AM Grand Reunion Film! */
+#cinemaBars{inset:0;pointer-events:none;z-index:50}
+.cbar{
+  position:absolute;left:0;right:0;height:8.5vh;background:#090612;
+  transition:transform .85s cubic-bezier(.22,1,.36,1);
+}
+.cbar.top{top:0;transform:translateY(-105%)}
+.cbar.bot{bottom:0;transform:translateY(105%)}
+#cinemaBars.on .cbar{transform:translateY(0)}
+
+/* Camera Shutter Flash */
+#cinemaFlash{
+  inset:0;pointer-events:none;z-index:85;background:#fffdf4;opacity:0;
+  transition:opacity .12s ease-out;
+}
+#cinemaFlash.pop{opacity:.95;transition:none}
+
+/* Live 5-Act Welcome Home & 9,000km Journey Montage Overlay */
+#cinemaStage{
+  inset:0;z-index:60;pointer-events:none;display:flex;flex-direction:column;
+  align-items:center;justify-content:flex-start;gap:clamp(8px,1.5vh,16px);
+  padding:9.5vh 20px 10.5vh;
+  opacity:0;transition:opacity .55s ease;
+}
+#cinemaStage.on{opacity:1}
+.cin-head{
+  text-align:center;max-width:740px;padding:8px 22px;border-radius:24px;
+  background:linear-gradient(180deg,#241736cc,#181028aa);
+  border:1px solid #ffe49c66;backdrop-filter:blur(10px);
+  box-shadow:0 12px 36px #06031266;
+  transition:transform .55s ease,opacity .55s ease;
+}
+.cin-head small{display:block;color:#ffe28c;letter-spacing:2.5px;font-size:11px}
+.cin-head h2{margin:2px 0 3px;font:700 clamp(20px,3vw,32px) serif;letter-spacing:.08em;color:#fff9ec;text-shadow:0 2px 14px #ffb84d88}
+.cin-head p{margin:0;font-size:13px;color:#f5ecff;font-weight:500}
+
+/* Polaroid Montage Card Centerpiece */
+#montageWrap{
+  display:flex;flex-direction:column;align-items:center;gap:8px;
+  opacity:0;transform:translateY(16px) scale(.94);
+  transition:opacity .55s ease,transform .55s cubic-bezier(.22,1,.36,1);
+}
+#montageWrap.show{opacity:1;transform:translateY(0) scale(1)}
+.m-polaroid{
+  width:min(390px,82vw);background:#fffaf0;color:#4a332b;
+  padding:9px 9px 12px;border-radius:15px;
+  box-shadow:0 20px 50px #070312b8,0 0 40px #ffd87a55;
+  transform:rotate(-1deg);border:2px solid #ffe294;text-align:center;
+}
+.m-polaroid.finale-glow{
+  transform:rotate(0deg) scale(1.03);
+  border:3px solid #ffd464;
+  box-shadow:0 24px 65px #070312cc,0 0 70px #ffcf66aa;
+}
+.m-polaroid img{
+  width:100%;height:clamp(140px,28vh,215px);object-fit:cover;object-position:center 26%;
+  border-radius:9px;display:block;background:#1b1530;
+}
+.m-polaroid strong{display:block;font-size:14px;margin-top:7px;color:#6e2432}
+.m-polaroid span{display:block;font-size:12px;margin-top:2px;color:#5c443b;font-weight:500}
+
+.m-track{
+  width:min(440px,86vw);padding:6px 14px;border-radius:99px;
+  background:#1c1430e0;border:1px solid #ffe29466;
+  display:flex;align-items:center;gap:10px;font-size:11.5px;color:#ffe6a3;
+}
+.m-bar{flex:1;height:6px;border-radius:99px;background:#ffffff24;overflow:hidden}
+#mFill{height:100%;width:0%;background:linear-gradient(90deg,#ff6b8b,#ffd978,#7ef4c8);transition:width .6s ease}
+
+.cin-actions{
+  pointer-events:auto;position:fixed;right:22px;bottom:10.5vh;z-index:65;
+  display:flex;gap:8px;
+}
+.cin-actions button{padding:7px 15px;font-size:12.5px;background:#22183ad9}
 
 header{
   top:10px;left:1.5%;right:1.5%;
@@ -28,19 +111,19 @@ header{
   pointer-events:none;z-index:20;
 }
 header>*{pointer-events:auto}
-#placeCard{margin-right:auto;cursor:default;padding:8px 14px;max-width:min(350px,42vw)}
+#placeCard{margin-right:auto;cursor:default;padding:8px 14px;max-width:min(365px,42vw)}
 #placeCard small{display:block;color:#ffd978;font-size:11px;letter-spacing:1.2px}
 #placeCard #placeName{font-size:15px;color:#fff9eb}
 #placeCard #goalText{display:block;font-size:12px;color:#e6ecff;font-weight:500;margin-top:2px}
 
 #squadBar{
   display:flex;align-items:center;gap:5px;padding:4px 6px;border-radius:24px;
-  background:#181436e8;border:1px solid #ffe4a844;backdrop-filter:blur(12px);
+  background:#1c163be8;border:1px solid #ffe4a844;backdrop-filter:blur(12px);
   box-shadow:0 6px 20px #06041877;
 }
 .hero-btn{
   display:flex;align-items:center;gap:5px;padding:5px 9px;border-radius:17px;
-  background:#282252d9;border:2px solid #ffffff22;font-size:12px;line-height:1.15;
+  background:#2d2457d9;border:2px solid #ffffff22;font-size:12px;line-height:1.15;
   transition:transform .16s,border-color .16s,background .16s;
 }
 .hero-btn small{display:block;font-size:10px;color:#cfdcff;font-weight:500}
@@ -64,19 +147,19 @@ header a,header>button{white-space:nowrap}
 #watchHud{
   left:50%;top:80px;transform:translateX(-50%);z-index:22;
   display:flex;align-items:center;gap:10px;padding:6px 16px;font-size:13px;
-  background:#211a42eb;border:2px solid #ffd97888;cursor:pointer;
+  background:#261d4aeb;border:2px solid #ffd97888;cursor:pointer;
 }
-#watchHud.frozen{background:#473414f2;border-color:#ffe885;box-shadow:0 0 26px #ffd46b66}
-.watch-bar{width:110px;height:10px;border-radius:99px;background:#ffffff24;overflow:hidden}
+#watchHud.frozen{background:#4f3812f2;border-color:#ffe885;box-shadow:0 0 28px #ffd46b77}
+.watch-bar{width:118px;height:10px;border-radius:99px;background:#ffffff24;overflow:hidden}
 #watchFill{height:100%;width:100%;background:linear-gradient(90deg,#ffd46b,#fff4b8);transition:width .08s linear}
 
 #intro{
   inset:0;display:grid;place-items:center;padding:20px;z-index:40;
-  background:radial-gradient(circle at 50% 42%,#2e2457b8,#0d0a1fee);
+  background:radial-gradient(circle at 50% 42%,#36285cb8,#110c24ee);
 }
 .intro-card{
-  width:min(720px,94vw);padding:26px 28px;border-radius:30px;text-align:center;
-  background:linear-gradient(180deg,#271f4deb,#151030f4);
+  width:min(730px,94vw);padding:26px 28px;border-radius:30px;text-align:center;
+  background:linear-gradient(180deg,#2c2252eb,#171234f4);
   border:2px solid #ffd99666;box-shadow:0 24px 60px #060416cc;
 }
 .intro-card small{display:block;color:#ffd984;letter-spacing:2.4px;font-size:12px}
@@ -84,7 +167,7 @@ header a,header>button{white-space:nowrap}
 .intro-card p{margin:0 0 10px;font-size:14px;line-height:1.75;color:#efeaff;font-weight:500}
 .feat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0 6px;text-align:left}
 .feat-card{
-  padding:10px 12px;border-radius:16px;background:#191438b8;border:1px solid #ffe2a438;font-size:12px;line-height:1.5;
+  padding:10px 12px;border-radius:16px;background:#1b153cb8;border:1px solid #ffe2a438;font-size:12px;line-height:1.5;
 }
 .feat-card strong{display:block;font-size:13px;color:#ffe294;margin-bottom:3px}
 .intro-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
@@ -101,7 +184,7 @@ kbd{
 }
 #line{
   left:50%;bottom:18%;transform:translateX(-50%);max-width:90vw;width:max-content;
-  text-align:center;pointer-events:none;background:#201944eb;color:#fff8e6;z-index:25;
+  text-align:center;pointer-events:none;background:#241c49eb;color:#fff8e6;z-index:25;
 }
 #use{left:50%;bottom:10%;transform:translateX(-50%);white-space:nowrap;font-weight:700;padding:10px 20px;z-index:25}
 #reticle{
@@ -112,23 +195,30 @@ kbd{
 @keyframes pulse{0%,100%{transform:translate(-50%,-105%) scale(1)}50%{transform:translate(-50%,-115%) scale(1.06)}}
 
 dialog.finale-modal{
-  background:linear-gradient(180deg,#2c204d,#181232);color:#fff8ea;
-  border:2px solid #ffe08a88;border-radius:28px;width:min(660px,95vw);max-height:90dvh;overflow:auto;
-  padding:24px 26px;text-align:center;touch-action:pan-y;
-  box-shadow:0 24px 70px #060416dd;
+  background:linear-gradient(180deg,#332252,#1a1234);color:#fff8ea;
+  border:2px solid #ffe08a99;border-radius:26px;width:min(680px,95vw);max-height:94dvh;overflow:auto;
+  padding:16px 24px;text-align:center;touch-action:pan-y;
+  box-shadow:0 24px 75px #060416dd,0 0 40px #ffd46b33;
 }
-dialog.finale-modal::backdrop{background:#090617b2;backdrop-filter:blur(6px)}
-dialog.finale-modal h2{margin:0 0 8px;color:#ffe494;font-size:23px}
-dialog.finale-modal p{margin:6px 0 12px;font-size:14px;color:#efe9ff;font-weight:500;white-space:pre-line;line-height:1.7}
-.finale-photos{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px auto;max-width:520px}
+dialog.finale-modal::backdrop{background:#090617b8;backdrop-filter:blur(7px)}
+dialog.finale-modal h2{margin:0 0 4px;color:#ffe696;font-size:22px}
+dialog.finale-modal .stamps{
+  display:flex;justify-content:center;gap:5px;flex-wrap:wrap;margin:6px 0 4px;
+}
+.stamp{
+  font-size:11px;padding:2px 8px;border-radius:99px;
+  background:#ffe08a22;border:1px solid #ffe08a66;color:#ffebad;
+}
+dialog.finale-modal p{margin:6px 0 8px;font-size:13px;color:#efe9ff;font-weight:500;white-space:pre-line;line-height:1.55}
+.finale-photos{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px auto;max-width:500px}
 .f-card{
-  background:#fffaf0;color:#4a332b;padding:8px 8px 12px;border-radius:12px;
-  box-shadow:0 10px 24px #00000055;transform:rotate(-1.5deg);
+  background:#fffaf0;color:#4a332b;padding:7px 7px 10px;border-radius:11px;
+  box-shadow:0 10px 24px #00000055;transform:rotate(-1.3deg);
 }
-.f-card:nth-child(2){transform:rotate(1.6deg);border:2px solid #ffd570}
-.f-card img{width:100%;aspect-ratio:4/3;object-fit:cover;object-position:center 22%;border-radius:7px;display:block}
-.f-card span{display:block;font-size:12px;font-weight:700;margin-top:7px}
-.tool-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.f-card:nth-child(2){transform:rotate(1.4deg);border:2px solid #ffd570}
+.f-card img{width:100%;height:clamp(112px,21vh,168px);object-fit:cover;object-position:center 22%;border-radius:7px;display:block}
+.f-card span{display:block;font-size:11.5px;font-weight:700;margin-top:5px}
+.tool-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
 @media(max-width:540px){.finale-photos{grid-template-columns:1fr}}
 
 #pad,#moves{display:none;bottom:22px;z-index:25}
@@ -148,23 +238,67 @@ dialog.finale-modal p{margin:6px 0 12px;font-size:14px;color:#efe9ff;font-weight
 </style>
 <body>
 
-<div id="freezeFx"></div>
+<div id="freezeFx">
+  <svg viewBox="0 0 200 200" fill="none" stroke="#ffe188" stroke-width="1.6">
+    <circle cx="100" cy="100" r="92" stroke-dasharray="4 6"/>
+    <circle cx="100" cy="100" r="80" stroke-width="2.2"/>
+    <g stroke-width="2.4">
+      <line x1="100" y1="14" x2="100" y2="26"/>
+      <line x1="100" y1="174" x2="100" y2="186"/>
+      <line x1="14" y1="100" x2="26" y2="100"/>
+      <line x1="174" y1="100" x2="186" y2="100"/>
+    </g>
+    <line x1="100" y1="100" x2="100" y2="42" stroke-width="2.2" stroke-linecap="round"/>
+    <line x1="100" y1="100" x2="138" y2="122" stroke-width="3" stroke-linecap="round"/>
+  </svg>
+</div>
+
+<div id="cinemaBars">
+  <div class="cbar top"></div>
+  <div class="cbar bot"></div>
+</div>
+<div id="cinemaFlash"></div>
+
+<!-- Live 5-Act 06:00 AM Welcome Home & 9,000 km Journey Film Overlay! -->
+<div id="cinemaStage" hidden>
+  <div class="cin-head" id="cinHead">
+    <small id="cinEyebrow">北京清晨 · 06:00 AM</small>
+    <h2 id="cinTitle">欢迎回家，布布！</h2>
+    <p id="cinSub">跨越 9,000 公里的星海，家门终于为你敞开</p>
+  </div>
+  <div id="montageWrap">
+    <div class="m-polaroid" id="mCard">
+      <img id="mImg" alt="旅途记忆">
+      <strong id="mTitle"></strong>
+      <span id="mCaption"></span>
+    </div>
+    <div class="m-track">
+      <span>🇦🇺 悉尼 0km</span>
+      <div class="m-bar"><div id="mFill"></div></div>
+      <span id="mDist">9,000km 北京 🇨🇳</span>
+    </div>
+  </div>
+  <div class="cin-actions">
+    <button id="cinNextBtn">下一幕 →</button>
+    <button id="cinSkipBtn">跳到全家福 ⏭</button>
+  </div>
+</div>
 
 <div id="intro">
   <div class="intro-card">
     <small>布布回家记　/　第六章 · 最终章（05:00 → 06:00 AM）</small>
     <h1>凌晨五点的最后冒险 · 大团圆</h1>
-    <p>翻过阳台推拉门，离爸爸妈妈清晨六点醒来只剩<strong>最后一小时</strong>！熊哥哥和小兔子跳跳已在客厅等候多时——可清晨的梦境迷雾让大挂钟齿轮失控，西侧房间竟然整面<strong>倒挂在了天花板上</strong>！</p>
-    <p>集齐四位毛绒伙伴的看家本领，在 <strong>06:00 北京金光洒进家门</strong>前，一起拉开温暖的晨光窗帘，迎接跨越 9,000 公里的最终团圆吧！</p>
+    <p>翻过阳台推拉门，离爸爸妈妈清晨六点醒来只剩<strong>最后一小时</strong>！熊哥哥和小兔子跳跳已在温暖的童话客厅等候多时——可清晨大挂钟的魔法让东翼黄金发条齿轮与瞬闭快门失控，西翼客厅更是整排<strong>倒挂在了星光天花板上</strong>！</p>
+    <p>集齐四位毛绒伙伴的绝活，在 <strong>06:00 北京金色朝阳洒满家门</strong>前，一起迎接跨越 9,000 公里的盛大欢迎与全家团圆吧！</p>
     <div class="feat-grid">
-      <div class="feat-card"><strong>🕰️ 金色怀表时停（T）</strong>暂停飞转的时钟齿轮、升降电梯与巨型钟摆，带能量条可随时恢复！</div>
-      <div class="feat-card"><strong>🙃 倒转天花板客厅</strong>踩上紫色重力垫直接头朝下走上天花板，荡过水晶吊灯寻找星辰金钥！</div>
-      <div class="feat-card"><strong>🤝 四熊终极合奏</strong>萌萌帽绳 + 布布滑翔 + 小兔二段跳 + 熊哥哥搬钟锤，点亮四座心形台！</div>
+      <div class="feat-card"><strong>🕰️ 怀表时停（T）必备绝技</strong>冻住飞速齿轮、双摆钟、摆动水晶吊灯与 1.5 秒瞬闭时钟快门！</div>
+      <div class="feat-card"><strong>🙃 倒转星光童话客厅</strong>踩紫色重力垫头朝下走上天花板，配合时停荡过摆动水晶吊灯！</div>
+      <div class="feat-card"><strong>⚖️ 四熊真·合奏大舞台</strong>萌萌帽绳 + 布布滑翔 + 小兔二段跳 + 熊哥哥搬重型金色大钟锤压到底！</div>
     </div>
     <div class="intro-btns">
       <button class="gold" id="start">开启最终章 · 迎接清晨六点大团圆！</button>
       <a href="./garden.html">回第五章</a>
-      <a href="./home.html">回萌萌的家</a>
+      <a href="./index.html">回萌萌的家</a>
     </div>
   </div>
 </div>
@@ -172,22 +306,22 @@ dialog.finale-modal p{margin:6px 0 12px;font-size:14px;color:#efe9ff;font-weight
 <section hidden id="hud">
   <header>
     <div id="placeCard" class="pill">
-      <small id="zoneLabel">✨ 最终章 · 清晨五点北京客厅</small>
+      <small id="zoneLabel">✨ 最终章 · 温暖童话家宅</small>
       <strong id="placeName">寻回两把清晨金钥（0/2）</strong>
-      <span id="goalText">东翼按 T 时停过齿轮找金钥 #1，西翼踩紫色垫倒走天花板找金钥 #2！</span>
+      <span id="goalText">东翼按 T 怀表时停过高速齿轮与瞬闭快门找金钥 #1，西翼倒走天花板找金钥 #2！</span>
     </div>
     <div id="squadBar">
       <button class="hero-btn active" data-hero="0"><kbd>1</kbd><div><span>🐻 萌萌</span><small>帽绳</small></div></button>
       <button class="hero-btn" data-hero="1"><kbd>2</kbd><div><span>🧸 布布</span><small>滑翔</small></div></button>
       <button class="hero-btn" data-hero="2"><kbd>3</kbd><div><span>🐰 跳跳</span><small>二段跳</small></div></button>
-      <button class="hero-btn" data-hero="3"><kbd>4</kbd><div><span>🐻 熊哥哥</span><small>搬重物</small></div></button>
+      <button class="hero-btn" data-hero="3"><kbd>4</kbd><div><span>🐻 熊哥哥</span><small>搬钟锤</small></div></button>
       <button id="recallBtn" title="召唤待命伙伴到身边 (R)">📣 <kbd>R</kbd></button>
     </div>
     <div id="clockPill" class="pill">🕰️ 05:00</div>
     <div id="btnCount" class="pill">🎀 0/6</div>
     <button id="mute" title="开关音效">🔊</button>
     <button id="journalBtn">📖 手账</button>
-    <a href="./home.html">回家</a>
+    <a href="./index.html">回家</a>
   </header>
   <button id="watchHud" title="开关金色怀表时停 (T)">
     <span id="watchLabel">🕰️ 怀表时停 <kbd>T</kbd></span>
@@ -208,9 +342,17 @@ dialog.finale-modal p{margin:6px 0 12px;font-size:14px;color:#efe9ff;font-weight
 <div hidden id="reticle"><span id="reticleLabel">F · 白帽绳</span></div>
 <div hidden id="line"></div>
 
-<!-- Grand 6:00 AM Reunion Finale Dialog showing BOTH real Bubu photos! -->
+<!-- Grand 6:00 AM Reunion Keepsake Album Dialog showing BOTH real Bubu photos + Replay Cinema! -->
 <dialog id="endModal" class="finale-modal">
-  <h2>🌅 清晨 06:00 · 布布终于回到北京的家！</h2>
+  <h2>🌅 清晨 06:00 · 欢迎回家，布布！</h2>
+  <div class="stamps">
+    <span class="stamp">✓ 01 悉尼夜车</span>
+    <span class="stamp">✓ 02 悉尼港大航海</span>
+    <span class="stamp">✓ 03 跨越太平洋绘本</span>
+    <span class="stamp">✓ 04 北京首都机场 T3</span>
+    <span class="stamp">✓ 05 清晨阳台森林</span>
+    <span class="stamp">♥ 06 凌晨六点大团圆</span>
+  </div>
   <div class="finale-photos">
     <div class="f-card"><img id="endImgSydney" alt="起点：悉尼夜车后座的布布"><span>♥ 起点：悉尼夜车 · 9,000 公里外</span></div>
     <div class="f-card"><img id="endImgHome" alt="终点：回到北京的家靠在熊哥哥身旁的布布"><span>♥ 终点：北京的家 · 靠在熊哥哥旁微笑</span></div>

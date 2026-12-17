@@ -397,7 +397,7 @@ export function buildBalconyWorld(scene){
     const tb=D(sunChime,0xffe885,i*.55,2.6,0,.14,1.9)
     sunPillarTubes.push(tb)
   }
-  addSolid(arena.x,arena.z,3.6,1.2,5.8,7.4,'sunChime')
+  addSolid(arena.x,arena.z,3.6,1.2,arena.y+5.8,arena.y,'sunChime')
 
   // Balcony Cat Pal (小猫 · 露露) waiting beside the Sun Windchime!
   const miniCat=buildMiniCat(scene)

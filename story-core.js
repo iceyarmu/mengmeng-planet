@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {readSave,isStoryStarted,markStoryStarted} from './world-save.js'
+import {readSave,isStoryStarted,markStoryStarted,recordTrip,saveBubuOutfit} from './world-save.js'
 import bubuSydneyUrl from './bubu-sydney.jpg'
 import bubuHomeUrl from './bubu-home.jpg'
 import './story-core.css'
@@ -435,9 +435,22 @@ export function createStoryCore({chapterId,sound,onPauseChange,onLine}){
 
       const card1=renderCard(specs[0],hasSydneyPhoto,sydneyLockText)
       const card2=renderCard(specs[1],hasBeijingPhoto,beijingLockText)
+      const mainKeepsakesCount=ROUTE_STOPS.filter(st=>keepsakeSet.has(st.keepsake)).length
       const keepsakeBadges=ROUTE_STOPS.map(st=>{
         const got=keepsakeSet.has(st.keepsake)
         return `<span class="sc-chip ${got?'got':''}">${got?'✓ '+st.kName:'🔒 未知信物'}</span>`
+      }).join('')
+
+      const wardrobeDefs=[
+        ['hat','👒 小草帽',6],['shades','🕶️ 飞行墨镜',12],
+        ['pack','✈️ 纸飞机背包',20],['crown','👑 归途皇冠',30]
+      ]
+      const currentProfile=readSave()
+      const wornSet=new Set(currentProfile.story?.bubuOutfit??[])
+      const outfitHtml=wardrobeDefs.map(([id,label,need])=>{
+        const ok=totalBtns>=need
+        const on=wornSet.has(id)
+        return `<button class="sc-btn ${on?'gold':''}" data-outfit="${id}" ${ok?'':'disabled'} style="opacity:${ok?1:.55}">${ok?(label+(on?' ✓':'')):`🔒 ${need} 纽扣解锁`}</button>`
       }).join('')
 
       journal.innerHTML=`
@@ -447,7 +460,7 @@ export function createStoryCore({chapterId,sound,onPauseChange,onLine}){
         </div>
         <div class="sc-route">${routeHtml}</div>
         <div class="sc-global-bar">
-          <span>🎒 全 6 章总收集：🎀 <strong>${totalBtns} / 36</strong> 纽扣 · 🏅 <strong>${keepsakeSet.size} / 6</strong> 归途信物</span>
+          <span>🎒 全 6 章总收集：🎀 <strong>${totalBtns} / 36</strong> 纽扣 · 🏅 <strong>${mainKeepsakesCount} / 6</strong> 归途信物</span>
           <div class="sc-chips">${keepsakeBadges}</div>
         </div>
         <div class="sc-grid">
@@ -468,17 +481,31 @@ export function createStoryCore({chapterId,sound,onPauseChange,onLine}){
           </div>
         </div>
         <div class="sc-card" style="margin-bottom:10px">
+          <h3>🎀 布布 3D 换装衣橱（收集红丝带纽扣即时生效）</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">${outfitHtml}</div>
+        </div>
+        <div class="sc-card" style="margin-bottom:10px">
           <h3>🚩 已抵达检查点（防卡死复位）</h3>
           <div style="display:flex;gap:8px;flex-wrap:wrap" id="scCps"></div>
         </div>
         <div class="sc-actions">
           <button class="sc-btn" id="scReset">重玩本章</button>
-          <a class="sc-btn" href="./home.html" style="text-decoration:none">回萌萌的家</a>
+          <a class="sc-btn" href="./index.html" style="text-decoration:none">回萌萌的家</a>
           <button class="sc-btn gold" id="scResume">继续冒险</button>
         </div>
       `
       journal.querySelector('#scJClose').onclick=closeJournal
       journal.querySelector('#scResume').onclick=closeJournal
+      journal.querySelectorAll('[data-outfit]').forEach(btn=>{
+        btn.onclick=()=>{
+          const id=btn.dataset.outfit
+          const nowWorn=new Set(readSave().story?.bubuOutfit??[])
+          const next=nowWorn.has(id)?[...nowWorn].filter(x=>x!==id):[...nowWorn,id]
+          saveBubuOutfit(next)
+          window.dispatchEvent(new CustomEvent('bubu-outfit-change',{detail:next}))
+          draw()
+        }
+      })
       const more=journal.querySelector('#scMoreHint')
       if(more)more.onclick=()=>{detailUnlocked=true;draw()}
       journal.querySelector('#scReset').onclick=()=>{
@@ -756,6 +783,7 @@ export function setupMysteryIntro({
     const firstTime=!revealed
     revealed=true
     markStoryStarted(chapterId)
+    recordTrip(chapterId.startsWith('nightmare')?'nightmare':'story',realTitle)
     document.title=realTitle
     if(intro&&intro.classList.contains('sc-mystery-intro')){
       intro.classList.remove('sc-mystery-intro')

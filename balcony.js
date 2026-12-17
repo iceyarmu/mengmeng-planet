@@ -4,6 +4,7 @@ import {travelActor} from './travel-actors.js'
 import {buildBalconyWorld} from './balcony-world.js'
 import {createBalconySound} from './balcony-sound.js'
 import {rememberMoment} from './memories.js'
+import {getMuted,setMuted} from './world-save.js'
 import {upgradeScene,enhanceChapterIntro,createStoryCard,MEDIA} from './cinema.js'
 
 const $=id=>document.getElementById(id)
@@ -15,7 +16,7 @@ const {clamp,damp,smoothstep}=T.MathUtils
 // ===== Renderer & Scene =====
 const scene=new T.Scene()
 const camera=new T.PerspectiveCamera(56,1,.08,155)
-const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
+const renderer=new T.WebGLRenderer({antialias:true})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 upgradeScene(renderer,scene,{exposure:1.05,envIntensity:.4})
@@ -239,7 +240,8 @@ function openMap(){
 }
 $('help').onclick=openMap
 
-$('mute').onclick=()=>{sound.setMuted(!sound.muted);$('mute').textContent=sound.muted?'🔇':'🔊'}
+sound.setMuted(getMuted());$('mute').textContent=sound.muted?'🔇':'🔊'
+$('mute').onclick=()=>{sound.setMuted(!sound.muted);setMuted(sound.muted);$('mute').textContent=sound.muted?'🔇':'🔊'}
 
 // ===== Start / Resume =====
 const hasProgress=state.snailDelivered||state.photo||state.dewdrops.length>0||state.knots.length>0||state.stormCleared
@@ -364,7 +366,7 @@ function showEndingModal(){
   popup('第七章 · 阳台上的微型森林',summary,[
     ['前往第八章 · 凌晨五点的最后冒险',()=>location.href='./dawn.html',true],
     ['继续留在彩虹阳台玩',()=>{phase='play';$('hud').hidden=false;updateHud()}],
-    ['回萌萌的家',()=>location.href='./home.html'],
+    ['回萌萌的家',()=>location.href='./index.html'],
     ['回第六章',()=>location.href='./toybox.html'],
     ['再玩一次',resetChapter]
   ],{img:MEDIA.chapters[6].img,caption:MEDIA.chapters[6].caption})
@@ -402,6 +404,7 @@ function checkInteractions(){
     return offer('收好阳台阳光野餐合影！',()=>{
       state.photo=true;world.photoFrame.visible=false;persist()
       sound.fanfare();burst(V(23.2,8.7,-2.5),28,6.5)
+      renderer.render(scene,camera)
       rememberMoment('balcony-photo','阳台微型森林的阳光野餐合影',canvas)
       popup('♥ 阳台阳光野餐合影','阳光晒得暖暖的相框背面写着：\n「蒲公英飞过阳台的栏杆，\n我们第一次看见外面有这么大一片蓝天！」\n\n（已收录进萌萌的家 · 成长相册）',[['收好照片',null,true]])
       updateHud()
@@ -555,7 +558,7 @@ function stepPhysics(dt,worldInfo){
   // Check if near a climbable Ivy Vine!
   climbingVine=null
   for(const v of world.vines){
-    if(hypot(p.x-v.x,p.z-v.z)<1.25&&p.y>=v.minY-.2&&p.y<=v.maxY+.4&&(keys.has('KeyW')||keys.has('ArrowUp')||keys.has('Space'))){
+    if(hypot(p.x-v.x,p.z-v.z)<1.25&&p.y>=v.minY-.2&&p.y<=v.maxY+.4&&(keys.has('KeyW')||keys.has('ArrowUp')||keys.has('Space')||stickY<-.35)){
       climbingVine=v
       break
     }

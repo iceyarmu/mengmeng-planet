@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>萌萌的奇妙房间 · 饼干大冒险</title>
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<style>
+*{box-sizing:border-box;user-select:none}
+body{margin:0;overflow:hidden;background:#fae6bf;color:#563521;font: bold 16px "Microsoft YaHei",sans-serif}
+canvas{display:block;touch-action:none}
+header,footer,#pad,#jump,dialog,button{background:#fff7df;border:3px solid #fffdf4;box-shadow:0 4px 0 #b57241,0 7px 20px #50281440;border-radius:28px}
+header,footer,nav,#pad,#jump{position:fixed;display:flex;align-items:center;gap:12px}
+header{top:22px;left:24px;padding:10px 20px 10px 12px}
+.cookie{width:42px;height:42px;background:radial-gradient(circle at 25% 48%,#744021 9%,transparent 10%),radial-gradient(circle at 55% 20%,#744021 7%,transparent 8%),radial-gradient(circle at 72% 58%,#744021 10%,transparent 11%),radial-gradient(circle at 41% 78%,#744021 8%,transparent 9%),#ffbf56;border:3px solid #985028;box-shadow:inset 1px -5px #e68b34;border-radius:50%}
+small{display:block;color:#975931;font-size:12px;margin-bottom:2px}
+b{font-size:24px;color:#d56923}
+nav{right:24px;top:24px}
+button{font:inherit;color:inherit;cursor:pointer;padding:9px 18px}
+button:active{transform:translateY(3px)}
+nav button{height:48px;width:48px;padding:0;font-size:22px}
+footer{bottom:24px;left:50%;transform:translateX(-50%);padding:10px 22px;font-size:14px;white-space:nowrap}
+kbd{padding:4px 8px;background:#845233;color:white;border-radius:7px;font:bold 13px Arial}
+dialog{text-align:center;padding:30px 44px;color:inherit}
+dialog::backdrop{background:#47271755}
+dialog button{background:#ffbf56}
+#pad,#jump{display:none;bottom:24px;opacity:.85;touch-action:none}
+@media(pointer:coarse),(max-width:700px){
+footer{display:none}#pad,#jump{display:grid;place-items:center;border-radius:50%}
+#pad{left:22px;width:114px;height:114px}#pad i{width:50px;height:50px;background:#d18c54;border-radius:50%}
+#jump{right:25px;width:80px;height:80px}header{top:10px;left:10px;transform:scale(.82);transform-origin:top left}nav{top:10px;right:10px;gap:5px}}
+#map{width:auto;font-size:16px;padding:0 16px}
+#hint{position:fixed;top:104px;left:24px;background:#522f22db;color:white;padding:7px 12px;border-radius:16px;font-size:13px;pointer-events:none}
+#bonus,#rating,#list span{color:#ed9014}
+dialog{width:min(410px,94vw);padding:22px;touch-action:pan-y}
+dialog *{touch-action:pan-y}
+dialog h2{margin:4px}
+dialog p{line-height:1.7;font-size:14px;white-space:pre-line}
+#rating{font-size:34px;letter-spacing:5px}
+#list{max-height:50dvh;overflow:auto;padding:0 5px}
+#list button{display:flex;width:100%;justify-content:space-between;margin-bottom:12px;background:#ffe9b6;border-width:2px}
+#list button:disabled{opacity:.65;background:#e4dac8;color:#68594d}
+#list button[aria-current=true]{border-color:#e08938}
+#again{background:#fff3d3;margin-right:8px}
+#shop{display:block;color:#12685e;text-underline-offset:4px;font-size:14px;margin:17px auto 0;width:fit-content}
+@media(max-width:700px),(pointer:coarse){
+#hint{top:78px;left:10px;font-size:12px}
+#map{padding:0 8px;font-size:14px}
+nav button{width:38px;height:38px;font-size:18px}
+header{transform:scale(.75)}
+}
+#hint.dream{background:#382353eb;left:50%;top:auto;bottom:88px;transform:translateX(-50%);width:max-content}
+.chapter{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px}
+.chapter button{background:#7858ac;color:white;font-size:13px;padding:7px 2px;border-width:1px}
+dialog:has(.chapter) #list{max-height:min(44dvh,calc(100dvh - 330px));min-height:105px}
+@media(max-width:700px),(pointer:coarse){#hint.dream{top:77px;bottom:auto;font-size:11px}}
+#hint.dream::after{content:" · 空中可再跳一次"}
+#parkLink a{color:inherit;text-decoration:none}
+#parkLink a:hover{text-decoration:underline}
+@media(max-width:700px){#hint{max-width:94vw}#hint.dream::after{display:none}}
+#parkLink{position:fixed;right:24px;top:90px;border:3px solid #fff6d9;background:#00867f;color:white;border-radius:30px;padding:9px 16px;text-decoration:none;box-shadow:0 4px #0d5e59}
+@media(max-width:700px),(pointer:coarse){#parkLink{right:10px;top:56px;padding:5px 10px;font-size:13px}#hint,#hint.dream{top:98px}}
+@media(min-width:850px) and (pointer:fine){
+  .journey #parkLink{top:25px;right:290px;font-size:13px}
+}
+#attempt{position:fixed;pointer-events:none;left:50%;transform:translateX(-50%);top:88px;background:#25183cee;color:white;padding:7px 12px;border-radius:16px;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#lives{color:#ff8396;letter-spacing:2px}
+#gate{color:#ffe47a}
+@media(max-width:700px),(pointer:coarse){#attempt{top:127px;font-size:12px}}
+@media(max-height:530px){#attempt{top:auto;bottom:10px}}
+</style>
+<div id="parkLink"><a href="./index.html">🏠 萌萌的家</a>　<a href="./park.html">游乐场 ↗</a>　<a href="./bay.html">海湾 ↗</a></div>
+<header><div class="cookie"></div><div><small id="name"></small><span id="objective"></span><b id="score">0</b> / <span id="total"></span> <span id="bonus"></span></div></header>
+<div id="hint"></div>
+<div id="attempt" hidden><span id="lives"></span> <span id="timer"></span> <span id="gate"></span></div>
+<nav><button id="map">选关</button><button id="mute" title="开关音乐与音效">🔊</button><button id="reset" title="重新开始">↻</button><button id="pause" title="暂停">Ⅱ</button></nav>
+<footer><kbd>W A S D</kbd> 移动 <kbd>空格</kbd> 跳跃 <kbd>拖动</kbd> 转动视角 <kbd>滚轮</kbd> 缩放</footer>
+<div id="pad"><i></i></div><button id="jump">跳跃</button>
+<dialog><h2></h2><div id="rating"></div><p></p><div id="list"></div><button id="again">重玩</button><button id="resume"></button><a id="shop" href="./index.html#shop">回家用星星买家具</a></dialog>
+<script type="module" src="./main.js"></script>
+</html>

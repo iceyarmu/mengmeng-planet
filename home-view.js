@@ -38,6 +38,8 @@ export function createView(scene){
   const daySky=new T.Color(0xf6cf92), nightSky=new T.Color(0x282a48)
   const dayLight=light.color.clone(), nightLight=new T.Color(0x7c90ea)
   const orbit={yaw:0,pitch:.43,zoom:8.7}
+  let camGoal=null
+  function setCameraGoal(goal){camGoal=goal}
   const focus=new T.Vector3()
   const target=new T.Vector3()
   const ray=new T.Raycaster()
@@ -69,13 +71,35 @@ export function createView(scene){
     for(let node=mesh;node;node=node.parent)if(!node.visible)return false
     return true
   }
-  function pick(x,y,world){
+  function pickActor(x,y,actors){
+    if(!actors?.length)return null
+    pointer.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},camera)
+    const roots=actors.filter(a=>!a.locked&&a.root.visible).map(a=>a.root)
+    if(!roots.length)return null
+    const hit=pointer.intersectObjects(roots,true).find(({object})=>visible(object))
+    if(!hit)return null
+    let actorId=null,part='body'
+    for(let node=hit.object;node;node=node.parent){
+      if(node.userData.actorPart==='head')part='head'
+      if(Number.isInteger(node.userData.actorId)){actorId=node.userData.actorId;break}
+    }
+    return actorId===null?null:{actorId,part,distance:hit.distance,point:hit.point}
+  }
+  function pick(x,y,world,actors){
+    const actorHit=pickActor(x,y,actors)
     pointer.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},camera)
     const furniture=world.interiors.filter(o=>o.visible)
     const hit=pointer.intersectObjects(furniture,true).find(({object})=>visible(object)&&!faded.has(object))
+    if(actorHit&&(!hit||actorHit.distance<=hit.distance+.28)){
+      return {actorId:actorHit.actorId,part:actorHit.part}
+    }
     if(hit){
       for(let node=hit.object;node;node=node.parent){
         if(node.userData.keepsake)return {keepsake:node.userData.keepsake}
+        if(node.userData.storyKeepsake)return {storyKeepsake:node.userData.storyKeepsake}
+        if(Number.isInteger(node.userData.souvenirId))return {souvenirId:node.userData.souvenirId,souvenirNode:node}
+        if(node.userData.itemId&&node.userData.itemId!=='rug')return {item:node.userData.itemId}
+        if(node.userData.fixtureId)return {fixture:node.userData.fixtureId,fixtureNode:node}
       }
       const {x,y,z}=hit.point
       if(x< -5.2&&y>2.2&&z> -2.2&&z<4.4)return {shelf:true}
@@ -92,7 +116,7 @@ export function createView(scene){
     if(!actor)return
     ray.ray.origin.copy(camera.position)
     ray.ray.direction.copy(actor.pos)
-    ray.ray.direction.y+=actor.pose==='sleep' ? .38 : actor.height*.65
+    ray.ray.direction.y+=actor.pose==='sleep' ? .38 : actor.pose==='lounge' ? .58 : actor.height*.65
     ray.ray.direction.sub(camera.position)
     ray.far=ray.ray.direction.length()-.24
     ray.ray.direction.normalize()
@@ -118,6 +142,15 @@ export function createView(scene){
     clock:{at:[-4.32,3.76,-4.71],yaw:.11,pitch:.04,w:2.8,h:2.7}
   }
   function render(world,actor,dt,night,snap,inspect){
+    if(camGoal&&!inspect){
+      const k=1-Math.exp(-dt*7.5)
+      orbit.zoom+=(camGoal.zoom-orbit.zoom)*k
+      orbit.pitch+=(camGoal.pitch-orbit.pitch)*k
+      if(Math.abs(orbit.zoom-camGoal.zoom)<.03&&Math.abs(orbit.pitch-camGoal.pitch)<.005){
+        orbit.zoom=camGoal.zoom;orbit.pitch=camGoal.pitch
+        camGoal=null
+      }
+    }
     scene.background.lerpColors(daySky,nightSky,night)
     light.color.lerpColors(dayLight,nightLight,night)
     light.intensity=1.18-night*.5
@@ -131,7 +164,7 @@ export function createView(scene){
       focus.set(...shot.at)
     }else{
       target.copy(actor.pos)
-      target.y+=actor.pose==='sleep' ? .57 : 1.22
+      target.y+=actor.pose==='sleep' ? .57 : actor.pose==='lounge' ? .82 : 1.22
       focus.lerp(target,snap?1:1-Math.exp(-dt*8))
     }
     const distance=shot?Math.max(shot.w/camera.aspect,shot.h)/(2*Math.tan(camera.fov*Math.PI/360))
@@ -143,8 +176,11 @@ export function createView(scene){
     }else if(camera.view?.enabled)camera.clearViewOffset()
     world.cutaway(camera.position,focus)
     world.interiors[0].userData.cutDecor?.(camera.position)
-    world.weather?.update(performance.now()*.001,night,weather,world.hour??12,camera.position)
-    world.keepsakes.update(performance.now()*.001,night,camera.position)
+    const nowSec=performance.now()*.001
+    world.interiors[0].userData.tickTv?.(nowSec)
+    world.interiors[2].userData.tickKitchen?.(nowSec)
+    world.weather?.update(nowSec,night,weather,world.hour??12,camera.position)
+    world.keepsakes.update(nowSec,night,camera.position)
     reveal(shot?null:actor,world)
     renderer.render(scene,camera)
   }
@@ -186,5 +222,5 @@ export function createView(scene){
     renderer.render(scene,camera)
     return canvas.toDataURL('image/jpeg',.9)
   }
-  return {render,canvas,orbit,pick,portrait,thumbnail,project,ground,hitItem,capture}
+  return {render,canvas,camera,orbit,setCameraGoal,pick,pickActor,portrait,thumbnail,project,ground,hitItem,capture}
 }

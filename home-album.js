@@ -39,7 +39,9 @@ function milestones(list,save){
     ['游乐场印章',park.filter(id=>id<9).length,9,'枚'],
     ['海湾好朋友',met.length,12,'位'],
     ['海边拾贝',shells.length,20,'枚'],
-    ['第一件家具',Math.min(1,furniture.length),1,'件']
+    ['海湾奇遇',(save.bayWonders??[]).length,24,'处'],
+    ['自然标本',(save.bayNature??[]).length,12,'种'],
+    ['星店家具',furniture.length,12,'件']
   ]
   for(const [label,total,max,unit] of badges){
     const card=add(list,'div','','album-badge')
@@ -51,17 +53,54 @@ function milestones(list,save){
   }
 }
 
-export function createAlbum({capture,close}){
+export function createAlbum({capture,close,onPose}){
   const dialog=add(document.body,'dialog','','photo-book')
   dialog.setAttribute('aria-label','成长相册')
   const bar=add(dialog,'div','','album-bar')
   add(bar,'h2','成长相册')
-  const shutter=action(bar,'拍一张',snap,'album-primary')
+  const shutter=action(bar,'📷 自由拍照',enterViewfinder,'album-primary')
   action(bar,'×',()=>dialog.close(),'album-close').setAttribute('aria-label','关闭相册')
   const tabs=add(dialog,'div','','album-tabs')
   const info=add(dialog,'p')
   info.setAttribute('role','status')
   const page=add(dialog,'div','','album-page')
+
+  // Fullscreen free-camera viewfinder overlay (drag orbit / scroll zoom / pose / shutter!)
+  const vf=add(document.body,'div','','mm-viewfinder')
+  vf.hidden=true
+  add(vf,'div','','mm-vf-frame')
+  const vfTip=add(vf,'div','拖动画面调整视角 · 滚轮缩放 · 摆好姿势按快门','mm-vf-tip')
+  const vfBar=add(vf,'div','','mm-vf-bar')
+  const vfPoseBtn=action(vfBar,'🧸 换个姿势',()=>{
+    const label=onPose?.()
+    if(label)vfTip.textContent='已摆好姿势：'+label+' · 随时按下快门！'
+  },'')
+  const vfSnapBtn=action(vfBar,'📷 咔嚓拍照',snap,'album-primary')
+  action(vfBar,'📖 返回相册',()=>exitViewfinder(true),'')
+  const vfFlash=add(vf,'div','','mm-vf-flash')
+  let framing=false,returningToBook=false
+
+  function enterViewfinder(){
+    framing=true
+    returningToBook=false
+    if(dialog.open)dialog.close()
+    document.body.classList.add('photo-mode')
+    vf.hidden=false
+    vfTip.textContent='拖动画面调整视角 · 滚轮缩放 · 摆好姿势按快门'
+  }
+  function exitViewfinder(reopenBook=false){
+    if(!framing)return
+    framing=false
+    document.body.classList.remove('photo-mode')
+    vf.hidden=true
+    if(reopenBook)open()
+    else close()
+  }
+  addEventListener('keydown',e=>{
+    if(!framing)return
+    if(e.code==='Escape'){e.preventDefault();exitViewfinder(true)}
+    else if(e.code==='Space'||e.code==='Enter'){e.preventDefault();snap()}
+  })
   let records=[],section='全部',focus=null,version=0,save
   const urls=[]
   function src(data){
@@ -79,7 +118,7 @@ export function createAlbum({capture,close}){
     version++
     focus=null
     release()
-    close()
+    if(!framing)close()
   }
   dialog.oncancel=event=>{
     if(!focus)return
@@ -99,7 +138,7 @@ export function createAlbum({capture,close}){
     try{
       next=await readPhotos()
       if(photo&&!next.some(p=>p.id==='wish-wheel')){
-        const status=await remember('wish-wheel','摩天轮的约定',photo,0)
+        const status=await remember('wish-wheel','摩天轮的约定',photo,Date.now())
         if(status==='saved'||status==='duplicate')next=await readPhotos()
         else message=storageError
       }
@@ -120,20 +159,34 @@ export function createAlbum({capture,close}){
     load()
   }
   async function snap(){
-    if(shutter.disabled)return
+    if(vfSnapBtn.disabled)return
     const stamp=version
-    shutter.disabled=true
+    vfSnapBtn.disabled=true
+    if(framing){
+      vfFlash.classList.add('pop')
+      setTimeout(()=>vfFlash.classList.remove('pop'),220)
+    }
     try{
+      save=readSave()
       const result=await remember('snap-'+Date.now(),names[save.player]+'在家里 · 第 '+save.life.day+' 天',await capture())
       if(stamp!==version)return
       if(result==='full'){
-        info.textContent='随手拍最多保存 '+personalLimit+' 张，请先整理照片或释放存储空间。'
+        const msg='随手拍最多保存 '+personalLimit+' 张，请先整理照片或释放存储空间。'
+        if(framing)vfTip.textContent=msg
+        else info.textContent=msg
       }else if(result==='saved'){
         section='全部'
-        await load('已收进相册')
-      }else info.textContent=storageError
-    }catch{info.textContent=storageError}
-    finally{shutter.disabled=false}
+        if(framing)vfTip.textContent='✨ 咔嚓！照片已收入成长相册，可继续换角度拍或点「返回相册」查看'
+        else await load('已收进相册')
+      }else{
+        if(framing)vfTip.textContent=storageError
+        else info.textContent=storageError
+      }
+    }catch{
+      if(framing)vfTip.textContent=storageError
+      else info.textContent=storageError
+    }
+    finally{vfSnapBtn.disabled=false}
   }
   function filtered(){
     return section==='收藏'?records.filter(p=>p.favorite):records
@@ -211,7 +264,7 @@ export function createAlbum({capture,close}){
     favorite.disabled=!!photo.temporary
     const download=add(controls,'a','下载','album-primary')
     download.href=frame.src
-    download.download=photo.title+'.jpg'
+    download.download=photo.title.replace(/[:/\\*?<>|"]/g,'-')+'.jpg'
     if(photo.id.startsWith('snap-')){
       action(controls,'删除',()=>{
         controls.replaceChildren()
@@ -223,5 +276,5 @@ export function createAlbum({capture,close}){
       })
     }
   }
-  return {open,get active(){return dialog.open}}
+  return {open,get active(){return dialog.open},get framing(){return framing}}
 }

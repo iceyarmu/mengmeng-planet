@@ -3,9 +3,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>？？？ · 未知篇章</title>
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <style>
-*{box-sizing:border-box;touch-action:none;user-select:none}
+*{box-sizing:border-box;user-select:none}
 body{margin:0;background:#24305c;color:#fff8ea;font:600 15px/1.6 system-ui,"Microsoft YaHei",sans-serif;overflow:hidden}
 canvas{display:block}
 button,a,.pill,#line,#reticle,#weatherPill{
@@ -65,7 +65,13 @@ header a,header>button{white-space:nowrap}
 }
 #weatherPill.warn{border-color:#ffd978;background:#3a2b1ee8;color:#fff3cf}
 #weatherPill.rain{border-color:#6bd2ff;background:#102447f2;color:#cfefff}
+#weatherPill.soaked{border-color:#ff7e9c;background:#3b1636f5;color:#ffe4ec;box-shadow:0 0 18px #ff6e8e55}
 #weatherPill.safe{border-color:#7af2a8;background:#163832ec;color:#dcffea}
+#rainFx{
+  position:fixed;inset:0;pointer-events:none;z-index:8;opacity:0;
+  transition:opacity .35s ease;
+  background:radial-gradient(circle at 50% 50%,transparent 46%,rgba(14,48,96,0.58) 100%);
+}
 
 #intro{
   inset:0;display:grid;place-items:center;padding:20px;z-index:40;
@@ -135,6 +141,7 @@ dialog.mini-tool p{margin:6px 0 12px;font-size:14px;color:#e7f0ff;font-weight:50
 </style>
 <body>
 
+<div id="rainFx"></div>
 <div id="intro">
   <div class="intro-card">
     <small>布布回家记　/　第五章 · 凌晨 4:30 北京清晨微风与阵雨</small>
@@ -148,7 +155,7 @@ dialog.mini-tool p{margin:6px 0 12px;font-size:14px;color:#e7f0ff;font-weight:50
     <div class="intro-btns">
       <button class="gold" id="start">踏入清晨 4:30 阳台微型森林</button>
       <a href="./airport.html">回第四章</a>
-      <a href="./home.html">回萌萌的家</a>
+      <a href="./index.html">回萌萌的家</a>
     </div>
   </div>
 </div>
@@ -169,7 +176,7 @@ dialog.mini-tool p{margin:6px 0 12px;font-size:14px;color:#e7f0ff;font-weight:50
     <div id="btnCount" class="pill">🎀 0/6</div>
     <button id="mute" title="开关音效">🔊</button>
     <button id="journalBtn">📖 手账</button>
-    <a href="./home.html">回家</a>
+    <a href="./index.html">回家</a>
   </header>
   <div hidden id="weatherPill">🌤️ 凌晨 4:35 清晨微风 · 蒲公英上升气流稳定</div>
   <footer>

@@ -81,6 +81,9 @@
 .sc-switch-card strong{font-size:20px;color:#ffe292}
 
 /* Travel Journal Modal */
+dialog,dialog *,#intro,#intro *{touch-action:pan-y}
+input[type=range]{touch-action:pan-x}
+canvas,#drawCanvas,#pad,#pad *,#moves,#moves *{touch-action:none}
 dialog.sc-journal{
   background:linear-gradient(180deg,#261f43,#1b1633);
   color:#fff8ea;border:2px solid #ffd99666;border-radius:28px;

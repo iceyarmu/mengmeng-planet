@@ -70,7 +70,7 @@ export function createLayout(world){
   const obstacles=world?.furniture??new Map()
   // Keep doors, initial poses and scripted scenes free.
   const reserved=[
-    [4.32,-3.98,2.55,1.55],[0,1.05],[1.47,1.12],[2.4,-.46],[-2.62,-.22],
+    [4.32,-3.98,2.55,1.55],[0,1.05],[1.47,1.12],[2.4,-.46],[-2.62,-.22],[-1.38,-.45],
     [-.98,-1.06],[.37,-.92],[2.74,-2.02],[4.11,-1.86],
     [11.94,-1.73],[11.36,-.46,2.98,1],[14.64,7.42],[16.01,7.56],
     [0,5,2,2],[12,5,2,2],[6,0,2,2],[6,10,2,2]
@@ -94,6 +94,7 @@ export function createLayout(world){
     return connected(layout)
   }
   function placement(id){
+    if(!pieces[id])return null
     return positions.get(id)??initial(id)
   }
   function fallback(id,pos){
@@ -119,7 +120,7 @@ export function createLayout(world){
         positions.set(id,pos)
         continue
       }
-      if(!canPlace(id,pos))pos=fallback(id,pos)
+      if(!canPlace(id,pos))pos=fallback(id,pos)??pos
       positions.set(id,pos)
       if(id!=='rug')obstacles.set(id,bounds(id,pos))
     }

@@ -5,7 +5,8 @@ import {buildBunnyActor} from './toybox-world.js'
 import {buildDawnWorld,buildPenguinActor} from './dawn-world.js'
 import {createDawnSound} from './dawn-sound.js'
 import {rememberMoment} from './memories.js'
-import {upgradeScene,enhanceChapterIntro,playCinema,openGallery,createStoryCard,MEDIA} from './cinema.js'
+import {getMuted,setMuted} from './world-save.js'
+import {upgradeScene,enhanceChapterIntro,playCinema,openGallery,createStoryCard,MEDIA,isCinemaOverlayOpen} from './cinema.js'
 
 const $=id=>document.getElementById(id)
 const dialog=document.querySelector('dialog')
@@ -16,7 +17,7 @@ const {clamp,damp,smoothstep}=T.MathUtils
 // ===== Renderer & Scene =====
 const scene=new T.Scene()
 const camera=new T.PerspectiveCamera(56,1,.08,155)
-const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
+const renderer=new T.WebGLRenderer({antialias:true})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 upgradeScene(renderer,scene,{exposure:1.06,envIntensity:.38})
@@ -363,7 +364,8 @@ function openMap(){
 }
 $('help').onclick=openMap
 
-$('mute').onclick=()=>{sound.setMuted(!sound.muted);$('mute').textContent=sound.muted?'🔇':'🔊'}
+sound.setMuted(getMuted());$('mute').textContent=sound.muted?'🔇':'🔊'
+$('mute').onclick=()=>{sound.setMuted(!sound.muted);setMuted(sound.muted);$('mute').textContent=sound.muted?'🔇':'🔊'}
 for(let i=0;i<4;i++){const b=$('char'+i);if(b)b.onclick=()=>switchCharacter(i)}
 
 // ===== Start / Resume =====
@@ -481,14 +483,19 @@ function showEndingModal(){
       ?'⭐ 黎明守护大师（回忆星 '+state.stars.length+'/3 · 彩蛋 '+state.toys.length+'/4）　✓'
       :'☆ 黎明守护大师（回忆星 '+state.stars.length+'/3 · 彩蛋 '+state.toys.length+'/4）')
   popup('终章 · 天亮之前 ♥',summary,[
-    ['回到萌萌的家（看新相册）',()=>location.href='./home.html',true],
+    ['回到萌萌的家（看新相册）',()=>location.href='./index.html',true],
     ['🎬 重播终章日出短片',()=>playCinema('ch8',showEndingModal)],
-    ['📖 完整绘本画廊',()=>openGallery('cinema')],
+    ['📖 完整绘本画廊',()=>openGallery('cinema',showEndingModal)],
     ['继续留在日出阁楼玩',()=>{phase='play';$('hud').hidden=false;updateHud()}],
     ['回第七章',()=>location.href='./balcony.html'],
     ['重玩终章',resetChapter]
   ],{img:MEDIA.chapters[7].img,caption:MEDIA.chapters[7].caption,video:'ch8'})
 }
+dialog.addEventListener('cancel',()=>{
+  if(phase==='ending'){
+    phase='play';$('hud').hidden=false;updateHud()
+  }
+})
 
 // ===== Context Interactions (E Key) =====
 const near2d=(x,z,r)=>hypot(pPos().x-x,pPos().z-z)<r
@@ -550,6 +557,7 @@ function checkInteractions(){
     return offer('收好阿旧与大家的第一张合影！',()=>{
       state.photo=true;world.photoFrame.visible=false;persist()
       sound.sunriseFinale();burst(V(23.4,5.6,4.2),28,6.5)
+      renderer.render(scene,camera)
       rememberMoment('dawn-photo','阁楼储物间的珍藏老合影',canvas)
       popup('♥ 储物间的珍藏合影','相片虽然泛黄，背面却工工整整写着：\n「每个毛绒伙伴，都不会被忘记，\n我们永远是一家人。」\n\n（已收录进萌萌的家 · 成长相册）',[['收好照片',null,true]])
       updateHud()
@@ -862,7 +870,7 @@ let prevNow=performance.now()
 function frame(now){
   const dt=min(.05,(now-prevNow)/1000)
   prevNow=now
-  if(!dialog.open){
+  if(!dialog.open&&!isCinemaOverlayOpen()){
     time+=dt
     if(time>noticeUntil)$('line').hidden=true
     world.updateWorld(time,dt,freezeTimer>0,waltzPlaying,progressFraction())

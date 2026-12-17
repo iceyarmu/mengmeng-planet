@@ -137,13 +137,10 @@ function addDomeLamp(parent,glowTex,x,y,z,colorHex=0x7ce8e0,intensity=38,castSha
 
   const sp=new T.SpotLight(colorHex,intensity,18,.62,.68,1.35)
   sp.position.set(0,-3.0,0)
-  if(castShadow){
-    sp.castShadow=true;sp.shadow.mapSize.set(512,512);sp.shadow.bias=-.0018
-    sp.shadow.camera.near=.6;sp.shadow.camera.far=17
-  }
+  sp.castShadow=false
   const tgt=new T.Object3D();tgt.position.set(0,-9.5,0)
   pivot.add(sp,tgt);sp.target=tgt
-  return {pivot,sp,phase,baseInt:intensity}
+  return {pivot,sp,vCone,x,y,z,colorHex,wantsShadow:castShadow,phase,baseInt:intensity}
 }
 
 // ===== Crawling Static-Shadow Wraith (Stunned by Bubu's F 98.6 Radio Pulse!) =====
@@ -243,6 +240,16 @@ export function buildCarAbyssWorld(){
   const darkTrim=new T.MeshStandardMaterial({color:0x121620,roughness:.85})
 
   const domeLamps=[]
+  // Single shared shadow-casting overhead spotlight (moves seamlessly to nearest room dome lamp -> 1 shadow map total, 0 shader recompiles!)
+  const roomShadowLight=new T.SpotLight(0xffcf78,34,19,.64,.68,1.35)
+  roomShadowLight.castShadow=true
+  roomShadowLight.shadow.mapSize.set(512,512)
+  roomShadowLight.shadow.bias=-.0018
+  roomShadowLight.shadow.camera.near=.8
+  roomShadowLight.shadow.camera.far=17
+  const roomShadowTarget=new T.Object3D()
+  scene.add(roomShadowLight,roomShadowTarget)
+  roomShadowLight.target=roomShadowTarget
 
   // ===== Echo-Bridge Soundwave Platforms (Solidify for 7.0s when hit by Bubu's F 98.6 Radio Pulse!) =====
   const echoBridges=[]
@@ -384,8 +391,8 @@ export function buildCarAbyssWorld(){
   D(speedNeedle,brassMat,0,0,0,.48,.22)
   const dialGlow=new T.PointLight(0x48d8d0,36,18,1.35);dialGlow.position.set(71.0,5.2,-1.5);scene.add(dialGlow)
 
-  // Giant Swinging Rearview Mirror Pendulum (`x = 64.6`, swings across lower deck with red warning glare!)
-  const mirrorPivot=G(scene,64.6,9.2,0)
+  // Giant Swinging Rearview Mirror Pendulum (`x = 63.0`, swings cleanly west of Echo Bridge #1!)
+  const mirrorPivot=G(scene,63.0,9.2,0)
   D(mirrorPivot,darkTrim,0,-3.8,0,.1,7.6)
   const mirrorHead=G(mirrorPivot,0,-7.6,0)
   B(mirrorHead,darkTrim,0,0,0,2.4,.95,.45,.12)
@@ -427,8 +434,8 @@ export function buildCarAbyssWorld(){
   // West Dash Ledge (`x = 90.8..98.2, y = 0`) & East Dash Ledge (`x = 102.2..114.2, y = 0`)
   B(scene,metalMat,94.5,-.25,0,7.6,.5,7.4,0).receiveShadow=true
   B(scene,metalMat,108.2,-.25,0,12.2,.5,7.4,0).receiveShadow=true
-  // Middle Windshield Crack Abyss (`x = 98.2..102.2`) -> Solidified via Echo-Bridge #5 (`x = 100.2, y = 0`)!
-  addEchoBridge(100.2,0,0,3.8,4.0,4)
+  // Middle Windshield Crack Abyss (`x = 98.2..102.2`) -> Solidified via Echo-Bridge #5 (`x = 100.2, y = 0`, full ledge depth!)
+  addEchoBridge(100.2,0,0,3.9,6.6,4)
 
   // Giant Slanted Rain-Streaked Windshield Panes Behind Room 4 (`z = -4.2`)
   const glassPane=new T.Mesh(
@@ -442,9 +449,10 @@ export function buildCarAbyssWorld(){
   function makeGiantWiper(x,phase){
     const pivot=G(scene,x,0,-4.0)
     const arm=G(pivot,0,0,0)
-    B(arm,0x0c0f16,0,1.55,2.2,.42,.38,7.2,.06)
+    // Blade spans local z ∈ [0.2, 7.0] (length 6.8m) matching hitbox along ∈ [0.3, 6.9] pixel-perfectly!
+    B(arm,0x0c0f16,0,1.55,3.6,.42,.38,6.8,.06)
     // Bright crimson rubber warning strip along wiper edge so player reads timing unmistakably!
-    B(arm,glowMat(0xff425c,.92),0,1.35,2.2,.14,.12,7.1,0)
+    B(arm,glowMat(0xff425c,.92),0,1.35,3.6,.14,.12,6.7,0)
     // Recessed Vent Crouch Sanctuary Strip directly on the dashboard floor!
     const ventStrip=B(scene,glowMat(0x52e2d8,.35),x,.03,0,2.2,.04,5.6,0)
     ventStrip.castShadow=false
@@ -694,13 +702,32 @@ export function buildCarAbyssWorld(){
         titan.root.visible=false;titan.root.position.set(111.5,0,0)
       }
     },
-    update(t,dt,st,onThunder,onWiper){
-      // Swinging Dome Lamps
+    update(t,dt,st,onThunder,onWiper,playerX=0){
+      // Modulate intensity instead of toggling .visible + 1 shared shadow lamp for silky 60fps & 0 shader recompiles!
+      let bestShadowLamp=null,bestDist=Infinity
       for(const l of domeLamps){
+        const d=abs(l.x-playerX)
+        const near=d<26
+        l.vCone.visible=near
+        if(!near){l.sp.intensity=0;continue}
         l.pivot.rotation.z=sin(t*1.1+l.phase)*.07
         const fl=sin(t*16+l.phase)*sin(t*5.7+l.phase)>.84?.45:1
         l.sp.intensity=l.baseInt*fl
+        if(l.wantsShadow&&d<bestDist){bestDist=d;bestShadowLamp=l}
       }
+      if(bestShadowLamp){
+        const sway=sin(t*1.1+bestShadowLamp.phase)*.07
+        roomShadowLight.color.setHex(bestShadowLamp.colorHex)
+        roomShadowLight.intensity=bestShadowLamp.sp.intensity*.85
+        bestShadowLamp.sp.intensity*=.25
+        roomShadowLight.position.set(bestShadowLamp.x,bestShadowLamp.y,bestShadowLamp.z)
+        roomShadowTarget.position.set(bestShadowLamp.x+sin(sway)*6.5,bestShadowLamp.y-6.5,bestShadowLamp.z)
+      }else{
+        roomShadowLight.intensity=0
+      }
+      dialGlow.intensity=abs(71-playerX)<32?(st.coilA&&st.coilB?58:36):0
+      mirrorGlow.intensity=abs(63-playerX)<28?28:0
+      coreLight.intensity=(playerX>106||st.dawnBroken)?(st.dawnBroken?56+110*dawnBlend:56):0
 
       // Storm Lightning (stops once Dawn breaks!)
       if(!st.dawnBroken){
@@ -725,8 +752,8 @@ export function buildCarAbyssWorld(){
           eb.root.position.y=eb.pos.y-.15+sin(t*5+eb.pos.x)*.03
         }else{
           eb.collider.min.set(999,999,999);eb.collider.max.set(999,999,999)
-          eb.solidMat.opacity=.08
-          eb.wire.material.opacity=.26
+          eb.solidMat.opacity=.14
+          eb.wire.material.opacity=.44
         }
       }
 
@@ -746,7 +773,7 @@ export function buildCarAbyssWorld(){
 
       // Room 3 Speedometer Needle + Swinging Rearview Mirror Pendulum + Coils + Defrost Gate
       speedNeedle.rotation.z=-.4+sin(t*.85)*1.15
-      mirrorPivot.rotation.z=sin(t*1.45)*.62
+      mirrorPivot.rotation.z=sin(t*1.45)*.50
       coilA.ring.rotation.y=t*(st.coilA?5.5:1.2)
       coilB.ring.rotation.y=-t*(st.coilB?5.5:1.2)
       if(st.coilA){coilA.led.material.color.setHex(0x52f2a8);coilA.sp.material.color.setHex(0x52f2a8)}

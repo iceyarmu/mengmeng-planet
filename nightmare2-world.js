@@ -155,23 +155,17 @@ function addSwingingLamp(parent,glowTex,x,y,z,colorHex=0xffcf7a,intensity=42,cas
   vCone.position.set(0,-3.2,0);vCone.rotation.x=PI/2
   pivot.add(vCone)
 
-  // Real Spotlight carving high-contrast Little Nightmares shadows!
+  // Non-shadow room pool spotlight (real 3D shadow is handled by the single shared roomShadowLight for locked 60fps & zero shader recompiles!)
   const sp=new T.SpotLight(colorHex,intensity,17,.62,.68,1.35)
   sp.position.set(0,-3.2,0)
-  if(castShadow){
-    sp.castShadow=true
-    sp.shadow.mapSize.set(512,512)
-    sp.shadow.bias=-.0018
-    sp.shadow.camera.near=.6
-    sp.shadow.camera.far=16
-  }
+  sp.castShadow=false
   const tgt=new T.Object3D();tgt.position.set(0,-9.5,0)
   pivot.add(sp,tgt);sp.target=tgt
-  return {pivot,sp,phase,baseInt:intensity}
+  return {pivot,sp,vCone,x,y,z,colorHex,wantsShadow:castShadow,phase,baseInt:intensity}
 }
 
 // ===== Creepy Articulated Vintage Porcelain/Wooden Toy Mannequin (Freezes Dead Still in Flashlight!) =====
-function buildMannequin(parent,aoTex,x,y,z,roomId,opts={}){
+function buildMannequin(parent,aoTex,glowTex,x,y,z,roomId,opts={}){
   const root=G(parent,x,y,z)
   const porcMat=new T.MeshStandardMaterial({color:0xdfd3c0,roughness:.42,metalness:.06})
   const woodMat=new T.MeshStandardMaterial({color:0x634836,roughness:.76})
@@ -226,15 +220,20 @@ function buildMannequin(parent,aoTex,x,y,z,roomId,opts={}){
   // Soft contact AO pad beneath mannequin
   addContactAO(root,aoTex,0,0,0,1.7,1.7)
 
+  // Warm golden freeze lock-on halo & emissive porcelain head (lights up when frozen by Bubu's flashlight!)
+  const freezeGlow=makeGlowSprite(glowTex,0xffe488,2.4,0)
+  freezeGlow.position.set(0,2.35,0);root.add(freezeGlow)
+
   return {
-    root,bodyRoot,torso,head,leftLeg,rightLeg,leftArm,rightArm,windKey,
+    root,bodyRoot,torso,head,leftLeg,rightLeg,leftArm,rightArm,windKey,porcMat,freezeGlow,
     roomId,
     homePos:new T.Vector3(x,y,z),
     homeYaw:opts.startYaw??-PI/2,
     yaw:opts.startYaw??-PI/2,
-    speed:opts.speed??5.6,
+    speed:opts.speed??4.6,
     active:false,
     frozen:false,
+    freezeGrace:0,
     trapped:false,
     stepPhase:0,
     lastClack:1,
@@ -321,6 +320,16 @@ export function buildLunaParkWorld(){
   const brassMat=new T.MeshStandardMaterial({color:0xc99c3c,roughness:.35,metalness:.68})
 
   const swingingLamps=[]
+  // Single shared high-contrast shadow-casting overhead spotlight (moves seamlessly to the nearest room lamp -> 1 shadow map total, 0 shader recompiles!)
+  const roomShadowLight=new T.SpotLight(0xffcf78,34,18,.64,.68,1.35)
+  roomShadowLight.castShadow=true
+  roomShadowLight.shadow.mapSize.set(512,512)
+  roomShadowLight.shadow.bias=-.0018
+  roomShadowLight.shadow.camera.near=.8
+  roomShadowLight.shadow.camera.far=16
+  const roomShadowTarget=new T.Object3D()
+  scene.add(roomShadowLight,roomShadowTarget)
+  roomShadowLight.target=roomShadowTarget
 
   // ===== BACKGROUND ABYSS LAYER (z = -6..-16): MISTY SYDNEY HARBOUR BRIDGE & FERRIS WHEEL! =====
   // Dark harbour water beneath Pier (Room 1)
@@ -453,8 +462,8 @@ export function buildLunaParkWorld(){
   B(scene,crateMat,43.8,.5,0.2,1.2,1.0,1.2,.05);addContactAO(scene,tex.ao,43.8,0,0.2,1.7,1.7)
   addSolid(43.8,0.2,1.2,1.2,1.0,0,'stepCrate')
 
-  // Pedestal where Mannequin #0 sits waiting eerily until Bubu crosses x > 32.5!
-  B(scene,0x2c222e,40.8,.35,-2.2,1.8,.7,1.8,.05);addContactAO(scene,tex.ao,40.8,0,-2.2,2.4,2.4)
+  // Low display plinth where Mannequin #0 stands waiting eerily until Bubu crosses x > 32.5!
+  B(scene,0x2c222e,40.8,.08,-2.2,1.8,.16,1.8,.04);addContactAO(scene,tex.ao,40.8,0,-2.2,2.4,2.4)
 
   // Vent Latch Lever on East Counter (x = 49.0, y = 1.68, z = 0.2) -> opens Elevated Vent Gate at x = 53.6!
   const ventLever=G(scene,49.0,1.68,-.7)
@@ -462,14 +471,14 @@ export function buildLunaParkWorld(){
   const ventHandle=B(ventLever,brassMat,0,.92,0,.1,.68,.1,.02);ventHandle.rotation.z=.45
   const ventLed=O(ventLever,glowMat(0xff4c65,1),0,.6,.24,.12);ventLed.castShadow=false
 
-  // Partition Wall between Room 2 & Room 3 (`x = 53.8`) with Elevated Vent Tunnel (`y = 1.68..3.3`)!
+  // Partition Wall between Room 2 & Room 3 (`x = 53.8`) with Elevated Vent Tunnel (`y = 1.68..3.85`, full standing clearance!)
   B(scene,wallMat,53.8,.84,0,1.2,1.68,9.6,0);addSolid(53.8,0,1.2,9.6,1.68,0,'wall')
-  B(scene,wallMat,53.8,6.8,0,1.2,6.8,9.6,0);addSolid(53.8,0,1.2,9.6,10.2,3.4,'wall')
-  B(scene,wallMat,53.8,2.55,-3.3,1.2,1.8,3.4,0);addSolid(53.8,-3.3,1.2,3.4,3.4,1.6,'wall')
-  B(scene,wallMat,53.8,2.55,3.3,1.2,1.8,3.4,0);addSolid(53.8,3.3,1.2,3.4,3.4,1.6,'wall')
+  B(scene,wallMat,53.8,7.02,0,1.2,6.35,9.6,0);addSolid(53.8,0,1.2,9.6,10.2,3.85,'wall')
+  B(scene,wallMat,53.8,2.76,-3.3,1.2,2.25,3.4,0);addSolid(53.8,-3.3,1.2,3.4,3.85,1.6,'wall')
+  B(scene,wallMat,53.8,2.76,3.3,1.2,2.25,3.4,0);addSolid(53.8,3.3,1.2,3.4,3.85,1.6,'wall')
   // Vent Grate Blocker (slides up when Vent Lever flipped!)
-  const ventGate=B(scene,rustMat,53.8,2.55,0,.35,1.75,3.2,.04)
-  const ventGateSolid=addSolid(53.8,0,.6,3.2,3.4,1.68,'ventGate')
+  const ventGate=B(scene,rustMat,53.8,2.76,0,.35,2.2,3.2,.04)
+  const ventGateSolid=addSolid(53.8,0,.6,3.2,3.85,1.68,'ventGate')
   // Elevated bridge leading into & out of Vent (x = 50.0..55.5)
   B(scene,rustMat,52.2,1.58,0,4.8,.2,2.6,.04);addSolid(52.2,0,4.8,2.6,1.68,1.4,'ventFloor')
 
@@ -650,14 +659,14 @@ export function buildLunaParkWorld(){
   // ===== ARTICULATED MANNEQUINS ACROSS ROOMS 2, 3, & 5 =====
   const mannequins=[
     // Room 2: Lone Tutorial Porcelain Mannequin on Display Pedestal!
-    buildMannequin(scene,tex.ao,40.8,0,-2.2,2,{coatHex:0x32223d,speed:5.5,startYaw:-PI/2}),
+    buildMannequin(scene,tex.ao,tex.glow,40.8,0,-2.2,2,{coatHex:0x32223d,speed:4.4,startYaw:-PI/2}),
     // Room 3: Two Workshop Mannequins (Trap #1 in Iron Cage, freeze #2 while pulling power switch!)
-    buildMannequin(scene,tex.ao,60.5,0,2.2,3,{coatHex:0x23343d,speed:5.4,startYaw:-PI/2}),
-    buildMannequin(scene,tex.ao,75.5,0,2.2,3,{coatHex:0x42242a,speed:5.2,startYaw:-PI/2}),
+    buildMannequin(scene,tex.ao,tex.glow,60.5,0,2.2,3,{coatHex:0x23343d,speed:4.6,startYaw:-PI/2}),
+    buildMannequin(scene,tex.ao,tex.glow,75.5,0,2.2,3,{coatHex:0x42242a,speed:4.4,startYaw:-PI/2}),
     // Room 5 Finale Chase Horde (3 Awakened Mannequins bursting behind Bubu!)
-    buildMannequin(scene,tex.ao,109.5,0,-1.8,5,{coatHex:0x3a1c28,speed:6.95,startYaw:PI/2}),
-    buildMannequin(scene,tex.ao,108.5,0,0.0,5,{coatHex:0x252d42,speed:7.15,startYaw:PI/2}),
-    buildMannequin(scene,tex.ao,109.5,0,1.8,5,{coatHex:0x38283e,speed:6.95,startYaw:PI/2})
+    buildMannequin(scene,tex.ao,tex.glow,109.5,0,-1.8,5,{coatHex:0x3a1c28,speed:6.75,startYaw:PI/2}),
+    buildMannequin(scene,tex.ao,tex.glow,108.5,0,0.0,5,{coatHex:0x252d42,speed:6.95,startYaw:PI/2}),
+    buildMannequin(scene,tex.ao,tex.glow,109.5,0,1.8,5,{coatHex:0x38283e,speed:6.75,startYaw:PI/2})
   ]
 
   // Dropped Mini Flashlight Prop for 3D Grab Close-Up Cinematic!
@@ -697,6 +706,10 @@ export function buildLunaParkWorld(){
     chaseLights,mannequins,droppedTorch,
     get carouselAngle(){return carouselAngle},
     get clownAngle(){return clownAngle},
+    raiseCage(){
+      cageY=4.6;cage.position.y=4.6
+      cageHandle.rotation.z=.45;cageLed.material.color.setHex(0xffd65c)
+    },
     // Compute live world position & look-dir of the Orbiting Carousel Clown Searchlight!
     getClownBeam(){
       const r=8.2
@@ -716,8 +729,8 @@ export function buildLunaParkWorld(){
         mouthHandle.rotation.z=.45;mouthLed.material.color.setHex(0xff4c65)
       }else if(roomIdx===2){
         st.ventUnlocked=false;ventOpen=0
-        ventGate.position.y=2.55
-        ventGateSolid.min.set(53.5,1.68,-1.6);ventGateSolid.max.set(54.1,3.4,1.6)
+        ventGate.position.y=2.76
+        ventGateSolid.min.set(53.5,1.68,-1.6);ventGateSolid.max.set(54.1,3.85,1.6)
         ventHandle.rotation.z=.45;ventLed.material.color.setHex(0xff4c65)
       }else if(roomIdx===3){
         st.cageDropped=false;cageY=4.6;cage.position.y=4.6
@@ -740,7 +753,9 @@ export function buildLunaParkWorld(){
         if(m.roomId===roomIdx){
           m.root.position.copy(m.homePos)
           m.yaw=m.homeYaw;m.root.rotation.y=m.yaw
-          m.active=false;m.frozen=false;m.trapped=false
+          m.active=false;m.frozen=false;m.freezeGrace=0;m.trapped=false
+          m.porcMat.emissive.setHex(0x000000);m.porcMat.emissiveIntensity=0
+          m.freezeGlow.material.opacity=0
           m.torso.rotation.set(0,0,0)
           m.head.rotation.set(0,0,0)
           m.leftArm.rotation.set(0,0,0)
@@ -750,15 +765,34 @@ export function buildLunaParkWorld(){
         }
       }
     },
-    update(t,dt,st){
-      // Slowly rotate distant misty Luna Park Ferris Wheel
-      ferris.rotation.z=t*.12
+    update(t,dt,st,playerX=0){
+      // Slowly rotate distant misty Luna Park Ferris Wheel (visible near Pier)
+      if(playerX<45)ferris.rotation.z=t*.12
+      // Modulate intensity instead of toggling .visible so Three.js NEVER recompiles shaders mid-gameplay!
+      lunaLight.intensity=playerX<38?36:0
+      trunkLight.intensity=playerX>110?48:0
 
-      // Gentle hypnotic sway of overhead shadow-casting work-lamps!
+      // Room-culled overhead swinging work-lamps + 1 shared shadow-casting lamp for silky 60fps!
+      let bestShadowLamp=null,bestDist=Infinity
       for(const l of swingingLamps){
+        const d=abs(l.x-playerX)
+        const near=d<26
+        l.vCone.visible=near
+        if(!near){l.sp.intensity=0;continue}
         l.pivot.rotation.z=sin(t*1.15+l.phase)*.075
         const fl=sin(t*17+l.phase)*sin(t*6.3+l.phase)>.84?.45:1
         l.sp.intensity=l.baseInt*fl
+        if(l.wantsShadow&&d<bestDist){bestDist=d;bestShadowLamp=l}
+      }
+      if(bestShadowLamp){
+        const sway=sin(t*1.15+bestShadowLamp.phase)*.075
+        roomShadowLight.color.setHex(bestShadowLamp.colorHex)
+        roomShadowLight.intensity=bestShadowLamp.sp.intensity*.85
+        bestShadowLamp.sp.intensity*=.25
+        roomShadowLight.position.set(bestShadowLamp.x,bestShadowLamp.y,bestShadowLamp.z)
+        roomShadowTarget.position.set(bestShadowLamp.x+sin(sway)*6.5,bestShadowLamp.y-6.5,bestShadowLamp.z)
+      }else{
+        roomShadowLight.intensity=0
       }
 
       // Room 1 Mouth Gate Animation
@@ -771,10 +805,10 @@ export function buildLunaParkWorld(){
 
       // Room 2 Vent Gate Animation
       if(st.ventUnlocked&&ventOpen<1){
-        ventOpen=min(1,ventOpen+dt*1.2)
-        ventGate.position.y=2.55+ventOpen*1.9
+        ventOpen=min(1,ventOpen+dt*1.35)
+        ventGate.position.y=2.76+ventOpen*2.35
         ventHandle.rotation.z=-.45;ventLed.material.color.setHex(0x52f2a8)
-        if(ventOpen>.6){ventGateSolid.min.set(999,999,999);ventGateSolid.max.set(999,999,999)}
+        if(ventOpen>.55){ventGateSolid.min.set(999,999,999);ventGateSolid.max.set(999,999,999)}
       }
 
       // Room 3 Iron Cage Slam & Music Box Glow
@@ -807,32 +841,38 @@ export function buildLunaParkWorld(){
 
       // Orbit Clown Searchlight slowly around carousel rim & update 44-ray real-time pillar shadow fan!
       clownAngle-=dt*.46
-      const cb=this.getClownBeam()
-      clownSpot.position.set(cb.ox,5.4,cb.oz)
-      clownTarget.position.set(carouselCenter.x-cb.dirX*2.5,.75,carouselCenter.z-cb.dirZ*2.5)
-      clownCone.position.set(cb.ox,5.4,cb.oz)
-      clownCone.lookAt(carouselCenter.x,.75,carouselCenter.z)
+      const nearCarousel=abs(carouselCenter.x-playerX)<28
+      clownSpot.intensity=nearCarousel?160:0
+      clownFan.mesh.visible=nearCarousel
+      clownCone.visible=nearCarousel
+      if(nearCarousel){
+        const cb=this.getClownBeam()
+        clownSpot.position.set(cb.ox,5.4,cb.oz)
+        clownTarget.position.set(carouselCenter.x-cb.dirX*2.5,.75,carouselCenter.z-cb.dirZ*2.5)
+        clownCone.position.set(cb.ox,5.4,cb.oz)
+        clownCone.lookAt(carouselCenter.x,.75,carouselCenter.z)
 
-      // Update Real-Time Shadow Fan clipped against Central Brass Pillar (`pillarR`)!
-      const {posArr,distArr,sideArr,rays}=clownFan
-      posArr[0]=cb.ox-carouselCenter.x;posArr[1]=0;posArr[2]=cb.oz-carouselCenter.z
-      distArr[0]=0;sideArr[0]=0
-      for(let i=0;i<=rays;i++){
-        const side=(i/rays)*2-1
-        const a=cb.yaw+side*cb.halfAngle
-        const dx=sin(a),dz=cos(a)
-        const hit=rayCircleDist(cb.ox,cb.oz,dx,dz,carouselCenter.x,carouselCenter.z,pillarR,cb.range)
-        const wx=cb.ox+dx*hit,wz=cb.oz+dz*hit
-        const k=(i+1)*3
-        posArr[k]=wx-carouselCenter.x
-        posArr[k+1]=0
-        posArr[k+2]=wz-carouselCenter.z
-        distArr[i+1]=hit/cb.range
-        sideArr[i+1]=side
+        // Update Real-Time Shadow Fan clipped against Central Brass Pillar (`pillarR`)!
+        const {posArr,distArr,sideArr,rays}=clownFan
+        posArr[0]=cb.ox-carouselCenter.x;posArr[1]=0;posArr[2]=cb.oz-carouselCenter.z
+        distArr[0]=0;sideArr[0]=0
+        for(let i=0;i<=rays;i++){
+          const side=(i/rays)*2-1
+          const a=cb.yaw+side*cb.halfAngle
+          const dx=sin(a),dz=cos(a)
+          const hit=rayCircleDist(cb.ox,cb.oz,dx,dz,carouselCenter.x,carouselCenter.z,pillarR,cb.range)
+          const wx=cb.ox+dx*hit,wz=cb.oz+dz*hit
+          const k=(i+1)*3
+          posArr[k]=wx-carouselCenter.x
+          posArr[k+1]=0
+          posArr[k+2]=wz-carouselCenter.z
+          distArr[i+1]=hit/cb.range
+          sideArr[i+1]=side
+        }
+        clownFan.mesh.geometry.attributes.position.needsUpdate=true
+        clownFan.mesh.geometry.attributes.aDist.needsUpdate=true
+        clownFan.mesh.geometry.attributes.aSide.needsUpdate=true
       }
-      clownFan.mesh.geometry.attributes.position.needsUpdate=true
-      clownFan.mesh.geometry.attributes.aDist.needsUpdate=true
-      clownFan.mesh.geometry.attributes.aSide.needsUpdate=true
 
       // Room 4 Exit Gate
       if(st.gate4Unlocked&&gate4Open<1){

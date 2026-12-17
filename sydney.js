@@ -6,7 +6,7 @@ import {buildSydneyCarWorld,buildBeijingRoomWorld} from './sydney-world.js'
 import {createSydneySound} from './sydney-sound.js'
 import {createStoryCore,createWayfinder,createJumpJuice,setupMysteryIntro} from './story-core.js'
 import {createStoryBgm} from './story-bgm.js'
-import {saveStoryProgress,isStoryStarted} from './world-save.js'
+import {saveStoryProgress,isStoryStarted,getMuted,setMuted} from './world-save.js'
 import {rememberMoment} from './memories.js'
 import {upgradeScene} from './cinema.js'
 import plushUrl from './plush.jpg'
@@ -17,13 +17,14 @@ const {sin,cos,PI,hypot,abs,max,min}=Math
 const {clamp,damp,smoothstep}=T.MathUtils
 
 // ===== Renderer & Camera =====
-const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
+const renderer=new T.WebGLRenderer({antialias:true})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 const canvas=renderer.domElement
 document.body.prepend(canvas)
 
-const camera=new T.PerspectiveCamera(56,1,.08,180)
+const BASE_FOV=56
+const camera=new T.PerspectiveCamera(BASE_FOV,1,.1,1100)
 function resize(){
   renderer.setPixelRatio(min(devicePixelRatio,1.5))
   renderer.setSize(innerWidth,innerHeight)
@@ -241,6 +242,7 @@ let grapple=null
 let actionFn=null
 let stickX=0,stickY=0
 let endingShotTaken=false
+let roofEscapedTip=false
 const keys=new Set()
 
 function say(msg,dur=3.0){
@@ -309,10 +311,10 @@ function currentGuidance(){
     }
   }
   return {
-    stage:'终幕 · 跃出车窗，眺望悉尼港！',
-    goal:'左侧后车窗已经降下！踩着绿箱子或用红丝带跃上车顶启程！',
-    nudge:'回到后排左侧车门，踩上绿色储物箱或靠近打开的车窗用 F 红丝带跳出去！',
-    full:'在后排左侧车窗旁按 F（红丝带跃上悉尼车顶），或踩绿箱子跳上车门扶手再跳到窗外踏板，一路爬上黑色车顶迎接启程时刻！'
+    stage:'终幕 · 跃出车窗，冲向 100m 悉尼港星光栈桥！',
+    goal:'左侧后车窗已降下！跳上车顶顺着引擎盖滑下码头，沿 100 米海滨栈桥冲过启航拱门！',
+    nudge:'在后排左侧按 F 红丝带跃上车顶 → 跳上车头引擎盖落到海滨码头 → 沿发光栈桥跑向海港大桥前的启航拱门！',
+    full:'在后排左窗旁按 F（红丝带跃上车顶）→ 往前跑到车头引擎盖跳下码头 → 沿百米木栈桥穿过海湾缺口（按 F 荡绳或走东侧木板桥）抵达星光启航拱门完成第一章！'
   }
 }
 
@@ -333,7 +335,10 @@ function updateHud(){
 
 function detectSydneyZone(){
   const p=heroes.bubu.pos
-  if(p.y>=10.0)return '车顶 · 悉尼港夜空'
+  if(p.z<-32.0)return '悉尼夜港 100m 星光海滨栈桥'
+  if(p.z<-12.0&&p.y<6.5&&p.y>3.2)return '车头引擎盖 · 眺望悉尼港大桥'
+  if(p.z<-12.2||p.x<-10.6||p.x>10.6)return '海滨码头停车场'
+  if(p.y>=10.0)return '车顶 · 悉尼港夜空全景'
   if(p.z>11.0)return '后备箱密室'
   if(p.y<1.5)return '座椅底脚坑暗道'
   if(p.z<-1.0)return '前排驾驶舱'
@@ -345,6 +350,22 @@ function detectBeijingZone(){
   if(p.z<-6.5&&p.y<1.2)return '沙发底暗道'
   if(p.z>6.0)return '老式电视电波台'
   return '温暖的午夜客厅'
+}
+
+function snapActiveCamera(){
+  const isBubu=activeHero==='bubu'
+  const hs=heroes[activeHero]
+  const p=hs.pos
+  const inCarCabin=isBubu&&(abs(p.x)<10.3&&p.z>-11.8&&p.z<19.5&&p.y<10.0)
+  const exteriorBubu=isBubu&&!inCarCabin
+  const dist=exteriorBubu?10.6:isBubu?6.1:6.6
+  const focus=p.clone().add(V(0,exteriorBubu?1.8:isBubu?1.35:1.2,0))
+  const dir=V(sin(hs.yaw)*cos(hs.pitch),sin(hs.pitch),cos(hs.yaw)*cos(hs.pitch)).normalize()
+  hs.camPos.copy(focus).addScaledVector(dir,dist)
+  if(exteriorBubu)hs.camPos.y=max(1.2,hs.camPos.y)
+  hs.camLook.copy(focus)
+  camera.position.copy(hs.camPos)
+  camera.lookAt(hs.camLook)
 }
 
 // ===== Cross-Hemisphere World Switch (Tab) =====
@@ -500,11 +521,14 @@ $('journalBtn').onclick=()=>{
     {label:'🇦🇺 悉尼后座起点',go:()=>{
       activeHero='bubu'
       heroes.bubu.pos.set(0,3.1,6.1);heroes.bubu.vel.set(0,0,0)
+      sydney.shadowFollower.update(heroes.bubu.pos,.016,true)
+      snapActiveCamera()
       updateHud()
     }},
     {label:'🇨🇳 北京客厅地毯',go:()=>{
       activeHero='meng'
       heroes.meng.pos.set(2.8,0,-3.2);heroes.meng.vel.set(0,0,0);heroes.meng.ballMode=false
+      snapActiveCamera()
       updateHud()
     }}
   ]
@@ -512,6 +536,8 @@ $('journalBtn').onclick=()=>{
     cps.push({label:'🇦🇺 悉尼后备箱',go:()=>{
       activeHero='bubu'
       heroes.bubu.pos.set(0,2.8,14.0);heroes.bubu.vel.set(0,0,0)
+      sydney.shadowFollower.update(heroes.bubu.pos,.016,true)
+      snapActiveCamera()
       updateHud()
     }})
   }
@@ -519,6 +545,17 @@ $('journalBtn').onclick=()=>{
     cps.push({label:'🇦🇺 悉尼前排驾驶舱',go:()=>{
       activeHero='bubu'
       heroes.bubu.pos.set(0,3.6,-4.2);heroes.bubu.vel.set(0,0,0)
+      sydney.shadowFollower.update(heroes.bubu.pos,.016,true)
+      snapActiveCamera()
+      updateHud()
+    }})
+  }
+  if(st.windowOpen){
+    cps.push({label:'🇦🇺 悉尼海滨 100m 星光栈桥',go:()=>{
+      activeHero='bubu'
+      heroes.bubu.pos.set(0,.2,-38.0);heroes.bubu.vel.set(0,0,0);heroes.bubu.yaw=0;heroes.bubu.pitch=.2
+      sydney.shadowFollower.update(heroes.bubu.pos,.016,true)
+      snapActiveCamera()
       updateHud()
     }})
   }
@@ -539,9 +576,11 @@ $('journalBtn').onclick=()=>{
   })
 }
 
+sound.setMuted(getMuted());bgm.setMuted(sound.muted);$('mute').textContent=sound.muted?'🔇':'🔊'
 $('mute').onclick=()=>{
   sound.setMuted(!sound.muted)
   bgm.setMuted(sound.muted)
+  setMuted(sound.muted)
   $('mute').textContent=sound.muted?'🔇':'🔊'
 }
 
@@ -555,15 +594,16 @@ function pingObjective(){
     else if(!st.radioLinked){tip='先按 Tab 切到北京客厅，把电视收音机调到 FM 98.6 吧！'}
     else if(!st.trunkOpen){target=V(0,4.8,10.5);tip='红丝带指向：后座中央扶手暗门（推开进后备箱）！'}
     else if(!st.hasFuse){target=V(-4.0,3.4,17.2);tip='红丝带指向：后备箱左侧的黄色 15A 备用保险丝！'}
-    else if(!st.hasKey){target=V(5.8,1.0,-2.8);tip='红丝带指向：座椅底脚坑里的备用车钥匙！'}
+    else if(!st.hasKey){target=st.visorDropped?V(4.2,5.9,-8.2):V(5.6,8.65,-9.2);tip=st.visorDropped?'红丝带指向：掉在中控台上的备用车钥匙！':'红丝带指向：前排右侧头顶遮阳板（勾小考拉 F 荡上去！）'}
     else if(!st.powerOn){target=V(0,4.8,-8.8);tip='红丝带指向：前排中控台（插钥匙和保险丝通电）！'}
     else if(!st.windowOpen){target=V(0,6.2,-7.6);tip='红丝带指向：偷走开关的悉尼海鸥（按 F 甩红丝带！）'}
-    else{target=V(-10.5,6.4,6.3);tip='红丝带指向：已降下的左后车窗（跳上车顶看悉尼港！）'}
+    else if(from.z>-18&&from.y<10.2){target=V(-10.5,6.4,6.3);tip='红丝带指向：已降下的左后车窗（按 F 跃上车顶出发！）'}
+    else{target=V(0,3.5,-104.5);tip='红丝带指向：100 米悉尼星光栈桥尽头的启航拱门！'}
     if(target)sydneyGuide.ping(from,target)
   }else{
-    if(!st.antennaFixed){target=V(0,4.8,-8.2);tip='红丝带指向：北京电视机顶的天线！'}
-    else if(!st.radioLinked){target=V(0,3.2,-8.2);tip='红丝带指向：电视机前调频 FM 98.6！'}
-    else if(!st.lockOpened){target=V(-6.5,2.2,-6.8);tip='红丝带指向：沙发底下/客厅里的遥控锁线索！'}
+    if(!st.antennaFixed){target=V(0,7.6,10.2);tip='红丝带指向：北京电视机顶的天线（按 F 拉直！）'}
+    else if(!st.radioLinked){target=V(0,4.5,9.0);tip='红丝带指向：老式电视机前按 E 调频 FM 98.6！'}
+    else if(!st.lockOpened){target=V(0,2.2,-8.6);tip='红丝带指向：客厅里的月光窗帘 / 电扇茶几 / 沙发底线索！'}
     else{tip='北京这边已帮布布打通电波啦，按 Tab 切回悉尼护送布布脱困吧！'}
     if(target)beijingGuide.ping(from,target)
   }
@@ -577,11 +617,11 @@ $('placeCard').onclick=pingObjective
 // ===== Active Lasso / Hoodie Strings (F / Right-Click) =====
 function findBestHook(){
   if(phase!=='play'||pausedByUI||grapple)return null
-  const worldObj=activeHero==='bubu'?sydney:beijing
   const hState=heroes[activeHero]
+  const hookList=activeHero==='bubu'?sydney.stream.getActiveHooks(hState.pos,24):beijing.hooks
   const forward=V(-sin(hState.yaw),0,-cos(hState.yaw))
   let best=null,bestScore=Infinity
-  for(const h of worldObj.hooks){
+  for(const h of hookList){
     if(!h.active)continue
     const d=hState.pos.distanceTo(h.pos)
     if(d>h.radius||d<1.0)continue
@@ -624,19 +664,25 @@ function updateGrapple(dt){
   cords[0].join(chestA,grapple.hook.pos)
   cords[1].join(chestB,grapple.hook.pos)
 
-  if(grapple.hook.kind==='swing'){
+  if(grapple.hook.kind==='swing'||grapple.hook.kind==='pierSwing'){
     let dest=grapple.hook.pos.clone().add(V(0,.5,0))
     if(grapple.hook.id==='koala-swing')dest.set(5.4,8.6,-9.0)
     else if(grapple.hook.id==='window-hook')dest.set(-6.5,11.0,6.3)
     else if(grapple.hook.id==='shelf-star')dest.set(-12.0,7.0,-4.2)
+    else if(grapple.hook.id==='pier-swing')dest.set(0,.4,grapple.origin.z>-69.0?-74.5:-63.5)
     hs.pos.lerpVectors(grapple.origin,dest,smoothstep(t,0,1))
-    hs.pos.y+=sin(t*PI)*1.8
+    hs.pos.y+=sin(t*PI)*(grapple.hook.kind==='pierSwing'?2.8:1.8)
     hs.vel.set(0,0,0)
     if(t>=1){
       grapple=null
       cords.forEach(c=>c.visible=false)
       sound.latch()
-      if(dest.y>=10.5&&isBubu)triggerRoofEnding()
+      if(dest.y>=10.5&&isBubu&&!roofEscapedTip){
+        roofEscapedTip=true
+        sound.discover()
+        sydneyFx.pop(hs.pos.clone().add(V(0,1.2,0)),24,6)
+        say('🌟 跃上悉尼夜车车顶啦！顺着车头引擎盖跳下码头，跑过 100 米海滨星光栈桥前往启航拱门！',4.4)
+      }
     }
     return true
   }
@@ -681,7 +727,7 @@ function updateGrapple(dt){
       story.sayDialogue([
         {who:'gull',place:'悉尼夜空',text:'嘎嘎——好厉害的红丝带！不抢啦不抢啦，祝你一路顺风！'},
         {who:'bubu',place:'悉尼 · 车厢内',text:'嗡嗡……左边后车窗真的降下去了！外面就是悉尼的星空和海风！'},
-        {who:'meng',place:'北京 · 午夜客厅',text:'布布，快回到后座左边车窗，踩着绿箱子或用红丝带跳上车顶看看外面的路！'}
+        {who:'meng',place:'北京 · 午夜客厅',text:'布布，快回到后座左边车窗，踩着绿箱子或用红丝带跃上车顶，顺着车头滑下 100 米海滨星光栈桥迎接启程时刻！'}
       ],updateHud)
     }
   }
@@ -752,12 +798,12 @@ function blastHorn(){
   sydney.triggerHornVisual()
   if(st.gullActive&&!st.gullDefeated){
     const gullPos=sydney.seagull.root.position
-    if(st.radioFlashing||gullPos.y<7.6||gullPos.x>0){
+    if(st.radioFlashing||gullPos.y<7.6){
       st.gullStunned=9.5
       sound.seagull()
       story.celebrate('喇叭震晕了悉尼海鸥！','趁它晕乎乎停在中控上方，快按 F 用红丝带抢回开关！','📣')
     }else{
-      say('嘀——！海鸥飞得太高了！先切到北京电视发【电波闪光】引它飞低，或等它飞到右边再按喇叭！',3.4)
+      say('嘀——！海鸥飞得太高啦！先按 Tab 切到北京电视发【电波闪光】吸引它俯冲下来，再按喇叭震晕它！',3.6)
     }
   }else{
     say('嘀——！！双音汽车喇叭在悉尼的夜空里回响起来！',2.4)
@@ -872,6 +918,13 @@ function checkInteractions(){
     if(!st.gloveOpen&&near(-5.8,-6.9,3.4)){
       return offer('用红丝带拉开手套箱',fireLasso)
     }
+    // 10) Chat with Captain Penguin 企企 at the end of the 100m Sydney Pier!
+    if(near(5.4,-102.0,4.2)&&p.y<2.0){
+      return offer('和企鹅船长 企企 挥手启程！',()=>{
+        if(!st.completed){triggerRoofEnding();return}
+        say('企企船长：嘎嘎！帆船「红丝带号」已经在前面港湾等你啦，准备去第二章大航海吧！⛵',3.4)
+      })
+    }
   }else{
     // ===== BEIJING LIVING ROOM INTERACTIONS =====
     // 1) Vintage TV / Radio Console
@@ -955,7 +1008,7 @@ function checkInteractions(){
   }
 }
 
-// ===== Chapter 1 Finale on Sydney Car Roof =====
+// ===== Chapter 1 Grand Sydney Harbourfront Pier Departure Finale =====
 function triggerRoofEnding(){
   if(phase==='ending')return
   st.completed=true
@@ -964,17 +1017,18 @@ function triggerRoofEnding(){
   endingTime=0
   endingShotTaken=false
   activeHero='bubu'
-  heroes.bubu.pos.set(-2.2,10.78,1.2)
+  heroes.bubu.pos.set(0,.1,-103.5)
   heroes.bubu.rotY=PI
   $('hud').hidden=true
   $('reticle').hidden=true
   sound.finaleChord()
-  sydneyFx.pop(V(-2.2,12.2,1.2),30,7.5)
+  sydneyFx.pop(V(0,3.2,-104.0),38,8.5)
 
   story.sayDialogue([
-    {who:'bubu',place:'悉尼 · 夜车车顶',text:'呼——终于爬出车窗啦！你看前面，是发光的悉尼港大桥和南半球的星星！'},
-    {who:'meng',place:'北京 · 窗边挥手',text:'布布！我们顺着北极星的方向一直在等你！下一站沿着灯塔往海港出发吧！'},
-    {who:'bubu',place:'悉尼 · 夜车车顶',text:'嗯！红丝带系好，出发！9,000 公里一步一步走，我一定会回到北京的家！'}
+    {who:'bubu',place:'悉尼 · 100m 星光海滨栈桥尽头',text:'呼——爬出车窗、跑过百米海滨栈桥啦！你看正前方，是巨大的悉尼港大桥、歌剧院和漫天南半球的星星！'},
+    {who:'bro',name:'企鹅船长 企企',place:'悉尼港启航栈桥',text:'嘎嘎！勇敢的红丝带小熊，欢迎来到达令港！「红丝带号」小帆船已经在前方的灯塔航道等你启航啦！'},
+    {who:'meng',place:'北京 · 窗边挥手',text:'布布！我们顺着电波一直在等你！下一站跟着灯塔光束横渡 340 米悉尼港向北出发吧！'},
+    {who:'bubu',place:'悉尼 · 100m 星光海滨栈桥',text:'嗯！红丝带系好，出发！9,000 公里一步一步走，我一定会回到北京的家！'}
   ],()=>{
     showEndingCard()
   })
@@ -982,11 +1036,11 @@ function triggerRoofEnding(){
 
 function showEndingCard(){
   const body=
-    '布布成功逃出深夜的悉尼黑色汽车，站在车顶望见了璀璨的悉尼港大桥。\n'+
+    '布布成功逃出深夜的悉尼黑色汽车，翻越车顶与引擎盖、一路奔过 100 米星光海滨栈桥，站在启航拱门前望见了璀璨的悉尼港大桥与歌剧院！\n'+
     '跨越 9,000 公里的南北半球电波已经连通——回家的第一站圆满启程！\n\n'+
     '🎀 红丝带纽扣收集：'+st.buttons.length+' / 6\n'+
     '📷 珍藏拍立得回忆：'+((st.photoSydney?1:0)+(st.photoBeijing?1:0))+' / 2\n'+
-    '🗺️ 航线进度：第 1 / 6 站（悉尼夜车 ✓ → 下一站：悉尼港灯塔大航海）'
+    '🗺️ 航线进度：第 1 / 6 站（悉尼夜车与星光栈桥 ✓ → 下一站：340m 悉尼港灯塔大航海）'
   $('endBody').textContent=body
   const btns=$('endBtns')
   btns.replaceChildren()
@@ -1009,7 +1063,7 @@ function showEndingCard(){
     updateHud()
     $('journalBtn').click()
   })
-  makeBtn('回萌萌的家',()=>location.href='./home.html')
+  makeBtn('回萌萌的家',()=>location.href='./index.html')
   $('endModal').showModal()
 }
 
@@ -1099,7 +1153,8 @@ function stepHero(dt){
   const inZ=stickY+ax('KeyS','KeyW')+ax('ArrowDown','ArrowUp')
   const len=hypot(inX,inZ)
   const moving=len>.12
-  const speed=isBubu?5.6:(ballOn?6.8:5.8)
+  const inCarCabin=isBubu&&(abs(p.x)<10.2&&p.z>-11.6&&p.z<19.4&&p.y<10.0)
+  const speed=isBubu?(inCarCabin?5.8:8.6):(ballOn?6.8:5.8)
 
   let tvx=0,tvz=0
   if(moving){
@@ -1128,36 +1183,39 @@ function stepHero(dt){
     p.z+radius>b.min.z&&p.z-radius<b.max.z&&
     p.y<b.max.y-.04&&p.y+height>b.min.y+.04
 
-  const limX=isBubu?(st.windowOpen?12.8:10.0):13.2
-  const limZMin=isBubu?-11.4:-11.2
-  const limZMax=isBubu?19.0:11.2
+  const activeSolids=isBubu?sydney.stream.getActiveSolids(p,12):beijing.solids
+  const limXMin=isBubu?(st.windowOpen?-25.0:-10.0):-13.2
+  const limXMax=isBubu?(st.windowOpen?25.0:10.0):13.2
+  const limZMin=isBubu?(st.windowOpen?-111.5:-11.4):-11.2
+  const limZMax=isBubu?(st.windowOpen?21.5:19.0):11.2
 
   const ox=p.x
-  p.x=clamp(p.x+hs.vel.x*dt,-limX,isBubu?10.0:limX)
-  if(worldObj.solids.some(hits)){p.x=ox;hs.vel.x=0}
+  p.x=clamp(p.x+hs.vel.x*dt,limXMin,limXMax)
+  if(activeSolids.some(hits)){p.x=ox;hs.vel.x=0}
 
   const oz=p.z
   p.z=clamp(p.z+hs.vel.z*dt,limZMin,limZMax)
-  if(worldObj.solids.some(hits)){p.z=oz;hs.vel.z=0}
+  if(activeSolids.some(hits)){p.z=oz;hs.vel.z=0}
 
-  // Safety anti-stuck check: if Bubu ever clips into the under-trunk zone (z > 9.6, y < 2.2), lift smoothly onto trunk/backseat!
-  if(isBubu&&p.z>9.6&&p.y<2.2){
+  // Safety anti-stuck check: if Bubu ever clips into the under-trunk zone inside car (abs(x)<10.2, z > 9.6, y < 2.2), lift onto backseat!
+  if(isBubu&&abs(p.x)<10.2&&p.z>9.6&&p.z<19.5&&p.y<2.2){
     p.y=3.05;p.z=min(p.z,9.2);hs.vel.y=0
   }
 
-  // Floor & Roof detection
-  let floorY=0
+  // Floor & Roof detection (Exterior pier uses -4 ocean floor when over open water!)
+  const insideCarFoot=isBubu&&abs(p.x)<10.7&&p.z>-12.2&&p.z<19.8
+  let floorY=insideCarFoot||!isBubu?0:-4.0
   let hitSofa=false
-  for(const b of worldObj.solids){
+  for(const b of activeSolids){
     if(p.x+radius>b.min.x&&p.x-radius<b.max.x&&p.z+radius>b.min.z&&p.z-radius<b.max.z){
-      if(p.y>=b.max.y-.35&&b.max.y>floorY){
+      if(p.y>=b.max.y-.42&&b.max.y>floorY){
         floorY=b.max.y
         hitSofa=b.tag==='sofa'
       }
     }
   }
   // Car exterior roof surface (when climbing out the lowered window!)
-  if(isBubu&&st.windowOpen&&p.y>=10.2&&abs(p.x)<10.6&&p.z>-9.5&&p.z<12.5){
+  if(isBubu&&st.windowOpen&&p.y>=10.0&&abs(p.x)<10.7&&p.z>-10.4&&p.z<12.6){
     floorY=max(floorY,10.78)
   }
 
@@ -1182,8 +1240,25 @@ function stepHero(dt){
     hs.ground=false
   }
 
-  // Check if Bubu climbed out the lowered window onto the Car Roof!
-  if(isBubu&&st.windowOpen&&!st.completed&&p.y>=10.55&&abs(p.x)<10.0){
+  // Gentle splash rescue if Bubu hops off the Sydney Harbour Boardwalk into open water!
+  if(isBubu&&p.y<-.6){
+    sound.stomp()
+    const safeZ=p.z<-69.0?clamp(p.z,-101,-73.5):clamp(p.z,-64.5,-24.0)
+    p.set(0,.4,safeZ)
+    hs.vel.set(0,4.5,0)
+    say('咕嘟！悉尼港的海水好凉呀，先回到星光木栈桥上吧~',2.4)
+  }
+
+  // Cheerful rooftop escape cue when first climbing onto the Car Roof!
+  if(isBubu&&st.windowOpen&&!roofEscapedTip&&p.y>=10.55&&abs(p.x)<10.2){
+    roofEscapedTip=true
+    sound.discover()
+    sydneyFx.pop(p.clone().add(V(0,1.2,0)),24,6)
+    say('🌟 爬上悉尼夜车车顶啦！顺着车头引擎盖滑下码头，沿 100 米海滨星光栈桥冲向启航拱门！',4.4)
+  }
+
+  // Reach the Glowing Departure Arch at the tip of the 100m Sydney Harbourfront Pier!
+  if(isBubu&&st.windowOpen&&!st.completed&&p.z<=-100.5&&abs(p.x)<10.0&&p.y<3.5){
     triggerRoofEnding()
     return
   }
@@ -1232,10 +1307,18 @@ function stepHero(dt){
   checkInteractions()
 }
 
-// ===== Camera Controller =====
+// ===== Camera Controller (Cozy Car Interior -> Panoramic 62° Sydney Harbourfront Exterior!) =====
+function setFov(targetFov,dt){
+  const next=damp(camera.fov,targetFov,5,dt)
+  if(abs(next-camera.fov)>.03){
+    camera.fov=next
+    camera.updateProjectionMatrix()
+  }
+}
+
 function updateCamera(dt){
   if(phase==='title'){
-    // Cozy Photo-1-inspired angle looking at Bubu sitting on the dark Sydney car backseat!
+    setFov(BASE_FOV,dt)
     camera.position.set(3.4+sin(time*.35)*.6,5.8,1.2)
     camera.lookAt(-.4,4.2,7.2)
     bubu.root.position.set(0,3.05,7.2)
@@ -1244,17 +1327,18 @@ function updateCamera(dt){
     return
   }
   if(phase==='ending'){
+    setFov(60,dt)
     endingTime+=dt
-    const ang=PI*.15+sin(endingTime*.35)*.45
-    const desired=V(-2.2+sin(ang)*7.8,12.6,1.2+cos(ang)*7.8)
-    camera.position.lerp(desired,1-Math.exp(-3.5*dt))
-    camera.lookAt(-1.6,11.6,-3.5)
-    bubu.root.position.set(-2.2,10.78,1.2)
+    const ang=sin(endingTime*.32)*.42
+    const desired=V(sin(ang)*11.5,5.2,-92.0)
+    camera.position.lerp(desired,1-Math.exp(-3.2*dt))
+    camera.lookAt(0,5.0,-125.0)
+    bubu.root.position.set(0,.1,-103.5)
     bubu.animate(time,dt,false,false,false,'cheer',{wind:1.0})
-    if(endingTime>1.6&&!endingShotTaken){
+    if(endingTime>1.8&&!endingShotTaken){
       endingShotTaken=true
       renderer.render(sydney.scene,camera)
-      rememberMoment('sydney-roof','悉尼夜车车顶 · 启程回北京',canvas)
+      rememberMoment('sydney-roof','悉尼夜港星光栈桥 · 启程回北京',canvas)
     }
     return
   }
@@ -1263,29 +1347,37 @@ function updateCamera(dt){
   const isBubu=activeHero==='bubu'
   const hs=heroes[activeHero]
   const p=hs.pos
-  const inTrunk=isBubu&&p.z>11.0
-  const underCar=isBubu&&p.y<1.5
+  const inCarCabin=isBubu&&(abs(p.x)<10.3&&p.z>-11.8&&p.z<19.5&&p.y<10.0)
+  const inTrunk=inCarCabin&&p.z>11.0
+  const underCar=inCarCabin&&p.y<1.5
   const underSofa=!isBubu&&p.z<-6.2&&p.y<1.2
-  const dist=inTrunk?4.6:underCar||underSofa?3.8:isBubu?6.1:6.6
+  const exteriorBubu=isBubu&&!inCarCabin
+
+  setFov(exteriorBubu?62:BASE_FOV,dt)
+  const dist=exteriorBubu?10.6:inTrunk?4.6:underCar||underSofa?3.8:isBubu?6.1:6.6
   const effPitch=underCar||underSofa?clamp(hs.pitch,-.02,.22):hs.pitch
-  const focus=p.clone().add(V(0,underSofa?.65:isBubu?1.35:1.2,0))
+  const focus=p.clone().add(V(0,underSofa?.65:exteriorBubu?1.8:isBubu?1.35:1.2,0))
   const dir=V(sin(hs.yaw)*cos(effPitch),sin(effPitch),cos(hs.yaw)*cos(effPitch)).normalize()
   let safeDist=dist
-  const worldObj=isBubu?sydney:beijing
-  const ray=new T.Ray(focus,dir)
-  for(const b of worldObj.solids){
-    if(b.tag==='sofa'&&underSofa)continue
-    const hit=ray.intersectBox(b,V())
-    if(hit)safeDist=min(safeDist,max(.9,hit.distanceTo(focus)-.28))
+  if(!exteriorBubu){
+    const worldObj=isBubu?sydney:beijing
+    const ray=new T.Ray(focus,dir)
+    for(const b of worldObj.solids){
+      if(b.tag==='sofa'&&underSofa)continue
+      const hit=ray.intersectBox(b,V())
+      if(hit)safeDist=min(safeDist,max(.9,hit.distanceTo(focus)-.28))
+    }
   }
   const desired=focus.clone().addScaledVector(dir,safeDist)
 
   if(isBubu){
-    if(p.y<9.8){
+    if(inCarCabin){
       desired.x=clamp(desired.x,-9.5,9.5)
       if(p.z<10.3)desired.z=clamp(desired.z,-11.0,9.55)
       else desired.z=clamp(desired.z,11.4,18.8)
       desired.y=clamp(desired.y,.55,9.5)
+    }else{
+      desired.y=max(1.2,desired.y)
     }
   }else{
     desired.x=clamp(desired.x,-13.0,13.0)
@@ -1293,7 +1385,7 @@ function updateCamera(dt){
     desired.y=clamp(desired.y,.5,10.5)
   }
 
-  hs.camPos.lerp(desired,1-Math.exp(-10*dt))
+  hs.camPos.lerp(desired,1-Math.exp(-(exteriorBubu?7:10)*dt))
   hs.camLook.lerp(focus,1-Math.exp(-12*dt))
   camera.position.copy(hs.camPos)
   camera.lookAt(hs.camLook)
@@ -1335,7 +1427,8 @@ function frame(now){
   }
   if(st.gullStunned>0)st.gullStunned=max(0,st.gullStunned-dt)
 
-  sydney.update(time,dt,st)
+  const sydneyFocus=phase==='title'?V(0,3,6):heroes.bubu.pos
+  sydney.update(time,dt,st,sydneyFocus)
   beijing.update(time,dt,st)
   sydneyFx.update(dt)
   beijingFx.update(dt)

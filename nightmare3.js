@@ -4,7 +4,7 @@ import {buildBubu} from './bubu-actor.js'
 import {buildCarAbyssWorld} from './nightmare3-world.js'
 import {createAbyssSound} from './nightmare3-sound.js'
 import {createStoryCore,createJumpJuice,setupMysteryIntro} from './story-core.js'
-import {saveStoryProgress,isStoryStarted} from './world-save.js'
+import {saveStoryProgress,isStoryStarted,getMuted,setMuted} from './world-save.js'
 import {rememberMoment} from './memories.js'
 
 const $=id=>document.getElementById(id)
@@ -13,7 +13,7 @@ const {sin,cos,PI,hypot,abs,max,min}=Math
 const {clamp,damp}=T.MathUtils
 
 // ===== Renderer with ACES Filmic High-Contrast Little-Nightmares Tone Mapping =====
-const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
+const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 renderer.toneMapping=T.ACESFilmicToneMapping
@@ -23,7 +23,7 @@ document.body.prepend(canvas)
 
 const camera=new T.PerspectiveCamera(44,1,.12,170)
 function resize(){
-  renderer.setPixelRatio(min(devicePixelRatio,1.5))
+  renderer.setPixelRatio(min(devicePixelRatio,1.25))
   renderer.setSize(innerWidth,innerHeight)
   camera.aspect=innerWidth/innerHeight
   camera.updateProjectionMatrix()
@@ -79,7 +79,7 @@ const st={
 
 function persist(){
   try{localStorage.setItem(SAVE_KEY,JSON.stringify({room:st.room,started:st.started,completed:st.completed}))}catch{}
-  if(st.completed)saveStoryProgress('sydney',{keepsakes:['dawn-crystal-986']})
+  if(st.completed)saveStoryProgress('nightmare3',{completed:true,keepsakes:['dawn-crystal-986']})
 }
 
 const mysteryIntro=setupMysteryIntro({
@@ -233,7 +233,7 @@ function checkRoomProgress(){
 // ===== SIGNATURE MECHANIC: Fire Expanding FM 98.6 Golden Radio Resonance Pulse (F / Left-Click)! =====
 function fireRadioPulse(){
   if(phase!=='play'||pausedByUI||hero.pulseCd>0)return
-  hero.pulseCd=2.1
+  hero.pulseCd=1.75
   hero.pulseAnim=0
   hero.pulseOrigin.copy(hero.pos).add(V(0,1.0,0))
   sound.radioPulse()
@@ -308,38 +308,47 @@ function updatePulseVisual(dt){
   }
 }
 
-// ===== HUD =====
+// ===== HUD (Dirty-checked — zero 60Hz DOM thrashing!) =====
+const hudCache={}
 function updateHud(){
   const info=ROOM_INFO[roomAtX(hero.pos.x)]??ROOM_INFO[1]
-  $('roomPill').textContent='🚪 房间 '+info.id+'/5'
-  $('placeName').textContent=info.title
-  $('goalText').textContent=info.goal
+  if(hudCache.room!==info.id){
+    hudCache.room=info.id
+    $('roomPill').textContent='🚪 房间 '+info.id+'/5'
+    $('placeName').textContent=info.title
+    $('goalText').textContent=info.goal
+  }
 
   const sp=$('stealthPill')
   const bars=$('bars')
   if(phase!=='play'){sp.hidden=true;bars.hidden=true;return}
-  sp.hidden=false
-  bars.hidden=false
+  if(sp.hidden)sp.hidden=false
+  if(bars.hidden)bars.hidden=false
 
-  const pPct=clamp(1-hero.pulseCd/2.1,0,1)*100
-  $('pulseBar').querySelector('i').style.width=pPct.toFixed(0)+'%'
-  $('staminaBar').querySelector('i').style.width=(hero.stamina*100).toFixed(0)+'%'
-  $('staminaBar').querySelector('i').style.background=hero.exhausted?'#ff5268':hero.stamina<.3?'#ffa94d':'linear-gradient(90deg,#ffbe5c,#7af0c8)'
-  $('pulseBtn').classList.toggle('active',hero.pulseCd<=0)
+  const pPct=Math.round(clamp(1-hero.pulseCd/1.75,0,1)*100)
+  if(hudCache.pPct!==pPct){hudCache.pPct=pPct;$('pulseBar').querySelector('i').style.width=pPct+'%'}
+  const sPct=Math.round(hero.stamina*100)
+  if(hudCache.sPct!==sPct){hudCache.sPct=sPct;$('staminaBar').querySelector('i').style.width=sPct+'%'}
+  const sBg=hero.exhausted?'#ff5268':hero.stamina<.3?'#ffa94d':'linear-gradient(90deg,#ffbe5c,#7af0c8)'
+  if(hudCache.sBg!==sBg){hudCache.sBg=sBg;$('staminaBar').querySelector('i').style.background=sBg}
+  const pReady=hero.pulseCd<=0
+  if(hudCache.pReady!==pReady){hudCache.pReady=pReady;$('pulseBtn').classList.toggle('active',pReady)}
 
+  let nextCls='',nextText=''
   if(st.chaseStarted){
-    sp.className='danger'
-    sp.textContent='🚨 孤独巨影正在背后狂追！！Shift 冲刺 + 空格跳磁带 + F 碎墙 + C 滑铲奔向 98.6！！'
+    nextCls='danger'
+    nextText='🚨 孤独巨影正在背后狂追！！Shift 冲刺 + 空格跳磁带 + F 碎墙 + C 滑铲奔向 98.6！！'
   }else if(roomAtX(hero.pos.x)===4){
-    sp.className=hero.crouching?'pulse-ready':''
-    sp.textContent=hero.crouching?'🫣 蹲伏在风口槽内 · 巨型雨刷将从头顶掠过！':'⚡ 暴雨挡风玻璃！按 C 蹲伏躲雨刷，按 F 凝结中段声波桥！'
-  }else if(hero.pulseCd<=0){
-    sp.className='pulse-ready'
-    sp.textContent='📻 98.6 电波脉冲已充能 · 按 F 或左键释放金色声波环（显桥/碎藤/震晕怪）'
+    nextCls=hero.crouching?'pulse-ready':''
+    nextText=hero.crouching?'🫣 蹲伏在风口槽内 · 巨型雨刷将从头顶掠过！':'⚡ 暴雨挡风玻璃！按 C 蹲伏躲雨刷，按 F 凝结中段声波桥！'
+  }else if(pReady){
+    nextCls='pulse-ready'
+    nextText='📻 98.6 电波脉冲已充能 · 按 F 或左键释放金色声波环（显桥/碎藤/震晕怪）'
   }else{
-    sp.className=''
-    sp.textContent='⏳ 98.6 电波充能中……'
+    nextText='⏳ 98.6 电波充能中……'
   }
+  if(hudCache.cls!==nextCls){hudCache.cls=nextCls;sp.className=nextCls}
+  if(hudCache.text!==nextText){hudCache.text=nextText;sp.textContent=nextText}
 }
 
 // ===== Hazards: Wraiths, Rearview Mirror Pendulum, Giant Wipers & Colossal Loneliness Titan! =====
@@ -347,9 +356,9 @@ function stepHazards(dt){
   const p=hero.pos
   let maxTension=st.chaseStarted?1:0
 
-  // Activate Room 2 Wraith when entering x > 32.5; Room 3 Wraith when climbing onto Upper Deck!
-  if(p.x>32.5&&p.x<55.5)world.wraiths[0].active=true
-  if(p.x>71.0&&p.y>2.6&&p.x<85.5)world.wraiths[1].active=true
+  // Activate Room 2 Wraith when approaching x > 34.8; Room 3 Wraith when stepping onto Upper Deck!
+  if(p.x>34.8&&p.x<55.5)world.wraiths[0].active=true
+  if(p.x>73.0&&p.y>3.0&&p.x<85.5)world.wraiths[1].active=true
 
   // Activate Room 5 Colossal Shadow of Loneliness Titan!
   if(!st.chaseStarted&&p.x>117.2&&!st.dawnBroken){
@@ -382,7 +391,9 @@ function stepHazards(dt){
     if(abs(p.y-wp.y)<1.8&&dist>.3){
       w.yaw=Math.atan2(dx,dz)
       w.root.rotation.y=w.yaw
-      wp.x=clamp(wp.x+(dx/dist)*w.speed*dt,w.minX,w.maxX)
+      // Keep Room 2 Wraith behind Static Wall #0 until it is shattered so it never clips through solid vines!
+      const effMinX=(w===world.wraiths[0]&&!world.staticWalls[0].shattered)?38.6:w.minX
+      wp.x=clamp(wp.x+(dx/dist)*w.speed*dt,effMinX,w.maxX)
       wp.z=clamp(wp.z+(dz/dist)*w.speed*dt,-3.5,3.5)
       w.leftArm.rotation.x=-1.2+sin(time*9)*.35
       w.rightArm.rotation.x=-1.2-sin(time*9)*.35
@@ -411,7 +422,7 @@ function stepHazards(dt){
       const bx=sin(w.angle),bz=cos(w.angle)
       const rx=p.x-w.x,rz=p.z-(-4.0)
       const along=rx*bx+rz*bz
-      if(along>.6&&along<6.9){
+      if(along>.3&&along<6.9){
         const perp=abs(rx*bz-rz*bx)
         if(perp<2.2)maxTension=max(maxTension,.72)
         // Standing tall (h=1.82) gets swept by the 1.35m-high blade; Crouching (h=1.08) ducks cleanly underneath!
@@ -502,7 +513,7 @@ function triggerGrabCapture(enemy,reason='wraith'){
 
 function stepCaughtCinematic(dt){
   caughtTime+=dt
-  bubu.animate(time,dt,false,false,false,'dizzy')
+  bubu.animate(time,dt,false,false,true,'')
   if(caughtTime>=1.2&&$('caughtFx').style.opacity!=='1'){
     $('caughtFx').style.opacity='1'
     grabRimLight.intensity=0
@@ -854,7 +865,7 @@ function showEndingCard(){
     for(let i=1;i<=5;i++)world.resetRoomMechanics(i,st)
     phase='play';$('hud').hidden=false;atomicResetCurrentRoom(true);showRoomBanner(1)
   })
-  addB('回萌萌的家',()=>location.href='./home.html')
+  addB('回萌萌的家',()=>location.href='./index.html')
   $('endModal').showModal()
 }
 
@@ -1000,7 +1011,7 @@ function stepPlayer(dt){
   bubu.root.scale.y=damp(bubu.root.scale.y,targetSy,14,dt)
   bubu.root.scale.x=bubu.root.scale.z=.84
   bubu.pivot.rotation.x=damp(bubu.pivot.rotation.x,hero.slideTimer>0?.32:(hero.sprinting?.18:0),10,dt)
-  bubu.animate(time,dt,hSpd>.25,!hero.ground,hero.sprinting,hero.crouching?'sit':'',{speed:hSpd,wind:hero.sprinting?.6:.25})
+  bubu.animate(time,dt,hSpd>.25,!hero.ground,false,hero.crouching?'sit':'',{speed:hSpd,wind:hero.sprinting?.6:.25})
   bubuShade.position.set(p.x,max(0,floorY)+.03,p.z)
 }
 
@@ -1053,8 +1064,10 @@ function updateCamera(dt){
   }
 
   const wantFov=st.chaseStarted?51:(hero.crouching?41:44)
-  camera.fov=damp(camera.fov,wantFov,6,dt)
-  camera.updateProjectionMatrix()
+  if(abs(camera.fov-wantFov)>.03){
+    camera.fov=damp(camera.fov,wantFov,6,dt)
+    camera.updateProjectionMatrix()
+  }
 
   const lookAhead=st.chaseStarted?2.6:1.4
   const desiredPos=V(
@@ -1078,7 +1091,8 @@ function updateCamera(dt){
 function enterCrouchOrSlide(){
   if(phase!=='play'||pausedByUI)return
   const hSpd=hypot(hero.vel.x,hero.vel.z)
-  if(hero.sprinting&&hSpd>6.2&&hero.ground){
+  // In Room 4 (Giant Wipers), pressing C stays safely crouched underneath the sweeping blades instead of auto-standing!
+  if(hero.sprinting&&hSpd>4.8&&hero.ground&&roomAtX(hero.pos.x)!==4){
     hero.crouching=true;hero.slideTimer=.46;hero.autoStandSlide=true
     hero.slideDir.set(sin(hero.rotY),0,cos(hero.rotY)).normalize()
     sound.slideWhoosh();shakeAmp=max(shakeAmp,.09)
@@ -1120,6 +1134,7 @@ addEventListener('keydown',e=>{
   if(!keys.has(e.code)){keys.add(e.code);handleKey(e.code)}
 })
 addEventListener('keyup',e=>keys.delete(e.code))
+addEventListener('blur',()=>{keys.clear();stickX=stickY=0;sprintHoldTouch=false})
 
 canvas.onpointerdown=e=>{
   if(phase!=='play'||pausedByUI)return
@@ -1141,13 +1156,14 @@ pad.onpointermove=e=>{
 }
 pad.onpointerup=pad.onpointercancel=()=>{padId=null;stickX=stickY=0;knob.style.transform=''}
 $('pulseBtn').onclick=()=>{sound.unlock();fireRadioPulse()}
-$('sprintBtn').onpointerdown=e=>{e.preventDefault();sound.unlock();sprintHoldTouch=true}
+$('sprintBtn').onpointerdown=e=>{e.preventDefault();sound.unlock();$('sprintBtn').setPointerCapture?.(e.pointerId);sprintHoldTouch=true}
 $('sprintBtn').onpointerup=$('sprintBtn').onpointercancel=()=>{sprintHoldTouch=false}
 $('jumpBtn').onpointerdown=e=>{e.preventDefault();sound.unlock();hero.jumpBuf=.17}
 $('crouchBtn').onclick=()=>{sound.unlock();toggleCrouch()}
 $('use').onclick=()=>{sound.unlock();actionFn?.()}
 $('resetRoom').onclick=()=>{sound.unlock();atomicResetCurrentRoom(false)}
-$('mute').onclick=()=>{sound.setMuted(!sound.muted);$('mute').textContent=sound.muted?'🔇':'🔊'}
+sound.setMuted(getMuted());$('mute').textContent=sound.muted?'🔇':'🔊'
+$('mute').onclick=()=>{sound.setMuted(!sound.muted);setMuted(sound.muted);$('mute').textContent=sound.muted?'🔇':'🔊'}
 $('voiceBtn').onclick=()=>{sound.setVoiceEnabled(!sound.voiceEnabled);$('voiceBtn').textContent=sound.voiceEnabled?'🗣️ 语音开':'🔇 语音关'}
 
 // ===== Start Flow: ComfyUI MiniMax H3 FL2VA Video -> 2.5D Car Abyss Climax! =====
@@ -1185,7 +1201,7 @@ $('start').onclick=()=>{
   $('intro').hidden=true
   phase='video'
   cinema.hidden=false
-  video.currentTime=0
+  if(video.readyState>0)video.currentTime=0
   const pr=video.play()
   if(pr&&typeof pr.catch==='function')pr.catch(()=>enterCarAbyss())
 }
@@ -1196,23 +1212,29 @@ let prev=performance.now()
 function frame(now){
   const rawDt=min(.05,(now-prev)/1000)
   prev=now
+  if(phase==='video'||!$('finaleCinema').hidden){
+    requestAnimationFrame(frame)
+    return
+  }
   // Dramatic 0.16x slow-mo hit-stop right at Titan shatter impact (endingStage===0)!
   const dt=(phase==='ending'&&endingStage===0)?rawDt*.16:rawDt
-  time+=dt
+  const simDt=(phase==='play'&&pausedByUI)?0:dt
+  time+=simDt
   if(time>noticeUntil)$('line').hidden=true
 
-  world.update(time,dt,st,
+  world.update(time,simDt,st,
     ()=>sound.thunder(),
     wx=>{
-      if(phase==='play'&&abs(hero.pos.x-wx)<12)sound.wiperSweep(clamp((12-abs(hero.pos.x-wx))/12,0,1)*.075)
-    }
+      if(phase==='play'&&!pausedByUI&&abs(hero.pos.x-wx)<12)sound.wiperSweep(clamp((12-abs(hero.pos.x-wx))/12,0,1)*.075)
+    },
+    hero.pos.x
   )
 
   if(phase==='ending'){
     stepEndingClimax(rawDt)
   }else if(phase==='caught'){
     stepCaughtCinematic(dt)
-  }else if(phase==='play'){
+  }else if(phase==='play'&&!pausedByUI){
     stepPlayer(dt)
     if(phase==='play'){
       updatePulseVisual(dt)

@@ -1,4 +1,5 @@
 import {balance,buy,displayItems,furniture,parkNames,readSave} from './world-save.js'
+import {rooms} from './home-world.js'
 
 function element(parent,tag,label='',className=''){
   const node=document.createElement(tag)
@@ -49,25 +50,26 @@ export function createBag({decor,view,panel,refresh,inspect}){
     if(shop){
       const grid=element(list,'div','','shop-grid')
       for(const {id,name,room,cost} of furniture){
+        const placedRoom=rooms[decor.placement(id)?.room]?.name??room
         const card=element(grid,'div','','product')
         picture(card,id)
         element(card,'strong',name)
-        element(card,'small',room)
+        element(card,'small',save.furniture.includes(id)?placedRoom:room)
         const row=element(card,'div','','product-actions')
         if(save.furniture.includes(id)){
           const on=save.displayed.includes(id)
           button(row,on?'收起':'摆放',()=>place([id],!on),on?'':'accent')
-          if(on)button(row,'看看',()=>inspect(id,room+' · '+name),'accent')
+          if(on)button(row,'看看',()=>inspect(id,placedRoom+' · '+name),'accent')
         }else{
           const pay=button(row,'购买  ★ '+cost,()=>{
-            change(buy(id),name+'已摆在'+room+'，点「看看」欣赏。')
+            change(buy(id),name+'已摆在'+room+'，点家具即可互动体验！')
           },'accent')
           pay.disabled=cost>available
         }
       }
       const footer=element(list,'div','','inventory-row')
       element(footer,'span','已拥有 '+save.furniture.length+' / '+furniture.length)
-      link(footer,'去奇妙房间赚星星 ↗','./')
+      link(footer,'去奇妙房间赚星星 ↗','./room.html')
       return
     }
     const shells=save.shells.map(i=>'shell-'+i)

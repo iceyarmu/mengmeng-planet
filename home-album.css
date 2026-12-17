@@ -53,3 +53,14 @@
   .album-controls :is(button,a){padding:9px}
   .photo-book .album-caption button{font-size:24px;padding:0}
 }
+
+/* Fullscreen Free-Camera Viewfinder Mode */
+body.photo-mode>:is(header,nav,#homeTools,#notice,#actions,#stick,footer,#thoughts){display:none!important}
+.mm-viewfinder{position:fixed;inset:0;pointer-events:none;z-index:20;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:20px}
+.mm-viewfinder[hidden]{display:none!important}
+.mm-vf-frame{position:fixed;inset:22px;border:2px dashed rgba(255,244,210,.55);border-radius:26px;box-shadow:inset 0 0 0 1px rgba(89,52,30,.18);pointer-events:none}
+.mm-vf-tip{background:rgba(48,28,20,.82);color:#fff8e6;padding:8px 18px;border-radius:99px;font-size:13px;font-weight:700;border:1px solid rgba(255,224,160,.4);backdrop-filter:blur(8px);max-width:90vw;text-align:center}
+.mm-vf-bar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;pointer-events:auto;margin-bottom:6px}
+.mm-vf-bar button{padding:10px 18px;border-radius:99px;font-size:14px}
+.mm-vf-flash{position:fixed;inset:0;background:#fffdf5;opacity:0;pointer-events:none;transition:opacity .22s ease}
+.mm-vf-flash.pop{opacity:.78;transition:none}

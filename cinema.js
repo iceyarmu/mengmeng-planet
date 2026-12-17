@@ -1,4 +1,8 @@
 import * as T from 'three'
+import {isStoryStarted} from './world-save.js'
+import {makePostcardDataUrl} from './story-core.js'
+import bubuSydneyUrl from './bubu-sydney.jpg'
+import bubuHomeUrl from './bubu-home.jpg'
 import './cinema.css'
 
 const GALLERY_KEY = 'mengmeng.gallery.v1'
@@ -8,7 +12,8 @@ export const MEDIA = {
     './media/img/char-mengmeng.webp',
     './media/img/char-brother.webp',
     './media/img/char-benben.webp',
-    './media/img/char-baby.webp'
+    './media/img/char-baby.webp',
+    bubuHomeUrl
   ],
   characters: [
     {
@@ -46,6 +51,25 @@ export const MEDIA = {
       outfit: '暖红针织围巾 · 海军蓝条纹毛衣',
       quote: '“留一颗小星星在床边，今晚我就梦见自己睡在月亮上啦。”',
       unlockHint: '在家中与宝宝熊互动，或在第二章《被子下面的王国》救出它后收录'
+    },
+    {
+      id: 4,
+      name: '布布',
+      role: '九千公里归途旅人',
+      portrait: bubuSydneyUrl,
+      reunionPortrait: bubuHomeUrl,
+      outfit: '暖焦糖卷毛绒 · 深红缎带蝴蝶结 · 爱心耳标',
+      quote: '“只要听见 FM 98.6 里的呼唤，哪怕隔着九千公里，我也能找到回家的路。”',
+      unlockHint: '踏入《布布回家记》或前传任意篇章后收录，大团圆后更新归家留影'
+    },
+    {
+      id: 5,
+      name: '阿旧',
+      role: '阁楼里的补丁新伙伴',
+      portrait: './media/img/ch8-dawn.webp',
+      outfit: '温柔补丁毛绒 · 晨曦围巾',
+      quote: '“原来天亮以后，我也一样可以牵着大家的手一起回家。”',
+      unlockHint: '通关经典番外第八章《凌晨五点的最后冒险》迎接日出后收录'
     }
   ],
   worlds: {
@@ -54,8 +78,8 @@ export const MEDIA = {
       title: '萌萌的家',
       tag: '温暖枢纽',
       img: './media/img/world-home.webp',
-      url: './home.html',
-      caption: '午后阳光透过蕾丝窗帘，四只毛绒伙伴围着蜂蜜饼干等你回家。',
+      url: './index.html',
+      caption: '午后阳光透过蕾丝窗帘，毛绒伙伴们围着蜂蜜饼干等你回家。',
       unlockHint: '踏入「萌萌的家」即可收录'
     },
     room: {
@@ -63,7 +87,7 @@ export const MEDIA = {
       title: '奇妙房间 · 饼干大冒险',
       tag: '40 关经典闯关',
       img: './media/img/world-room.webp',
-      url: './index.html',
+      url: './room.html',
       caption: '跃过积木塔与针织坐墩，收集漂浮在金色光束里的蜂蜜饼干。',
       unlockHint: '在「奇妙房间」通过任意 1 关即可收录'
     },
@@ -92,7 +116,7 @@ export const MEDIA = {
       title: '留一颗星星陪我',
       tag: '宝宝熊的心愿',
       img: './media/img/wish-lamp.webp',
-      url: './home.html#lamp',
+      url: './index.html#lamp',
       video: 'lamp',
       caption: '一颗暖金色星星夜灯，把温柔星光洒满整个睡前卧室。',
       unlockHint: '在卧室为宝宝熊点亮星星夜灯后收录'
@@ -102,7 +126,7 @@ export const MEDIA = {
       title: '把海浪带回家',
       tag: '小笨笨的心愿',
       img: './media/img/wish-chime.webp',
-      url: './home.html#chime',
+      url: './index.html#chime',
       video: 'chime',
       caption: '珊瑚贝、浪花贝与暮光贝随微风轻响，客厅里满是海湾的气息。',
       unlockHint: '和小笨笨找齐 3 枚彩贝并串起风铃后收录'
@@ -112,7 +136,7 @@ export const MEDIA = {
       title: '摩天轮的约定',
       tag: '熊哥哥的心愿',
       img: './media/img/wish-wheel.webp',
-      url: './home.html#wheel',
+      url: './index.html#wheel',
       video: 'wheel',
       caption: '在摩天轮最高处的灯串下，将那片玫瑰色晚霞永久珍藏。',
       unlockHint: '与熊哥哥坐上摩天轮最高处拍下黄昏合照后收录'
@@ -210,6 +234,102 @@ export const MEDIA = {
       unlockHint: '通关第八章终章《凌晨五点的最后冒险》后收录完整绘本'
     }
   ],
+  bubuArt: [
+    {
+      id: 'nightmare1',
+      title: '前传 01 · 雨夜地下车库',
+      mysteryTitle: '未知梦境 · 01',
+      tag: '悉尼长夜梦魇',
+      img: './nightmare-cover.jpg',
+      url: './nightmare1.html',
+      video: 'nm1',
+      caption: '悉尼雨夜的巨型地下车库里，红丝带小熊在探照灯阴影间寻找温暖微光。',
+      unlockHint: '踏入前传第 1 段梦境后解锁剧照'
+    },
+    {
+      id: 'nightmare2',
+      title: '前传 02 · 雾夜月亮公园',
+      mysteryTitle: '未知梦境 · 02',
+      tag: '悉尼长夜梦魇',
+      img: './nightmare2-cover.jpg',
+      url: './nightmare2.html',
+      video: 'nm2',
+      caption: '浓雾笼罩的码头与月亮大门后，手电筒的光束是唯一能让时光定格的勇气。',
+      unlockHint: '踏入前传第 2 段梦境后解锁剧照'
+    },
+    {
+      id: 'nightmare3',
+      title: '前传 03 · 午夜车厢深渊',
+      mysteryTitle: '未知梦境 · 03',
+      tag: '悉尼长夜梦魇',
+      img: './nightmare3-cover.jpg',
+      url: './nightmare3.html',
+      video: 'nm3',
+      caption: 'FM 98.6 穿透黑夜照亮深渊，孤独巨影在破晓金光里碎作满天萤火虫。',
+      unlockHint: '踏入前传第 3 段梦境后解锁剧照'
+    },
+    {
+      id: 'sydney',
+      title: '正篇 01 · 悉尼夜车 × 午夜电波',
+      mysteryTitle: '未知篇章 · 01',
+      tag: '布布回家记',
+      img: bubuSydneyUrl,
+      url: './sydney.html',
+      caption: '悉尼夜车后座与北京客厅之间，一缕 FM 98.6 电波跨越九千公里接通了彼此。',
+      unlockHint: '开启主线第 1 章后揭晓记忆明信片'
+    },
+    {
+      id: 'ocean',
+      title: '正篇 02 · 悉尼港灯塔大航海',
+      mysteryTitle: '未知篇章 · 02',
+      tag: '布布回家记',
+      postcard: 'harbour-sail',
+      url: './harbour.html',
+      caption: '霍恩比灯塔 240° 金光照亮航道，红丝带号迎着北京暖风驶过海港大桥。',
+      unlockHint: '开启主线第 2 章后揭晓记忆明信片'
+    },
+    {
+      id: 'book',
+      title: '正篇 03 · 世界航海图绘本',
+      mysteryTitle: '未知篇章 · 03',
+      tag: '布布回家记',
+      postcard: 'boarding-pass',
+      url: './storybook.html',
+      caption: '跨过 0° 赤道线、走过亲手画出的彩虹纸桥，星光登机牌带你启程北上。',
+      unlockHint: '开启主线第 3 章后揭晓记忆明信片'
+    },
+    {
+      id: 'airport',
+      title: '正篇 04 · 北京机场行李塔',
+      mysteryTitle: '未知篇章 · 04',
+      tag: '布布回家记',
+      postcard: 'airport-reunion',
+      url: './airport.html',
+      caption: '凌晨三点的北京国际机场 T3，接机小队终于在三维世界里第一次拥抱布布！',
+      unlockHint: '开启主线第 4 章后揭晓记忆明信片'
+    },
+    {
+      id: 'balcony',
+      title: '正篇 05 · 北京清晨阳台森林',
+      mysteryTitle: '未知篇章 · 05',
+      tag: '布布回家记',
+      postcard: 'balcony-rainbow',
+      url: './garden.html',
+      caption: '乘着慢吞吞蜗牛与蒲公英降落伞，在晨雨后的百米彩虹下推开家门阳台。',
+      unlockHint: '开启主线第 5 章后揭晓记忆明信片'
+    },
+    {
+      id: 'reunion',
+      title: '终章 06 · 凌晨五点大团圆',
+      mysteryTitle: '未知终章 · 06',
+      tag: '布布回家记',
+      img: bubuHomeUrl,
+      requireCleared: true,
+      url: './reunion.html',
+      caption: '清晨六点，九千公里归途圆满——布布终于安稳靠在熊哥哥身旁回家了 ♥',
+      unlockHint: '通关主线终章后揭晓珍贵团圆合影'
+    }
+  ],
   videos: {
     home: {
       id: 'home',
@@ -217,7 +337,7 @@ export const MEDIA = {
       title: '回到萌萌的家',
       src: './media/video/v1-home-welcome.mp4',
       poster: './media/img/world-home.webp',
-      url: './home.html',
+      url: './index.html',
       caption: '午后暖阳与串灯交织，萌萌、熊哥哥、小笨笨与宝宝熊捧着蜂蜜饼干欢迎你回家。',
       unlockHint: '踏入「萌萌的家」即可放映'
     },
@@ -227,7 +347,7 @@ export const MEDIA = {
       title: '留一颗星星陪我',
       src: './media/video/v2-wish-lamp.mp4',
       poster: './media/img/wish-lamp.webp',
-      url: './home.html#lamp',
+      url: './index.html#lamp',
       caption: '床头的小星星温柔点亮，宝宝熊依偎在萌萌怀里安心进入梦乡。',
       unlockHint: '完成宝宝熊心愿「留一颗星星陪我」后解锁'
     },
@@ -237,7 +357,7 @@ export const MEDIA = {
       title: '把海浪带回家',
       src: './media/video/v3-wish-chime.mp4',
       poster: './media/img/wish-chime.webp',
-      url: './home.html#chime',
+      url: './index.html#chime',
       caption: '海湾拾来的三枚彩贝在窗前轻晃叮当，阳光与浪声一起飘进家里。',
       unlockHint: '完成小笨笨心愿「把海浪带回家」后解锁'
     },
@@ -247,29 +367,96 @@ export const MEDIA = {
       title: '摩天轮的约定',
       src: './media/video/v4-wish-wheel.mp4',
       poster: './media/img/wish-wheel.webp',
-      url: './home.html#wheel',
+      url: './index.html#wheel',
       caption: '在游乐场摩天轮的最高处，与熊哥哥一起定格玫瑰金色的黄昏。',
       unlockHint: '完成熊哥哥心愿「摩天轮的约定」后解锁'
     },
     ch1: {
       id: 'ch1',
-      badge: '冒险序幕 · 第一章',
+      badge: '番外序幕 · 第一章',
       title: '午夜十二点 · 冒险启程',
       src: './media/video/v5-ch1-midnight.mp4',
       poster: './media/img/ch1-midnight.webp',
       url: './adventure.html',
       caption: '月光洒进安静的午夜客厅，萌萌点亮小手电，勇敢踏上奇妙冒险。',
-      unlockHint: '踏入第一章《午夜客厅》开始冒险后解锁'
+      unlockHint: '踏入经典番外第一章《午夜客厅》后解锁'
     },
     ch8: {
       id: 'ch8',
-      badge: '终章日出 · 第八章',
+      badge: '番外终章 · 第八章',
       title: '天亮之前 · 带阿旧回家',
+      mysteryTitle: '番外终章 · 神秘日出短片',
       src: './media/video/v6-ch8-sunrise.mp4',
       poster: './media/img/ch8-dawn.webp',
       url: './dawn.html',
       caption: '清晨六点的第一缕朝阳里，阿旧牵住萌萌的手——每个毛绒伙伴都不会被遗忘。',
-      unlockHint: '通关第八章《凌晨五点的最后冒险》迎接日出后解锁'
+      unlockHint: '通关经典番外第八章迎接日出后解锁'
+    },
+    nm1: {
+      id: 'nm1',
+      badge: '前传 CG · 01',
+      title: '雨夜地下车库 · 序幕',
+      mysteryTitle: '未知梦境短片 · 01',
+      src: './nightmare-intro.mp4',
+      poster: './nightmare-cover.jpg',
+      url: './nightmare1.html',
+      caption: '悉尼第三夜的冰冷车库中，独自守在黑车后的布布鼓起勇气推开了车门。',
+      unlockHint: '踏入梦魇前传第 1 章后解锁放映'
+    },
+    nm2: {
+      id: 'nm2',
+      badge: '前传 CG · 02',
+      title: '雾夜月亮公园 · 序幕',
+      mysteryTitle: '未知梦境短片 · 02',
+      src: './nightmare2-intro.mp4',
+      poster: './nightmare2-cover.jpg',
+      url: './nightmare2.html',
+      caption: '穿过海雾弥漫的码头，咧嘴微笑的月亮大门后传来了走音的八音盒声。',
+      unlockHint: '踏入梦魇前传第 2 章后解锁放映'
+    },
+    nm3: {
+      id: 'nm3',
+      badge: '前传 CG · 03',
+      title: '午夜车厢深渊 · 序幕',
+      mysteryTitle: '未知梦境短片 · 03',
+      src: './nightmare3-intro.mp4',
+      poster: './nightmare3-cover.jpg',
+      url: './nightmare3.html',
+      caption: '三夜的孤独将车厢撕裂成深渊，而一束来自北京的 98.6 金色频率悄然落下。',
+      unlockHint: '踏入梦魇前传第 3 章后解锁放映'
+    },
+    nm3f1: {
+      id: 'nm3f1',
+      badge: '破晓连映 · 第一幕',
+      title: '破晓碎影 · 击碎孤独',
+      mysteryTitle: '未知破晓终章短片 · 01',
+      src: './nightmare3-finale-1.mp4',
+      poster: './nightmare3-cover.jpg',
+      url: './nightmare3.html',
+      caption: 'FM 98.6 金色冲击穿透黑夜，孤独巨影化作漫天温暖的晨曦萤火虫。',
+      unlockHint: '通关梦魇前传终章后解锁放映'
+    },
+    nm3f2: {
+      id: 'nm3f2',
+      badge: '破晓连映 · 第二幕',
+      title: '缓缓苏醒 · 悉尼晨光',
+      mysteryTitle: '未知破晓终章短片 · 02',
+      src: './nightmare3-finale-2.mp4',
+      poster: './nightmare3-finale-sleep.jpg',
+      url: './nightmare3.html',
+      caption: '漫天萤火虫散落回安静的后座，清晨阳光照醒了独自熬过三夜的布布。',
+      unlockHint: '通关梦魇前传终章后解锁放映'
+    },
+    nm3f3: {
+      id: 'nm3f3',
+      badge: '破晓连映 · 第三幕',
+      title: '真实电波 · FM 98.6',
+      mysteryTitle: '未知破晓终章短片 · 03',
+      src: './nightmare3-finale-3.mp4',
+      poster: './nightmare3-ending.jpg',
+      url: './nightmare3.html',
+      caption: '现实中前排收音机亮起暖金色 98.6，北京萌萌的声音跨越九千公里传来！',
+      unlockHint: '通关梦魇前传终章后解锁放映'
     }
   }
 }
@@ -350,14 +537,29 @@ export function getUnlockState() {
     !!chSaves[0]?.photo ||
     (typeof chSaves[0]?.box === 'number' && chSaves[0].box !== -8)
 
+  const nm3Done = !!readJson('mengmeng.nightmare.abyss.v1')?.completed || (world.story?.nightmares || []).includes('nightmare3')
+  const bubuAnyStarted = ['nightmare1', 'nightmare2', 'nightmare3', 'sydney', 'ocean', 'book', 'airport', 'balcony', 'reunion'].some((id) => isStoryStarted(id))
+  const bubuHome = world.story?.bubuHome === true || !!readJson('mengmeng.story.reunion.v1')?.completed
+
   const videos = {
     home: true,
     lamp: wishes.lamp === 'done' || store.films.includes('lamp'),
     chime: wishes.chime === 'done' || store.films.includes('chime'),
     wheel: wishes.wheel === 'done' || store.films.includes('wheel'),
     ch1: ch1Started || chaptersCleared[0],
-    ch8: chaptersCleared[7] || store.films.includes('ch8')
+    ch8: chaptersCleared[7] || store.films.includes('ch8'),
+    nm1: isStoryStarted('nightmare1') || store.films.includes('nm1'),
+    nm2: isStoryStarted('nightmare2') || store.films.includes('nm2'),
+    nm3: isStoryStarted('nightmare3') || store.films.includes('nm3'),
+    nm3f1: nm3Done || store.films.includes('nm3f1'),
+    nm3f2: nm3Done || store.films.includes('nm3f2'),
+    nm3f3: nm3Done || store.films.includes('nm3f3')
   }
+
+  const bubuArtUnlocked = MEDIA.bubuArt.map((item) => {
+    if (item.requireCleared) return bubuHome
+    return isStoryStarted(item.id)
+  })
 
   const worlds = {
     home: true,
@@ -389,31 +591,43 @@ export function getUnlockState() {
       world.player === 3 ||
       (Array.isArray(world.guests) && world.guests.includes(3)) ||
       (wishes.lamp && wishes.lamp !== 'new') ||
-      chaptersCleared[1]
+      chaptersCleared[1],
+    store.chars.includes(4) || bubuAnyStarted || bubuHome,
+    store.chars.includes(5) || chaptersCleared[7]
   ]
 
   const videoCount = Object.values(videos).filter(Boolean).length
+  const videosTotal = Object.keys(MEDIA.videos).length
   const artCount =
     Object.values(worlds).filter(Boolean).length +
     Object.values(wishArt).filter(Boolean).length +
-    chaptersCleared.filter(Boolean).length
+    chaptersCleared.filter(Boolean).length +
+    bubuArtUnlocked.filter(Boolean).length
+  const artTotal =
+    Object.keys(MEDIA.worlds).length +
+    Object.keys(MEDIA.wishes).length +
+    MEDIA.chapters.length +
+    MEDIA.bubuArt.length
   const charCount = chars.filter(Boolean).length
+  const charsTotal = MEDIA.characters.length
 
   return {
     videos,
     worlds,
     wishArt,
     chaptersCleared,
+    bubuArtUnlocked,
+    bubuHome,
     chars,
     counts: {
       videos: videoCount,
-      videosTotal: 6,
+      videosTotal,
       art: artCount,
-      artTotal: 15,
+      artTotal,
       chars: charCount,
-      charsTotal: 4,
+      charsTotal,
       unlocked: videoCount + artCount + charCount,
-      total: 25
+      total: videosTotal + artTotal + charsTotal
     }
   }
 }
@@ -500,6 +714,38 @@ export function upgradeScene(renderer, scene, opts = {}) {
 /* ---------- Fullscreen Storybook Cinema Player ---------- */
 
 let activeCinema = null
+const activeOverlays = new Set()
+
+export function isCinemaOverlayOpen() {
+  return !!(activeCinema || activeOverlays.size > 0)
+}
+
+function closeAllGalleryOverlays() {
+  for (const fn of [...activeOverlays]) fn(false)
+}
+
+function normalizePagePath(p) {
+  return p.replace(/\/(index|home)\.html$/i, '/')
+}
+
+function bindOverlayLink(anchor, url) {
+  anchor.onclick = (e) => {
+    try {
+      const target = new URL(url, location.href)
+      if (target.origin === location.origin && normalizePagePath(target.pathname) === normalizePagePath(location.pathname) && target.hash) {
+        e.preventDefault()
+        closeAllGalleryOverlays()
+        if (location.hash === target.hash) {
+          window.dispatchEvent(new Event('hashchange'))
+        } else {
+          location.hash = target.hash
+        }
+      }
+    } catch {
+      // let browser handle navigation
+    }
+  }
+}
 
 export function playCinema(videoOrKey, onDone) {
   const item = typeof videoOrKey === 'string' ? MEDIA.videos[videoOrKey] : videoOrKey
@@ -510,10 +756,8 @@ export function playCinema(videoOrKey, onDone) {
   if (item.id) recordFilmUnlocked(item.id)
   if (activeCinema) activeCinema.close(false)
 
-  const backdrop = document.createElement('div')
+  const backdrop = document.createElement('dialog')
   backdrop.className = 'mm-cinema-backdrop'
-  backdrop.setAttribute('role', 'dialog')
-  backdrop.setAttribute('aria-modal', 'true')
   backdrop.setAttribute('aria-label', item.title)
 
   const shell = document.createElement('div')
@@ -587,6 +831,7 @@ export function playCinema(videoOrKey, onDone) {
   shell.append(head, stage, foot)
   backdrop.append(shell)
   document.body.append(backdrop)
+  if (typeof backdrop.showModal === 'function') backdrop.showModal()
 
   const syncMuteLabel = () => {
     muteBtn.textContent = video.muted ? '🔇 已静音' : '🔊 原声开'
@@ -620,26 +865,35 @@ export function playCinema(videoOrKey, onDone) {
     replayBtn.hidden = false
     skipBtn.textContent = '继续冒险 ✓'
   }
+  video.onerror = () => {
+    unmuteHint.hidden = true
+    cap.textContent = (item.caption ? item.caption + ' · ' : '') + '（视频加载受限，可点击右上角继续）'
+    replayBtn.hidden = false
+    skipBtn.textContent = '继续冒险 ✓'
+  }
   replayBtn.onclick = () => {
     replayBtn.hidden = true
     video.currentTime = 0
     video.play().catch(() => {})
   }
 
-  const onKey = (e) => {
-    if (e.key === 'Escape') close(true)
-  }
-  window.addEventListener('keydown', onKey)
-
+  let closed = false
   function close(invokeDone = true) {
+    if (closed) return
+    closed = true
     if (activeCinema?.backdrop === backdrop) activeCinema = null
-    window.removeEventListener('keydown', onKey)
     video.pause()
     video.removeAttribute('src')
     video.load()
+    if (backdrop.open) backdrop.close()
     backdrop.remove()
     if (invokeDone) onDone?.()
   }
+
+  backdrop.addEventListener('cancel', (e) => {
+    e.preventDefault()
+    close(true)
+  })
 
   skipBtn.onclick = () => close(true)
   backdrop.onclick = (e) => {
@@ -666,10 +920,9 @@ export function playCinema(videoOrKey, onDone) {
 export function openLightbox(items, startIndex = 0) {
   if (!items.length) return
   let idx = Math.max(0, Math.min(startIndex, items.length - 1))
-  const box = document.createElement('div')
+  const box = document.createElement('dialog')
   box.className = 'mm-lightbox'
-  box.setAttribute('role', 'dialog')
-  box.setAttribute('aria-modal', 'true')
+  box.setAttribute('aria-label', '绘本大图预览')
 
   const inner = document.createElement('div')
   inner.className = 'mm-lightbox-inner'
@@ -706,6 +959,7 @@ export function openLightbox(items, startIndex = 0) {
   inner.append(img, bar)
   box.append(inner)
   document.body.append(box)
+  if (typeof box.showModal === 'function') box.showModal()
 
   function render() {
     const cur = items[idx]
@@ -725,6 +979,7 @@ export function openLightbox(items, startIndex = 0) {
       goLink.hidden = false
       goLink.href = cur.url
       goLink.textContent = '前往体验 ↗'
+      bindOverlayLink(goLink, cur.url)
     } else {
       goLink.hidden = true
     }
@@ -739,14 +994,24 @@ export function openLightbox(items, startIndex = 0) {
     render()
   }
   const onKey = (e) => {
-    if (e.key === 'Escape') cleanup()
-    else if (e.key === 'ArrowLeft') prev.onclick()
+    if (activeCinema) return
+    if (e.key === 'ArrowLeft') prev.onclick()
     else if (e.key === 'ArrowRight') next.onclick()
   }
+  let cleaned = false
   const cleanup = () => {
+    if (cleaned) return
+    cleaned = true
+    activeOverlays.delete(cleanup)
     window.removeEventListener('keydown', onKey)
+    if (box.open) box.close()
     box.remove()
   }
+  activeOverlays.add(cleanup)
+  box.addEventListener('cancel', (e) => {
+    e.preventDefault()
+    if (!activeCinema) cleanup()
+  })
   window.addEventListener('keydown', onKey)
   closeBtn.onclick = cleanup
   box.onclick = (e) => {
@@ -757,17 +1022,16 @@ export function openLightbox(items, startIndex = 0) {
 
 /* ---------- Progressive Collectible Gallery Modal ---------- */
 
-export function openGallery(initialTab = 'cinema') {
+export function openGallery(initialTab = 'cinema', onClose = null) {
+  closeAllGalleryOverlays()
   const existing = document.querySelector('.mm-gallery-backdrop')
   if (existing) existing.remove()
 
   const state = getUnlockState()
   const { counts } = state
 
-  const backdrop = document.createElement('div')
+  const backdrop = document.createElement('dialog')
   backdrop.className = 'mm-gallery-backdrop'
-  backdrop.setAttribute('role', 'dialog')
-  backdrop.setAttribute('aria-modal', 'true')
   backdrop.setAttribute('aria-label', '毛绒影院与绘本画廊')
 
   const card = document.createElement('div')
@@ -829,9 +1093,15 @@ export function openGallery(initialTab = 'cinema') {
   card.append(header, progressRow, body)
   backdrop.append(card)
   document.body.append(backdrop)
+  if (typeof backdrop.showModal === 'function') backdrop.showModal()
 
   const worldsArr = Object.entries(MEDIA.worlds).map(([k, w]) => ({ ...w, unlocked: !!state.worlds[k] }))
   const wishesArr = Object.entries(MEDIA.wishes).map(([k, w]) => ({ ...w, unlocked: !!state.wishArt[k] }))
+  const bubuArr = MEDIA.bubuArt.map((item, i) => ({
+    ...item,
+    img: item.postcard ? makePostcardDataUrl(item.postcard) : item.img,
+    unlocked: !!state.bubuArtUnlocked[i]
+  }))
   const chArr = MEDIA.chapters.map((c, i) => ({
     title: `第 ${c.num} 章 · ${c.title}`,
     tag: c.sub,
@@ -842,7 +1112,7 @@ export function openGallery(initialTab = 'cinema') {
     unlockHint: c.unlockHint,
     unlocked: !!state.chaptersCleared[i]
   }))
-  const unlockedArtPool = [...worldsArr, ...wishesArr, ...chArr].filter((item) => item.unlocked)
+  const unlockedArtPool = [...worldsArr, ...wishesArr, ...bubuArr, ...chArr].filter((item) => item.unlocked)
 
   function makeLockVeil(label = '未解锁') {
     const veil = document.createElement('div')
@@ -891,7 +1161,7 @@ export function openGallery(initialTab = 'cinema') {
       const info = document.createElement('div')
       info.className = 'mm-card-info'
       const st = document.createElement('strong')
-      st.textContent = item.unlocked ? item.title : `🔒 ${item.title}`
+      st.textContent = item.unlocked ? item.title : `🔒 ${item.mysteryTitle || item.title}`
       const p = document.createElement('p')
       p.textContent = item.unlocked ? item.caption : item.unlockHint
       info.append(st, p)
@@ -901,6 +1171,7 @@ export function openGallery(initialTab = 'cinema') {
         go.className = 'mm-unlock-link'
         go.href = item.url
         go.textContent = '前往探索解锁 ↗'
+        bindOverlayLink(go, item.url)
         info.append(go)
       }
 
@@ -954,7 +1225,7 @@ export function openGallery(initialTab = 'cinema') {
         const info = document.createElement('div')
         info.className = 'mm-card-info'
         const st = document.createElement('strong')
-        st.textContent = unlocked ? vid.title : `🔒 ${vid.title}`
+        st.textContent = unlocked ? vid.title : `🔒 ${vid.mysteryTitle || vid.title}`
         const p = document.createElement('p')
         p.textContent = unlocked ? vid.caption : vid.unlockHint
         info.append(st, p)
@@ -964,6 +1235,7 @@ export function openGallery(initialTab = 'cinema') {
           go.className = 'mm-unlock-link'
           go.href = vid.url
           go.textContent = '前往解锁短片 ↗'
+          bindOverlayLink(go, vid.url)
           info.append(go)
         }
 
@@ -975,11 +1247,12 @@ export function openGallery(initialTab = 'cinema') {
     } else if (key === 'art') {
       renderArtSection('温暖世界 · 主视觉绘本', worldsArr)
       renderArtSection('萌萌的家 · 心愿故事 CG', wishesArr)
-      renderArtSection('萌萌的奇妙冒险 · 全 8 章绘本', chArr)
+      renderArtSection('布布九千公里归途 · 主线与前传剧照', bubuArr)
+      renderArtSection('经典回忆录 · 午夜主题房 8 章绘本', chArr)
     } else if (key === 'family') {
       const label = document.createElement('div')
       label.className = 'mm-section-label'
-      label.textContent = `萌萌一家四口档案（已收录 ${counts.chars} / ${counts.charsTotal}）· 在家互动逐一解锁`
+      label.textContent = `毛绒大家庭档案（已收录 ${counts.chars} / ${counts.charsTotal}）· 随着互动与冒险逐步解锁`
       const grid = document.createElement('div')
       grid.className = 'mm-char-grid'
       MEDIA.characters.forEach((ch, idx) => {
@@ -990,7 +1263,7 @@ export function openGallery(initialTab = 'cinema') {
         wrap.className = 'mm-char-avatar-wrap'
         const img = document.createElement('img')
         img.className = 'mm-char-avatar'
-        img.src = ch.portrait
+        img.src = (ch.reunionPortrait && state.bubuHome) ? ch.reunionPortrait : ch.portrait
         img.alt = unlocked ? ch.name : '未解锁伙伴'
         wrap.append(img)
         if (!unlocked) wrap.append(makeLockVeil('待结识'))
@@ -999,7 +1272,7 @@ export function openGallery(initialTab = 'cinema') {
         role.className = 'mm-char-role'
         role.textContent = unlocked ? ch.role : '神秘家人'
         const name = document.createElement('h3')
-        name.textContent = unlocked ? ch.name : `🔒 ${ch.name}`
+        name.textContent = unlocked ? ch.name : (idx >= 4 ? '🔒 ？？？' : `🔒 ${ch.name}`)
         const q = document.createElement('p')
         q.className = 'mm-char-quote'
         q.textContent = unlocked ? ch.quote : ch.unlockHint
@@ -1013,19 +1286,23 @@ export function openGallery(initialTab = 'cinema') {
     }
   }
 
-  const onKey = (e) => {
-    if (e.key === 'Escape' && !activeCinema && !document.querySelector('.mm-lightbox')) {
-      cleanup()
-    }
-  }
-  const cleanup = () => {
-    window.removeEventListener('keydown', onKey)
+  let cleaned = false
+  const cleanup = (invokeClose = true) => {
+    if (cleaned) return
+    cleaned = true
+    activeOverlays.delete(cleanup)
+    if (backdrop.open) backdrop.close()
     backdrop.remove()
+    if (invokeClose) onClose?.()
   }
-  window.addEventListener('keydown', onKey)
-  closeBtn.onclick = cleanup
+  activeOverlays.add(cleanup)
+  backdrop.addEventListener('cancel', (e) => {
+    e.preventDefault()
+    if (!activeCinema && !document.querySelector('.mm-lightbox')) cleanup(true)
+  })
+  closeBtn.onclick = () => cleanup(true)
   backdrop.onclick = (e) => {
-    if (e.target === backdrop) cleanup()
+    if (e.target === backdrop) cleanup(true)
   }
 
   showTab(initialTab)

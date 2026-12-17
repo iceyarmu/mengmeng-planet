@@ -2,7 +2,9 @@ import * as T from 'three'
 import {teddy,disc,ball} from './art.js'
 import {travelActor} from './travel-actors.js'
 import {livingRoom} from './midnight.js'
-import {upgradeScene,enhanceChapterIntro,playCinema,createStoryCard,MEDIA} from './cinema.js'
+import {getMuted,setMuted} from './world-save.js'
+import {createStoryBgm} from './story-bgm.js'
+import {upgradeScene,enhanceChapterIntro,playCinema,createStoryCard,MEDIA,isCinemaOverlayOpen} from './cinema.js'
 
 const $=id=>document.getElementById(id),dialog=document.querySelector('dialog')
 const V=(...args)=>new T.Vector3(...args),{sin,cos,PI,hypot,abs}=Math,{clamp,smoothstep}=T.MathUtils
@@ -43,8 +45,24 @@ function save(){
   state.step=step
   try{localStorage.setItem(saveKey,JSON.stringify(state))}catch{}
 }
+const midBgm=createStoryBgm('midnight',{volume:.28})
+function syncMute(){
+  const m=getMuted()
+  midBgm.setMuted(m)
+  const b=$('mute')
+  if(b)b.textContent=m?'🔇':'🔊'
+}
+syncMute()
+$('mute')?.addEventListener('click',()=>{
+  const next=!getMuted()
+  setMuted(next)
+  syncMute()
+  if(!next)midBgm.start()
+})
+addEventListener('pointerdown',()=>{if(!getMuted())midBgm.start()},{once:true})
+addEventListener('keydown',()=>{if(!getMuted())midBgm.start()},{once:true})
 function ping(freq=550,len=.55,delay=0){
-  if(!sound)return
+  if(!sound||getMuted())return
   const osc=sound.createOscillator(),amp=sound.createGain(),start=sound.currentTime+delay
   osc.frequency.value=freq;osc.connect(amp);amp.connect(sound.destination)
   amp.gain.setValueAtTime(.095,start);amp.gain.exponentialRampToValueAtTime(.0001,start+len)
@@ -230,7 +248,7 @@ function startRace(){
 dialog.oncancel=e=>{if(phase==='end')e.preventDefault()}
 function ending(){
   phase='end';$('hud').hidden=true;$('line').hidden=true
-  popup('第一章　午夜客厅','毛线把小家伙缠成了一个蝴蝶结。\n小笨笨打了个哈欠，靠着萌萌睡着了。\n被窝里，悄悄亮起一颗星。\n\n'+(state.photo?'♥ 收藏了全家福':'还有一张照片藏在窗边'),[['前往第二章 · 被子下面的王国',()=>location.href='./blanket.html'],['🎬 重播第一章短片',()=>playCinema('ch1',ending)],['再玩一次',reset],['回家',()=>location.href='./home.html']],{img:MEDIA.chapters[0].img,caption:MEDIA.chapters[0].caption,video:'ch1'})
+  popup('第一章　午夜客厅','毛线把小家伙缠成了一个蝴蝶结。\n小笨笨打了个哈欠，靠着萌萌睡着了。\n被窝里，悄悄亮起一颗星。\n\n'+(state.photo?'♥ 收藏了全家福':'还有一张照片藏在窗边'),[['前往第二章 · 被子下面的王国',()=>location.href='./blanket.html'],['🎬 重播第一章短片',()=>playCinema('ch1',ending)],['再玩一次',reset],['回家',()=>location.href='./index.html']],{img:MEDIA.chapters[0].img,caption:MEDIA.chapters[0].caption,video:'ch1'})
 }
 function race(dt,moving){
   const b=bot.position
@@ -351,7 +369,7 @@ let previous=performance.now(),label=''
 function frame(now){
   const dt=Math.min(.06,(now-previous)/1000)
   previous=now
-  if(!dialog.open){
+  if(!dialog.open&&!isCinemaOverlayOpen()){
     time+=dt
     if(time>until)$('line').hidden=true
     cube.position.x=T.MathUtils.damp(cube.position.x,state.box,10,dt)

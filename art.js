@@ -3,6 +3,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import plushUrl from './plush.jpg'
 
 const sphere = new T.SphereGeometry(1,32,20)
+const unitBox = new T.BoxGeometry(1,1,1)
+const unitCyl16 = new T.CylinderGeometry(1,1,1,16)
 const materials = new Map()
 export function group(parent,x=0,y=0,z=0){
   const node = new T.Group()
@@ -26,10 +28,27 @@ export function ball(parent,color,x,y,z,w,h=w,d=w){
   return node
 }
 export function box(parent,color,x,y,z,w,h,d,r=.04){
-  return mesh(parent,r ? new RoundedBoxGeometry(w,h,d,2,r) : new T.BoxGeometry(w,h,d),color,x,y,z)
+  if(!r){
+    const node = mesh(parent,unitBox,color,x,y,z)
+    node.scale.set(w,h,d)
+    return node
+  }
+  return mesh(parent,new RoundedBoxGeometry(w,h,d,2,r),color,x,y,z)
 }
 export function disc(parent,color,x,y,z,r,h){
   return mesh(parent,new T.CylinderGeometry(r,r,h,64),color,x,y,z)
+}
+export function fastBox(parent,color,x,y,z,w,h,d){
+  const node = mesh(parent,unitBox,color,x,y,z)
+  node.scale.set(w,h,d)
+  node.castShadow = false
+  return node
+}
+export function fastDisc(parent,color,x,y,z,r,h){
+  const node = mesh(parent,unitCyl16,color,x,y,z)
+  node.scale.set(r,h,r)
+  node.castShadow = false
+  return node
 }
 export function paint(draw){
   const canvas = document.createElement('canvas')
@@ -177,4 +196,54 @@ export function cookie(scene,x,y,z){
   }
   face.rotation.x=1.23
   return root
+}
+
+const fleeceCache=new Map()
+export function addFleece(parent,color,count=4200){
+  const hex=typeof color==='number'?color:color.getHex()
+  const key=hex+'_'+count
+  let cached=fleeceCache.get(key)
+  if(!cached){
+    let seed=27+(hex&255)
+    const random=()=>(seed=seed*16807%2147483647)/2147483647
+    const positions=new Float32Array(count*9)
+    const normals=new Float32Array(count*9)
+    const colors=new Float32Array(count*9)
+    const axis=new T.Vector3(),across=new T.Vector3(),tint=new T.Color()
+    let p=0
+    for(let i=0;i<count;i++){
+      const angle=i*2.399963
+      const height=(i+.5)/(count*.5)-1
+      const radius=Math.sqrt(Math.max(0,1-height*height))
+      axis.set(radius*Math.sin(angle),height,radius*Math.cos(angle))
+      across.set(Math.cos(angle),0,-Math.sin(angle))
+      const width=.006+.013*random(),length=.01+.028*random()
+      tint.set(hex).multiplyScalar(.58+.44*random())
+      for(let j=0;j<3;j++){
+        const u=j===2?1+length:.996
+        const v=j===0?-width:width
+        positions[p]=axis.x*u+across.x*v
+        positions[p+1]=axis.y*u-(j===2?.013:0)
+        positions[p+2]=axis.z*u+across.z*v
+        normals[p]=axis.x
+        normals[p+1]=axis.y
+        normals[p+2]=axis.z
+        colors[p]=tint.r
+        colors[p+1]=tint.g
+        colors[p+2]=tint.b
+        p+=3
+      }
+    }
+    const geo=new T.BufferGeometry()
+    geo.setAttribute('position',new T.BufferAttribute(positions,3))
+    geo.setAttribute('normal',new T.BufferAttribute(normals,3))
+    geo.setAttribute('color',new T.BufferAttribute(colors,3))
+    cached={geo,mat:new T.MeshLambertMaterial({vertexColors:true})}
+    fleeceCache.set(key,cached)
+  }
+  const m=new T.Mesh(cached.geo,cached.mat)
+  m.castShadow=false
+  m.receiveShadow=true
+  parent.add(m)
+  return m
 }

@@ -1,5 +1,8 @@
 node_modules/
 dist/
 tmp/
+.env
+.env.local
+.env.*.local
 /bay-*.jpg
 /bay-*.png

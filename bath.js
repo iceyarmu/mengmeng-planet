@@ -4,6 +4,7 @@ import {travelActor} from './travel-actors.js'
 import {buildBathWorld} from './bath-world.js'
 import {createBathSound} from './bath-sound.js'
 import {rememberMoment} from './memories.js'
+import {getMuted,setMuted} from './world-save.js'
 import {upgradeScene,enhanceChapterIntro,createStoryCard,MEDIA} from './cinema.js'
 
 const $=id=>document.getElementById(id)
@@ -15,7 +16,7 @@ const {clamp,damp,smoothstep}=T.MathUtils
 // ===== Renderer & Scene =====
 const scene=new T.Scene()
 const camera=new T.PerspectiveCamera(55,1,.08,140)
-const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
+const renderer=new T.WebGLRenderer({antialias:true})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 upgradeScene(renderer,scene,{exposure:1.05,envIntensity:.44})
@@ -267,8 +268,10 @@ function openMap(){
 }
 $('help').onclick=openMap
 
+sound.setMuted(getMuted());$('mute').textContent=sound.muted?'🔇':'🔊'
 $('mute').onclick=()=>{
   sound.setMuted(!sound.muted)
+  setMuted(sound.muted)
   $('mute').textContent=sound.muted?'🔇':'🔊'
 }
 
@@ -480,7 +483,7 @@ function showEndingModal(){
       $('hud').hidden=false
       updateHud()
     }],
-    ['回萌萌的家',()=>location.href='./home.html'],
+    ['回萌萌的家',()=>location.href='./index.html'],
     ['回第三章',()=>location.href='./fridge.html'],
     ['再玩一次',resetChapter]
   ],{img:MEDIA.chapters[3].img,caption:MEDIA.chapters[3].caption})
@@ -632,6 +635,7 @@ function collectHiddenPhoto(){
   persist()
   sound.fanfare()
   burst(V(-15.2,5.6,-10.2),28,6.5)
+  renderer.render(scene,camera)
   rememberMoment('bath-photo','浴室大航海的泡泡浴合影',canvas)
   popup('♥ 泡泡浴大合影','防水相框背面写着：\n「泡泡堆得比耳朵还高，小黄鸭游在最前面，\n晒完太阳毛毛香喷喷的！」\n\n（已收录进萌萌的家 · 成长相册）',[['收好照片',null,true]])
   updateHud()
@@ -900,9 +904,9 @@ function stepPhysics(dt){
 
   // Hairdryer automatic warm breeze blow-dry!
   if(p.x>11.0&&p.x<15.2&&abs(p.z-17.5)<1.8&&p.y<2.8){
-    if(wetness>0||dryerTime<=0){
+    if(wetness>0||(!state.toys.includes('dryer')&&dryerTime<=0)){
       wetness=0
-      dryerTime=.6
+      dryerTime=2.4
       recordToy('dryer')
       sound.dryer()
       say('吹风机把毛毛吹得暖暖蓬松，又能跳得高高啦！',2.6)

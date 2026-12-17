@@ -16,13 +16,14 @@ function contactTexture(){
   return map
 }
 
-export function bayEffects(scene,bear,pals){
+export function bayEffects(scene,bear,pals,extraMembers=[]){
   const root=group(scene)
   const snack=cookie(bear.body,0,.26,.63)
   snack.visible=false
+  const extra=extraMembers.filter(m=>!pals.some(f=>f.actor===m))
   const shadow=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({
     map:contactTexture(),transparent:true,depthWrite:false
-  }),1+pals.length)
+  }),1+pals.length+extra.length)
   shadow.frustumCulled=false
   root.add(shadow)
   const shape=new T.Object3D()
@@ -77,6 +78,7 @@ export function bayEffects(scene,bear,pals){
       if(f.companion)travelingShadow(1+f.id,f,f.size)
       else contact(1+f.id,f.x,f.y,f.z,f.size)
     }
+    extra.forEach((m,i)=>travelingShadow(1+pals.length+i,m.root.position,m.height/1.9))
     shadow.instanceMatrix.needsUpdate=true
     if(swimming&&t>nextRipple){
       const ring=waves[index++%waves.length]

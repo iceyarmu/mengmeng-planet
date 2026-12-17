@@ -7,9 +7,10 @@ const wood=0x9c5635,dark=0x573828
 // A single weathered deck texture. Each row aligns to a separate plank.
 function deckTexture(rand){
   const canvas=document.createElement('canvas')
-  canvas.width=1024
-  canvas.height=4096
+  canvas.width=512
+  canvas.height=2048
   const ctx=canvas.getContext('2d')
+  ctx.scale(.5,.5)
   for(let row=0;row<32;row++){
     const top=row*128
     const value=rand()*16

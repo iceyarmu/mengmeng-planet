@@ -3,17 +3,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>萌萌的玩具游乐场</title>
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <link rel="stylesheet" href="./park.css">
 <body>
 <header><button id="book"><span>萌萌的玩具游乐场</span><strong id="score"></strong></button></header>
-<nav><button id="map">导览图</button><a href="./home.html">回家</a><a href="./">闯关</a></nav>
+<nav><button id="map">导览图</button><button id="mute" title="开关音乐与音效">🔊</button><a href="./index.html">回家</a><a href="./room.html">闯关</a><a href="./bay.html">海湾</a></nav>
 <button id="viewPhoto" hidden>看夕阳合照</button>
-<a id="meetUp" href="./home.html#wheel" hidden>回家邀伙伴看夕阳</a>
+<a id="meetUp" href="./index.html#wheel" hidden>回家邀伙伴看夕阳</a>
 <output id="notice"></output>
 <div id="compass" hidden><b>➤</b><span></span></div>
 <button id="action" hidden></button>
-<footer><kbd>WASD</kbd> 移动　<kbd>空格</kbd> 连按二段跳　<kbd>Shift</kbd> 翻滚　<kbd>E</kbd> 互动　拖动视角</footer>
+<button id="funBtn" title="鸣笛 / 放飞彩色气球 (F)">F · 🎈 放气球</button>
+<footer><kbd>WASD</kbd> 移动/划船　<kbd>空格</kbd> 二段跳/伞降　<kbd>Shift</kbd> 翻滚　<kbd>E</kbd> 设施/摇果树/花环　<kbd>F</kbd> 设施特效/气球　点伙伴与摊位互动</footer>
 <div id="pad"><i></i></div><button id="roll">翻滚</button><button id="jump">跳跃</button>
 <dialog>
   <section id="souvenir" hidden>
@@ -21,7 +22,7 @@
     <img id="sunsetPrint" alt="在摩天轮顶端一起看日落的合照">
     <p id="photoText"></p>
     <button id="keepPlaying">继续玩</button>
-    <a href="./home.html#wheel" id="framePhoto">回家挂合照</a>
+    <a href="./index.html#wheel" id="framePhoto">回家挂合照</a>
   </section>
   <section id="parkMap">
   <h2>游乐场导览</h2>

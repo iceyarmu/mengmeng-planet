@@ -2,11 +2,14 @@ import * as T from 'three'
 import {box,disc} from './art.js'
 import {fairground,pawMarker} from './fairground.js'
 import {travelActor} from './travel-actors.js'
-import {readSave,savePark,saveWheelPhoto,names,parkNames} from './world-save.js'
+import {createTravelLiving} from './travel-living.js'
+import {readSave,savePark,saveWheelPhoto,recordTrip,names,parkNames,getMuted,setMuted} from './world-save.js'
+import {createStoryBgm} from './story-bgm.js'
 import {parkSunset} from './park-sunset.js'
+import {createParkInteract} from './park-interact.js'
 import {rememberMoment} from './memories.js'
 import {makeStar} from './levels.js'
-import {upgradeScene,mountFloatingCinemaBar,MEDIA,createStoryCard,playCinema,syncCollectionBadges} from './cinema.js'
+import {upgradeScene,mountFloatingCinemaBar,MEDIA,createStoryCard,playCinema,syncCollectionBadges,isCinemaOverlayOpen} from './cinema.js'
 
 const ui=id=>document.getElementById(id)
 const renderer=new T.WebGLRenderer({antialias:true})
@@ -63,7 +66,7 @@ const stamps=[
   [0,-20,'在池塘边坐上小鸭船。']
 ]
 // Keep progress tied to the original three meeting spots, even when the leader changes.
-const friends=[[0,-14,'城堡后'],[3,-21,'池塘边'],[-19,5,'西边树林']].map(([x,z,place],i)=>{
+const friends=[[0,-14,'城堡后'],[3.85,-21,'池塘边'],[-19,5,'西边树林']].map(([x,z,place],i)=>{
   const index=player===i+1 ? 0 : i+1
   const actor=travelActor(world,index)
   const invited=guests.includes(index)
@@ -71,9 +74,27 @@ const friends=[[0,-14,'城堡后'],[3,-21,'池塘边'],[-19,5,'西边树林']].m
   const marker=pawMarker(world,x,z)
   return {actor,name:names[index],id,x,z,place,marker,invited,following:invited||found.has(id)}
 })
+if(player!==4&&guests.includes(4)){
+  const actor=travelActor(world,4)
+  actor.root.position.set(1.8,.08,7.8)
+  friends.push({actor,name:'布布',id:-1,x:1.8,z:7.8,place:'',marker:null,invited:true,following:true})
+}
 const companion=player===1 ? (guests.includes(0)?0:guests[0]) : 1
 const partner=friends.find(f=>f.invited&&f.actor.index===companion)
 const sunset=wishes.wheel==='active'&&partner ? parkSunset(scene,sun) : null
+const travelLiving=createTravelLiving([bear,...friends.map(f=>f.actor)])
+recordTrip('park')
+const RIDE_CHEERS=[
+  '哇！从摩天轮上看下去好漂亮呀 🎡',
+  '小马转起来啦，抓紧咯~ 🎠',
+  '呜呜——小火车开动啦！ 🚂',
+  '冲呀！风吹得耳朵呼呼响 🏎️',
+  '咻——滑梯好刺激呀！',
+  '弹得好高！像棉花云一样 ☁️',
+  '哇越升越高啦，快看天边 🎈',
+  '登上积木城堡顶咯 ✨',
+  '小鸭船在水面上晃呀晃 🦆'
+]
 ui('meetUp').hidden=wishes.wheel!=='active'||!!partner
 ui('viewPhoto').hidden=!wishes.photo
 function score(){
@@ -86,9 +107,23 @@ function say(text,seconds=2.4){
   ui('notice').textContent=text
   messageUntil=time+seconds
 }
+const parkBgm=createStoryBgm('park',{volume:.28})
+function syncMute(){
+  const m=getMuted()
+  parkBgm.setMuted(m)
+  const b=ui('mute')
+  if(b)b.textContent=m?'🔇':'🔊'
+}
+syncMute()
+ui('mute')?.addEventListener('click',()=>{
+  const next=!getMuted()
+  setMuted(next)
+  syncMute()
+  if(!next)parkBgm.start()
+})
 let audio
 function sound(frequency){
-  if(!audio)return
+  if(!audio||getMuted())return
   const tone=audio.createOscillator(),gain=audio.createGain()
   tone.connect(gain).connect(audio.destination)
   tone.frequency.value=frequency
@@ -111,14 +146,20 @@ function earn(id){
   score()
   wonAt=time
   sound(740)
-  if(id<9)say(parkNames[id]+'印章到手！回家打开背包摆放纪念品',4)
-  else{
+  if(id<9){
+    say(parkNames[id]+'印章到手！回家打开背包摆放纪念品',4)
+    recordTrip('park',parkNames[id])
+    const speaker=friends.find(f=>f.following)?.actor??bear
+    travelLiving.cheer(speaker,`耶！${parkNames[id]}印章到手啦 ✨`,{mood:'happy',voice:'happy',fx:'✨',duration:3.4})
+  }else{
     const friend=friends[id-9]
     friend.following=true
     say(friend.invited?'和'+friend.name+'一起收集了爪印！':'找到'+friend.name+'啦，收到了伙伴爪印！')
+    travelLiving.cheer(friend.actor,'找到我啦！一起去游乐场玩吧 ♥',{mood:'happy',voice:'greet',fx:'♥',duration:3.4})
   }
   if(found.size===12)say('游乐场大团圆！回家打开背包摆放纪念品',5)
   if(!savePark([...found]))say('本次进度仅保存在当前页面')
+  syncCollectionBadges()
 }
 const stars=Array.from({length:4},(_,i)=>{
   const star=makeStar()
@@ -130,7 +171,11 @@ const stars=Array.from({length:4},(_,i)=>{
 })
 const keys=new Set(),stick=new T.Vector2()
 const dialog=document.querySelector('dialog')
-let yaw,pitch,zoom,vy,jumps,rolling,ride,nearest,bounces,carGoal
+let yaw,pitch,zoom,vy,jumps,rolling,ride,nearest,nearestToy,bounces,carGoal,carLapStart=0,carNextAt=0
+let carTurbo=0,burnerBoost=0,gliding=false,airFlip=0,lastStepIdx=-1
+let parkInteract
+let bestLap=0
+try{bestLap=Number(localStorage.getItem('mengmeng.park.bestLap.v1'))||0}catch{}
 let jumpRequested=false
 function clearInput(){
   keys.clear()
@@ -140,15 +185,18 @@ function clearInput(){
 }
 function reset(){
   if(ride?.pair)endSunset()
+  if(ride?.id===8)park.setBoatManual?.(false)
   ride=nearest=null
-  vy=bounces=rolling=carGoal=jumps=yaw=0
+  vy=bounces=rolling=carGoal=jumps=yaw=carLapStart=carNextAt=carTurbo=burnerBoost=airFlip=0
+  gliding=false;lastStepIdx=-1
   pitch=.30
   zoom=10.6
   messageUntil=0
   park.balloon.position.y=0
+  if(park.balloonFlame)park.balloonFlame.visible=false
   pos.set(0,.08,7.5)
   friends.forEach(({actor,x,z,following},i)=>{
-    if(following)actor.root.position.set([-1.55,1.55,2.95][i],.08,pos.z)
+    if(following)actor.root.position.set([-1.55,1.55,2.95,-2.95][i]??0,.08,pos.z)
     else actor.root.position.set(x,.08,z)
     actor.root.rotation.y=0
   })
@@ -157,6 +205,7 @@ function reset(){
   bear.root.rotation.y=0
   bear.pivot.rotation.x=0
   bear.root.scale.setScalar(1)
+  parkInteract?.reset()
   clearInput()
   dialog.close()
 }
@@ -166,7 +215,8 @@ function showPhoto(){
   ui('parkMap').hidden=true
   ui('souvenir').hidden=false
   ui('sunsetPrint').src=wishes.photo
-  ui('photoText').textContent='熊哥哥说「快看，整个游乐场都变成蜂蜜色了！」'
+  const speaker=partner?.name??(player===1?names[0]:names[1])
+  ui('photoText').textContent=speaker+'说「快看，整个游乐场都变成蜂蜜色了！」'
   ui('framePhoto').textContent=wishes.wheel==='done'?'回家看合照':'回家挂合照'
   if(wishes.wheel==='done'&&!ui('watchWheelFilm')){
     const btn=document.createElement('button')
@@ -180,6 +230,13 @@ function showPhoto(){
 }
 ui('viewPhoto').onclick=showPhoto
 ui('keepPlaying').onclick=()=>dialog.close()
+dialog.addEventListener('close',()=>{
+  if(ride?.pair&&ride.captured){
+    endSunset()
+    ride.pair=false
+    say('合照已珍藏，按 E 或跳跃即可下摩天轮 ✨',3.2)
+  }
+})
 function guide(){
   clearInput()
   ui('parkMap').hidden=false
@@ -190,7 +247,7 @@ function guide(){
     ui('guide').before(card)
   }
   ui('guide').replaceChildren()
-  const missing=friends.filter(f=>!found.has(f.id))
+  const missing=friends.filter(f=>f.id>=0&&!found.has(f.id))
   ui('tip').textContent=missing.length
     ? missing.map(f=>f.invited?'和'+f.name+'去'+f.place+'收爪印':'去'+f.place+'找'+f.name).join('，')+'。'
     : '伙伴都到齐啦！一起去坐摩天轮、旋转木马和小火车吧。'
@@ -219,6 +276,7 @@ ui('back').onclick=reset
 
 function prompt(){
   nearest=null
+  nearestToy=null
   function offer(id,d,r,node){
     if(d<=r&&pos.y<2.2&&(!nearest||d<nearest.d))nearest={id,d,node}
   }
@@ -231,59 +289,100 @@ function prompt(){
     offer(6,distance(-9,1),2.5)
     offer(8,distance(0,-21),4.1)
     for(const wagon of sharedSeats[2])offer(2,distance(wagon.position.x,wagon.position.z),3.25,wagon)
+    if(!nearest)nearestToy=parkInteract?.nearestSpot(pos)??null
   }
-  ui('action').hidden=!ride&&!nearest
+  ui('action').hidden=!ride&&!nearest&&!nearestToy
   const action=ui('action')
-  let title=ride?'离开'+parkNames[ride.id]:nearest?'体验'+parkNames[nearest.id]:''
+  let title=ride?'离开'+parkNames[ride.id]:nearest?'体验'+parkNames[nearest.id]:nearestToy?nearestToy.prompt:''
   if(nearest?.id===0&&sunset&&!wishes.photo)title='和'+partner.name+'坐摩天轮'
   if(action.textContent!=='E · '+title)action.textContent='E · '+title
+  const funBtn=ui('funBtn')
+  if(funBtn){
+    const funLabel=ride?.id===0?'F · 🔔 许愿铃'
+      :ride?.id===1?'F · 🎠 加速转'
+      :ride?.id===2?'F · 🚂 拉汽笛'
+      :ride?.id===3?'F · 🔥 涡轮加速'
+      :ride?.id===6?'F · 🔥 喷火升空'
+      :ride?.id===8?'F · 🦆 嘎嘎喷水'
+      :'F · 🎈 放气球'
+    if(funBtn.textContent!==funLabel)funBtn.textContent=funLabel
+  }
 }
 const point=new T.Vector3()
 function endSunset(){
-  ride.node.scale.setScalar(1)
-  sunset.light(0)
+  if(ride?.node)ride.node.scale.setScalar(1)
+  sunset?.light(0)
 }
 function leave(){
   if(ride.pair)endSunset()
-  if(ride.id===6 && pos.y>=7)earn(6)
+  if(ride.id===8)park.setBoatManual?.(false)
+  if(ride.id===6){
+    if(pos.y>=7)earn(6)
+    if(pos.y>=4.8){
+      gliding=true
+      parkInteract?.setParachute(true)
+      say('🪂 撑开彩色小降落伞！用方向键控制飘落方向~',3.2)
+    }
+  }
+  carNextAt=0;carTurbo=0;burnerBoost=0
   ride=null
-  vy=5.5
+  vy=gliding?2.4:5.5
   jumps=1
   jumpRequested=false
 }
 function interact(){
   if(dialog.open)return
   if(ride)return leave()
+  if(!nearest&&nearestToy&&parkInteract?.triggerSpot(nearestToy,time))return
   if(!nearest)return
   const {id}=nearest
   let node=nearest.node
   if(id===0)node=park.cabins.reduce((a,b)=>a.getWorldPosition(point).y<b.getWorldPosition(point).y?a:b)
-  if(id===1)node=park.ponies[0]
+  if(id===1)node=park.ponies.reduce((a,b)=>a.getWorldPosition(point).distanceTo(pos)<b.getWorldPosition(point.clone()).distanceTo(pos)?a:b)
+  if(id===8)park.setBoatManual?.(true)
   const seats=sharedSeats[id]
   ride={id,node,start:time,seats,first:seats?.indexOf(node)}
+  gliding=false;parkInteract?.setParachute(false)
   if(id===0&&sunset&&!wishes.photo){
     ride.pair=true
     node.scale.set(1.55,1.06,1)
-    say('熊哥哥「坐稳啦，一起等太阳落山吧！」',3)
+    say(partner.name+'「坐稳啦，一起等太阳落山吧！」',3)
   }
   rolling=0
   bear.pivot.rotation.x=0
   jumpRequested=false
   sound(390)
+  const speaker=ride.pair&&partner?partner.actor:(friends.find(f=>f.following)?.actor??bear)
+  travelLiving.cheer(speaker,RIDE_CHEERS[id]??'好好玩呀！ ✨',{mood:'happy',voice:'happy',fx:'♪',duration:3.2})
   if(id===3){
     if(carGoal===3)carGoal=0
-    say('沿环道开车，追逐金色星标')
+    carNextAt=0
+    if(carGoal===0)carLapStart=time
+    say(bestLap?'沿环道追逐星标 · 最佳 '+bestLap.toFixed(1)+' 秒':'沿环道开车，追逐金色星标')
   }
-  if(id===6)say('升到高处再按跳跃，跳出吊篮')
+  if(id===6)say('升到高处按 F 喷火加速，按空格撑开降落伞跳出吊篮 🪂',3.6)
+  if(id===8)say('🦆 用 WASD 自由划动小鸭船，按 F 嘎嘎喷水花！',3.4)
 }
-ui('action').onclick=interact
-addEventListener('pointerdown',()=>{audio??=new AudioContext()})
+function triggerFun(){
+  const res=parkInteract?.triggerRideFun(ride)
+  if(res?.turbo)carTurbo=Math.max(carTurbo,res.turbo)
+  if(res?.burnerBoost)burnerBoost=Math.max(burnerBoost,res.burnerBoost)
+}
+function unlockAudio(){
+  const AC=window.AudioContext||window.webkitAudioContext
+  if(AC){audio??=new AC();if(audio.state==='suspended')audio.resume().catch(()=>{})}
+  if(!getMuted())parkBgm.start()
+}
+ui('action').onclick=()=>{unlockAudio();interact()}
+ui('funBtn')?.addEventListener('click',()=>{unlockAudio();triggerFun()})
+addEventListener('pointerdown',unlockAudio)
 addEventListener('keydown',e=>{
-  if(dialog.open||e.repeat)return
+  if(dialog.open||isCinemaOverlayOpen()||e.repeat)return
   if(e.code==='Space')e.preventDefault()
-  audio??=new AudioContext()
+  unlockAudio()
   keys.add(e.code)
   if(e.code==='KeyE')interact()
+  if(e.code==='KeyF')triggerFun()
   if(e.code==='KeyM')guide()
   if(e.code==='Space')jumpRequested=true
   if(e.key==='Shift'&&!ride)rolling=.58
@@ -301,12 +400,29 @@ pad.onpointermove=e=>{
   pad.firstChild.style.transform='translate('+stick.x*32+'px,'+stick.y*32+'px)'
 }
 pad.onlostpointercapture=()=>{stick.set(0,0);pad.firstChild.style.transform=''}
-canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId)
+let camId=null,camX=0,camY=0,camMoved=0
+canvas.onpointerdown=e=>{
+  if(camId!==null)return
+  camId=e.pointerId;camX=e.clientX;camY=e.clientY;camMoved=0
+  canvas.setPointerCapture(e.pointerId)
+}
 canvas.onpointermove=e=>{
-  if(canvas.hasPointerCapture(e.pointerId)){
-    yaw-=e.movementX*.006
-    pitch=clamp(pitch+e.movementY*.005,.08,1.32)
+  if(e.pointerId===camId){
+    const dx=e.clientX-camX,dy=e.clientY-camY
+    camMoved+=Math.hypot(dx,dy)
+    yaw-=dx*.006
+    pitch=clamp(pitch+dy*.005,.08,1.32)
+    camX=e.clientX;camY=e.clientY
   }
+}
+canvas.onpointerup=e=>{
+  if(e.pointerId===camId){
+    if(camMoved<9)parkInteract?.petAt(e.clientX,e.clientY,camera,time)
+    camId=null
+  }
+}
+canvas.onpointercancel=e=>{
+  if(e.pointerId===camId)camId=null
 }
 canvas.onwheel=e=>zoom=clamp(zoom+e.deltaY*.007,4,19)
 function floor(x,z){
@@ -325,11 +441,51 @@ function direction(){
     stick.y+pressed('KeyS','ArrowDown')-pressed('KeyW','ArrowUp'))
   return dir.clampLength(0,1).rotateAround(new T.Vector2(),-yaw)
 }
+function blockedWalk(x,z,y){
+  // Carousel central pillar
+  if(Math.hypot(x-7.4,z+3.6)<.85&&y<4.3)return true
+  // Ferris wheel A-frame support legs
+  if(y<5.8&&(Math.hypot(x+10.16,z+4.55)<.6||Math.hypot(x+5.84,z+4.55)<.6))return true
+  // Hot air balloon basket when grounded
+  if(park.balloon.position.y<1.5&&y<1.6&&Math.hypot(x+9,z-1)<1.08)return true
+  // Duck pond interior (keep shore accessible for boarding & meeting friend)
+  if(y<.6&&Math.hypot(x,z+21)<3.25)return true
+  // Outer ring trees
+  if(Math.hypot(x,z)>20.5&&y<4.5){
+    for(const [tx,tz,tr] of park.trees)if(Math.hypot(x-tx,z-tz)<tr)return true
+  }
+  return false
+}
+function blockedCar(x,z){
+  if(Math.hypot(x,z)>20.4||floor(x,z)>=.5)return true
+  // Ferris wheel stand, carousel platform, trampoline, balloon, duck pond, slide ramp
+  if(Math.hypot(x+8,z+4)<3.15)return true
+  if(Math.hypot(x-7.4,z+3.6)<3.75)return true
+  if(Math.hypot(x-7,z-5)<2.55)return true
+  if(park.balloon.position.y<1.5&&Math.hypot(x+9,z-1)<1.85)return true
+  if(Math.hypot(x,z+21)<4.25)return true
+  if(Math.abs(x+7)<1.85&&z>1.1&&z<9.1)return true
+  if(Math.hypot(x+3.8,z-7.6)<1.55)return true
+  if(Math.hypot(x-3.8,z-7.2)<1.4)return true
+  if(Math.hypot(x-4.4,z-.8)<1.85)return true
+  if(Math.hypot(x-4.6,z+8.8)<1.25)return true
+  return false
+}
 function drive(dir,dt){
   const car=park.car
+  carTurbo=Math.max(0,carTurbo-dt)
+  if(carGoal===3&&carNextAt&&time>=carNextAt){
+    carGoal=0
+    carLapStart=time
+    carNextAt=0
+    say('新一圈开始！追逐金色星标 🏁',1.8)
+  }
   if(dir.length()>.05){
-    const x=car.position.x+dir.x*11*dt,z=car.position.z+dir.y*11*dt
-    if(floor(x,z)<.5&&Math.hypot(x,z)<21)car.position.set(x,.06,z)
+    const spd=carTurbo>0?16.8:11
+    const nx=car.position.x+dir.x*spd*dt,nz=car.position.z+dir.y*spd*dt
+    if(!blockedCar(nx,car.position.z))car.position.x=nx
+    if(!blockedCar(car.position.x,nz))car.position.z=nz
+    car.position.y=.06
     car.rotation.y=Math.atan2(dir.x,dir.y)
   }
   pos.copy(car.position)
@@ -340,10 +496,22 @@ function drive(dir,dt){
     sound(490+90*carGoal)
     carGoal++
     if(carGoal===3){
-      if(found.has(3))say('完成一圈！')
+      const lap=Math.max(.1,time-carLapStart)
+      const isBest=!bestLap||lap<bestLap
+      if(isBest){
+        bestLap=lap
+        try{localStorage.setItem('mengmeng.park.bestLap.v1',lap.toFixed(2))}catch{}
+      }
+      const hadStamp=found.has(3)
       earn(3)
+      carNextAt=time+(hadStamp?2.8:4.4)
+      if(hadStamp){
+        say(isBest?'新纪录！单圈 '+lap.toFixed(1)+' 秒 🏁':'完成一圈！用时 '+lap.toFixed(1)+' 秒（最佳 '+bestLap.toFixed(1)+'s）',3.2)
+      }else{
+        say('赛车印章到手！首圈 '+lap.toFixed(1)+' 秒 · 回家打开背包摆放纪念品',4.2)
+      }
     }
-    else say('赛车星标 '+carGoal+' / 3',1)
+    else say('赛车星标 '+carGoal+' / 3 · '+(time-carLapStart).toFixed(1)+'s',1.2)
   }
 }
 function board(root,offset){
@@ -388,16 +556,37 @@ function rideStep(dt,dir){
       }
       break
     }
-    case 6:
-      park.balloon.position.y=Math.min(9,age*2.7)
+    case 6:{
+      burnerBoost=Math.max(0,burnerBoost-dt)
+      const climbRate=burnerBoost>0?5.2:2.7
+      park.balloon.position.y=Math.min(10.5,park.balloon.position.y+climbRate*dt)
+      if(park.balloonFlame){
+        park.balloonFlame.visible=true
+        const sc=burnerBoost>0?1.45:1
+        park.balloonFlame.scale.set(sc,sc*(.85+.25*Math.sin(time*28)),sc)
+      }
       pos.copy(park.balloon.position)
       pos.y+=1.04
       break
-    case 8:
+    }
+    case 8:{
+      // Steerable Duck Boat inside the pond!
+      const bp=park.boat.position
+      if(dir.length()>.05){
+        const nx=bp.x+dir.x*3.4*dt,nz=bp.z+dir.y*3.4*dt
+        const r=Math.hypot(nx,nz)
+        if(r<=2.55){bp.x=nx;bp.z=nz}
+        else{bp.x=nx/r*2.55;bp.z=nz/r*2.55}
+        const targetRot=Math.atan2(dir.x,dir.y)-Math.PI/2
+        const diff=targetRot-park.boat.rotation.y
+        park.boat.rotation.y+=Math.atan2(Math.sin(diff),Math.cos(diff))*Math.min(1,dt*8)
+      }
       park.boat.getWorldPosition(pos)
       pos.y+=.46
+      bear.root.rotation.y=park.boat.rotation.y+Math.PI/2
       if(age>1.3)earn(8)
       break
+    }
   }
   bear.animate(time,dt,false,id===4,false,id===6?'':'sit')
   if(jumpRequested&&ride)leave()
@@ -413,12 +602,13 @@ function walk(dt,dir){
     bear.root.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*dt*19
   }
   if(rolling&&dir.length()<.04)dir.set(Math.sin(bear.root.rotation.y),Math.cos(bear.root.rotation.y))
-  const speed=rolling?10:5.7
-  vy-=19*dt
+  const speed=rolling?10:gliding?7.4:5.7
+  vy-=(gliding?6.2:19)*dt
+  if(gliding)vy=Math.max(vy,-2.5)
   pos.y+=vy*dt
   const x=pos.x+dir.x*speed*dt,z=pos.z+dir.y*speed*dt
-  if(floor(x,pos.z)<=pos.y+.05)pos.x=x
-  if(floor(pos.x,z)<=pos.y+.05)pos.z=z
+  if(floor(x,pos.z)<=pos.y+.05&&!blockedWalk(x,pos.z,pos.y))pos.x=x
+  if(floor(pos.x,z)<=pos.y+.05&&!blockedWalk(pos.x,z,pos.y))pos.z=z
   const r=Math.hypot(pos.x,pos.z)
   if(r>26){pos.x*=26/r;pos.z*=26/r}
   const h=floor(pos.x,pos.z)
@@ -426,23 +616,49 @@ function walk(dt,dir){
     pos.y=h
     jumps=0
     vy=0
+    if(gliding){
+      gliding=false
+      parkInteract?.setParachute(false)
+      say('🪂 稳稳降落啦！',1.8)
+    }
+    airFlip=0
     if(distance(7,5)<1.84){
       bounces=Math.min(3,bounces+1)
       sound(335+bounces*75)
       vy=9+bounces*2.5
       jumps=1
+      airFlip=1
+      parkInteract?.bounceTrampoline(1)
       if(bounces===3)earn(5)
     }else bounces=0
+    // Castle musical xylophone steps!
+    let hitStep=-1
+    if(park.stepBlocks){
+      for(const blk of park.stepBlocks){
+        if(Math.abs(pos.x-blk.x)<1.08&&Math.abs(pos.z-blk.z)<.58&&Math.abs(h-blk.h)<.12){
+          hitStep=blk.idx;break
+        }
+      }
+    }
+    if(hitStep!==-1&&hitStep!==lastStepIdx){
+      parkInteract?.triggerStepNote(hitStep)
+    }
+    lastStepIdx=hitStep
     if(h>=4.25&&pos.z<-8)earn(7)
   }
-  bear.animate(time,dt,dir.length()>.05,pos.y>h+.04||!!rolling)
-  bear.pivot.rotation.x=rolling?tau*(1-rolling/.58):0
+  airFlip=Math.max(0,airFlip-dt*1.4)
+  const eating=parkInteract?.isEating?.(time)
+  bear.animate(time,dt,dir.length()>.05,pos.y>h+.04||!!rolling,false,eating?'eat':'')
+  bear.pivot.rotation.x=rolling?tau*(1-rolling/.58):airFlip>0?tau*(1-airFlip):0
   bear.root.scale.setScalar(rolling ? .8 : 1)
 }
 function step(dt){
   time+=dt
   park.update(time)
-  if(ride?.id!==6)park.balloon.position.y=Math.max(0,park.balloon.position.y-dt*3)
+  if(ride?.id!==6){
+    park.balloon.position.y=Math.max(0,park.balloon.position.y-dt*3)
+    if(park.balloonFlame)park.balloonFlame.visible=false
+  }
   const dir=direction()
   if(ride){
     bear.root.scale.setScalar(1)
@@ -456,9 +672,11 @@ function step(dt){
   for(const friend of friends){
     const {actor,x,z,id,marker}=friend
     const toy=actor.root
-    if(!found.has(id)&&distance(x,z)<1.55&&pos.y<1.65)earn(id)
-    marker.visible=!found.has(id)
-    marker.position.y=(friend.invited?1.2:actor.height+.81)+Math.sin(time*3)*.095
+    if(id>=0&&!found.has(id)&&distance(x,z)<1.55&&pos.y<1.65)earn(id)
+    if(marker){
+      marker.visible=!found.has(id)
+      marker.position.y=(friend.invited?1.2:actor.height+.81)+Math.sin(time*3)*.095
+    }
     if(friend.following&&ride?.seats){
       board(toy,++seat)
       actor.animate(time+seat*.71,dt,false,false,false,'sit')
@@ -491,6 +709,7 @@ function step(dt){
     toy.position.y=floor(toy.position.x,toy.position.z)
     actor.animate(time+(id-8)*.71,dt,walking,false)
   }
+  parkInteract?.update(dt,time,ride,{turbo:carTurbo,walking:!ride&&dir.length()>.05&&pos.y<=floor(pos.x,pos.z)+.1})
 }
 const target=new T.Vector3()
 const viewRay=new T.Raycaster()
@@ -530,7 +749,7 @@ function sunsetRide(){
   target.y+=.9
   camera.position.setFromSphericalCoords(distance,Math.PI/2-elevation,angle).add(target)
   camera.lookAt(target)
-  if(pos.y>=10.225&&!ride.captured){
+  if(pos.y>=9.95&&!ride.captured){
     ride.captured=true
     // Make sure the shutter catches both passengers between blinks.
     bear.animate(1,0,false,false,false,'sit')
@@ -541,6 +760,7 @@ function sunsetRide(){
       wishes.wheel='photo'
       ui('viewPhoto').hidden=false
       sound(988)
+      syncCollectionBadges()
       showPhoto()
     }else say('照片保存失败，请回家确认同行伙伴和浏览器存储空间。',5)
   }
@@ -560,7 +780,7 @@ function render(){
     const goal=stars[carGoal].position
     const angle=Math.atan2(goal.z-pos.z,goal.x-pos.x)+yaw
     compass.firstElementChild.style.transform='rotate('+angle+'rad)'
-    compass.lastElementChild.textContent='星标 '+(carGoal+1)+' / 3'
+    compass.lastElementChild.textContent='星标 '+(carGoal+1)+'/3 · '+(time-carLapStart).toFixed(1)+'s'
   }
   ui('roll').hidden=!!ride
   if(time>messageUntil)ui('notice').textContent=''
@@ -582,7 +802,7 @@ function render(){
   const range=zoom*(camera.aspect<1?1.26:1)
   camera.position.setFromSphericalCoords(range,Math.PI/2-pitch,yaw).add(target)
   camera.lookAt(target)
-  for(const {marker} of friends)marker.quaternion.copy(camera.quaternion)
+  for(const {marker} of friends)if(marker)marker.quaternion.copy(camera.quaternion)
   if(ride?.pair)sunsetRide()
   if(firstStamp&&time-wonAt>=.18){
     // Look in from below the carousel roof, even with the player's camera overhead.
@@ -606,8 +826,10 @@ function render(){
 let last=performance.now()
 function frame(now){
   let remaining=clamp((now-last)/1000,0,.1)
+  const frameDt=remaining
   last=now
-  if(!dialog.open){
+  const paused=dialog.open||isCinemaOverlayOpen()
+  if(!paused){
     while(remaining>0){
       const dt=Math.min(.012,remaining)
       step(dt)
@@ -615,8 +837,18 @@ function frame(now){
     }
     render()
   }
+  travelLiving.render(frameDt,camera,paused)
   requestAnimationFrame(frame)
 }
 if(sunset)say('跟着箭头，和'+partner.name+'坐摩天轮拍夕阳合照。',5)
 else say(guests.length ? names[player]+'和'+guests.map(id=>names[id]).join('、')+'一起出发！' : '自由探索 · 找齐 9 枚印章和 3 个伙伴爪印',3.8)
+setTimeout(()=>{
+  const firstPal=friends.find(f=>f.following)?.actor??bear
+  travelLiving.cheer(firstPal,sunset?'走吧，趁晚霞最美去坐摩天轮 ♥':'游乐场到了！先去玩哪个设施呀 ✨',{mood:'happy',voice:'greet',fx:'✨',duration:3.6})
+},1200)
+parkInteract=createParkInteract({
+  scene,world,park,bear,friends,floor,blockedWalk,
+  sound,say,travelLiving,playerIndex:player,
+  triggerConfetti(){wonAt=time}
+})
 requestAnimationFrame(frame)

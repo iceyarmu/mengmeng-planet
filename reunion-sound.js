@@ -1,4 +1,4 @@
-// Procedural Web Audio synth for Chapter 6 (Final): 5:00 AM -> 6:00 AM Beijing Home Reunion!
+// Procedural Web Audio synth for Chapter 6 (Final): 5:00 AM -> 6:00 AM Beijing Home Grand Reunion!
 export function createReunionSound(){
   let ctx=null
   let muted=false
@@ -66,12 +66,26 @@ export function createReunionSound(){
     swap(idx){tone([440,360,587,310][idx]??440,.14,'triangle',.065,0,[540,450,720,390][idx]??540)},
     timeFreeze(on){
       if(on){
-        tone(880,.35,'sine',.075,0,260)
-        tone(1320,.3,'triangle',.04,.04,390)
+        // Deep dramatic time-stop bass drop + crystal chime freeze!
+        tone(980,.42,'sine',.085,0,220)
+        tone(1480,.36,'triangle',.048,.03,330)
+        tone(160,.45,'sine',.07,0,65)
       }else{
-        tone(280,.28,'sine',.07,0,760)
-        tone(420,.25,'triangle',.04,.04,1040)
+        tone(260,.32,'sine',.075,0,820)
+        tone(420,.28,'triangle',.045,.04,1160)
       }
+    },
+    shutterOpen(){
+      tone(520,.14,'triangle',.07,0,780)
+      tone(780,.2,'sine',.06,.06,1046)
+    },
+    scaleClunk(){
+      // Deep satisfying hydraulic brass counterweight lock-in!
+      noise(.18,.06,420,0)
+      tone(145,.32,'triangle',.095,0,92)
+      tone(392,.45,'sine',.075,.09)
+      tone(587.33,.52,'sine',.07,.16)
+      tone(783.99,.62,'triangle',.06,.24)
     },
     gravityFlip(inverted){
       tone(inverted?300:640,.34,'triangle',.08,0,inverted?680:300)
@@ -96,12 +110,35 @@ export function createReunionSound(){
         tone(f*1.5,.28,'triangle',.035,i*.085+.02)
       })
     },
+    firework(){
+      noise(.26,.05,2400,0)
+      ;[880,1174.66,1567.98].forEach((f,i)=>tone(f,.32,'sine',.045,i*.045))
+    },
+    cameraSnap(){
+      noise(.08,.075,3200,0)
+      tone(1200,.06,'triangle',.05,0,500)
+      tone(1046.5,.45,'sine',.06,.12)
+      tone(1318.5,.5,'sine',.055,.18)
+    },
+    montageChime(step=0){
+      const roots=[261.63,293.66,329.63,349.23,392.0,523.25]
+      const r=roots[step%roots.length]
+      ;[1,1.25,1.5,2].forEach((m,i)=>{
+        tone(r*m,.9,'sine',.052,i*.09)
+        tone(r*m*1.5,.65,'triangle',.022,i*.09+.03)
+      })
+    },
     sixOClockChime(){
-      // Warm resonant 6:00 AM Beijing sunrise chime + grand heartwarming chord!
-      [523.25,659.25,783.99,1046.5].forEach((f,i)=>tone(f,.9,'sine',.075,i*.22))
-      ;[261.63,329.63,392.0,523.25,659.25,783.99,1046.5,1318.5].forEach((f,i)=>{
-        tone(f,1.65,'sine',.062,.95+i*.11)
-        tone(f*.5,1.8,'triangle',.028,.95+i*.11)
+      // Spine-tingling Westminster Quarters + 6:00 AM Golden Sunrise Symphony Bloom!
+      const westminster=[[659.25,0],[523.25,.32],[587.33,.64],[392.0,.98],[392.0,1.45],[587.33,1.76],[659.25,2.08],[523.25,2.42]]
+      for(const [f,d] of westminster){
+        tone(f,.72,'sine',.072,d)
+        tone(f*2,.42,'triangle',.024,d+.02)
+      }
+      // Sweeping sunrise major-9th chord bloom right as the velvet curtains part!
+      ;[130.81,196.0,261.63,329.63,392.0,493.88,587.33,783.99,1046.5,1318.5].forEach((f,i)=>{
+        tone(f,2.6,'sine',.052,2.85+i*.11)
+        tone(f*.5,2.6,'triangle',.022,2.85+i*.11)
       })
     }
   }

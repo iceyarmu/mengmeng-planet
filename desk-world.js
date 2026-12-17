@@ -559,6 +559,7 @@ export function buildDeskWorld(scene){
     bridge.solid.min.set(bridge.bx-bridge.bw/2,bridge.by-.35,bridge.bz-bridge.bd/2)
     bridge.solid.max.set(bridge.bx+bridge.bw/2,bridge.by,bridge.bz+bridge.bd/2)
     if(canvasEl){
+      if(bridge.mat.map)bridge.mat.map.dispose()
       const tex=new T.CanvasTexture(canvasEl)
       tex.colorSpace=T.SRGBColorSpace
       bridge.mat.map=tex

@@ -196,7 +196,7 @@ export function createStories({actors,world,view,clearInput,refresh}){
     }else if(balance(save)>0){
       answer('用 1 ★ 买夜灯',()=>write(buy('lamp'),lamp))
     }else{
-      answer('去奇妙房间赚星星',()=>{location.href='./#lamp'})
+      answer('去奇妙房间赚星星',()=>{location.href='./room.html#lamp'})
     }
   }
   function workshop(){
@@ -228,7 +228,7 @@ export function createStories({actors,world,view,clearInput,refresh}){
       speak('chime','嘘，你听……浪花从窗户跑进来了。')
       answer('轻轻拨一下',()=>{
         world.keepsakes.ring()
-        if(save.muted)ui('wishStatus').textContent='海湾音效已关闭，开启后就能听见风铃。'
+        if(save.muted)ui('wishStatus').textContent='当前已静音，点击顶栏 🔇 开启声音后就能听见风铃。'
       },'sound')
       earned()
     }else if(phase==='crafted'){

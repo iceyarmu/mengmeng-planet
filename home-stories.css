@@ -46,11 +46,6 @@
 .rope span:before{content:"";width:2px;height:10px;background:#bf814a;top:-10px;position:absolute}
 .rope .empty{border:2px dashed #cdaf84;border-radius:45%}
 .rope .shell{border-radius:50% 50% 28% 28%;background:repeating-conic-gradient(from -65deg at 50% 100%,#ffffff61 0 6deg,transparent 7deg 22deg),var(--tint);box-shadow:0 3px #744d2938}
-@media(max-width:970px),(pointer:coarse){
-  #tools{position:absolute;top:calc(100% + 12px);left:0;gap:6px;white-space:nowrap}
-  #tools button{font-size:13px;padding:7px 9px}
-  #notice{top:123px}
-}
 @media(max-width:520px),(max-height:550px){
   #story{padding:13px 14px 17px}
   .line{gap:9px}
@@ -66,9 +61,6 @@
   .shell-list,.pool{gap:6px}
 }
 @media(max-width:360px){
-  #clock{position:static;max-width:42px;font-size:10px;padding:4px}
-  #tools{gap:4px}
-  #tools button{font-size:12px;padding:7px}
   #answers button,#answers a{font-size:12px;padding:8px}
 }
 @media(max-height:500px) and (orientation:landscape){

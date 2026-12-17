@@ -53,8 +53,8 @@
 
 .mm-floating-bar {
   position: fixed;
-  left: 22px;
-  bottom: 22px;
+  left: 18px;
+  bottom: 18px;
   z-index: 20;
   display: flex;
   align-items: center;
@@ -65,21 +65,49 @@
   top: 96px;
   bottom: auto;
 }
+@media (max-width: 960px) and (min-width: 761px) and (pointer: fine) {
+  .mm-floating-bar.top-left {
+    left: 245px;
+    top: 24px;
+  }
+}
 @media (max-width: 760px), (pointer: coarse) {
   .mm-floating-bar,
   .mm-floating-bar.top-left {
-    left: auto;
-    right: 10px;
-    top: 102px;
-    bottom: auto;
+    left: 50%;
+    right: auto;
+    top: auto;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    gap: 5px;
   }
   .mm-cinema-pill {
-    padding: 6px 11px;
-    font-size: 12px;
+    padding: 5px 10px;
+    font-size: 11px;
   }
 }
 
 /* ---------- Fullscreen Cinema Theater Overlay ---------- */
+dialog.mm-cinema-backdrop,
+dialog.mm-gallery-backdrop,
+dialog.mm-lightbox {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  text-align: left;
+  overflow: hidden;
+}
+dialog.mm-cinema-backdrop::backdrop,
+dialog.mm-gallery-backdrop::backdrop,
+dialog.mm-lightbox::backdrop {
+  background: transparent;
+}
+
 .mm-cinema-backdrop {
   position: fixed;
   inset: 0;

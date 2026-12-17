@@ -4,6 +4,7 @@ import {travelActor} from './travel-actors.js'
 import {buildDeskWorld} from './desk-world.js'
 import {createDeskSound} from './desk-sound.js'
 import {rememberMoment} from './memories.js'
+import {getMuted,setMuted} from './world-save.js'
 import {upgradeScene,enhanceChapterIntro,createStoryCard,MEDIA} from './cinema.js'
 
 const $=id=>document.getElementById(id)
@@ -16,7 +17,7 @@ const {clamp,damp,smoothstep}=T.MathUtils
 // ===== Renderer & Scene =====
 const scene=new T.Scene()
 const camera=new T.PerspectiveCamera(55,1,.08,140)
-const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
+const renderer=new T.WebGLRenderer({antialias:true})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 upgradeScene(renderer,scene,{exposure:1.05,envIntensity:.38})
@@ -351,7 +352,7 @@ function teleportTo(x,y,z,msg,enter2d=false){
   in2D=enter2d
   sittingDiary=false
   grapple=null
-  bear.root.scale.set(1,1,in2D?.08:1)
+  bear.root.scale.set(in2D?.08:1,1,1)
   p.set(x,y,z)
   vx=vy=vz=0
   camPos.set(in2D?clamp(x,-16,-9):clamp(x,-25,25),y+3.8,in2D?7.8:clamp(z+6.8,-24.5,24.8))
@@ -382,8 +383,10 @@ function openMap(){
 }
 $('help').onclick=openMap
 
+sound.setMuted(getMuted());$('mute').textContent=sound.muted?'🔇':'🔊'
 $('mute').onclick=()=>{
   sound.setMuted(!sound.muted)
+  setMuted(sound.muted)
   $('mute').textContent=sound.muted?'🔇':'🔊'
 }
 
@@ -571,7 +574,7 @@ function showEndingModal(){
       $('hud').hidden=false
       updateHud()
     }],
-    ['回萌萌的家',()=>location.href='./home.html'],
+    ['回萌萌的家',()=>location.href='./index.html'],
     ['回第四章',()=>location.href='./bath.html'],
     ['再玩一次',resetChapter]
   ],{img:MEDIA.chapters[4].img,caption:MEDIA.chapters[4].caption})
@@ -622,7 +625,7 @@ function checkInteractions(){
     return offer('跳进笔记本二维世界！',()=>{
       in2D=true
       sittingDiary=false
-      bear.root.scale.set(1,1,.08)
+      bear.root.scale.set(.08,1,1)
       p.set(-19.5,1.7,-3.72)
       vx=vy=vz=0
       sound.portalSwitch(true)
@@ -647,6 +650,7 @@ function checkInteractions(){
       persist()
       sound.fanfare()
       burst(V(22.0,5.0,-8.2),28,6.5)
+      renderer.render(scene,camera)
       rememberMoment('desk-photo','书桌上的魔法画画合影',canvas)
       popup('♥ 书桌画画合影','水彩纸背面写着：\n「萌萌趴在书桌前认真地画了一整晚，\n把所有伙伴都画进了星光城堡里！」\n\n（已收录进萌萌的家 · 成长相册）',[['收好照片',null,true]])
       updateHud()

@@ -38,27 +38,27 @@ function scallop(scene,shell,ground){
 }
 
 export function chimeHunt({scene,floor,save,say,fx,sound,onCollect}){
-  if(save.wishes.chime!=='active')return
-  const together=save.player===2||save.guests.includes(2)
   const home=document.getElementById('chimeHome')
   const options=document.getElementById('chimeRoute')
   const progress=document.getElementById('chimeCount')
   const shells=locations.map((shell,id)=>{
     const y=floor(shell.x,shell.z)
-    const model=together?scallop(scene,shell,Math.max(0,y)):null
-    return {...shell,id,y,model}
+    return {...shell,id,y,model:null,done:false}
   })
-  let goal,active,complete
+  let goal=null,active=false,complete=false
   function sync({wishes,player,guests}){
     active=wishes.chime==='active'
     complete=wishes.special.length===shells.length
-    const canSearch=active&&together&&(player===2||guests.includes(2))
+    const canSearch=active&&(player===2||guests.includes(2))
     for(const shell of shells){
       shell.done=wishes.special.includes(shell.id)
+      if(canSearch&&!shell.done&&!shell.model){
+        shell.model=scallop(scene,shell,Math.max(0,shell.y))
+      }
       if(shell.model)shell.model.root.visible=canSearch&&!shell.done
     }
     if(!canSearch)goal=null
-    else if(!goal||goal.done)goal=shells.find(shell=>!shell.done)
+    else if(!goal||goal.done)goal=shells.find(shell=>!shell.done)??null
     progress.textContent='彩贝 '+wishes.special.length+'/3'
     if(active&&!goal)home.textContent=complete?'彩贝集齐 · 回书房做风铃 ↗':'回家邀请小笨笨 ↗'
   }

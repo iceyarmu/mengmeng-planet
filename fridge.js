@@ -4,6 +4,7 @@ import {travelActor} from './travel-actors.js'
 import {buildFridgeWorld} from './fridge-world.js'
 import {createFridgeSound} from './fridge-sound.js'
 import {rememberMoment} from './memories.js'
+import {getMuted,setMuted} from './world-save.js'
 import {upgradeScene,enhanceChapterIntro,createStoryCard,MEDIA} from './cinema.js'
 
 const $=id=>document.getElementById(id)
@@ -15,7 +16,7 @@ const {clamp,damp,smoothstep}=T.MathUtils
 // ===== Renderer & Scene =====
 const scene=new T.Scene()
 const camera=new T.PerspectiveCamera(55,1,.08,140)
-const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
+const renderer=new T.WebGLRenderer({antialias:true})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 upgradeScene(renderer,scene,{exposure:1.05,envIntensity:.42})
@@ -291,8 +292,10 @@ function openMap(){
 }
 $('help').onclick=openMap
 
+sound.setMuted(getMuted());$('mute').textContent=sound.muted?'🔇':'🔊'
 $('mute').onclick=()=>{
   sound.setMuted(!sound.muted)
+  setMuted(sound.muted)
   $('mute').textContent=sound.muted?'🔇':'🔊'
 }
 
@@ -560,7 +563,7 @@ function showEndingModal(){
       $('hud').hidden=false
       updateHud()
     }],
-    ['回萌萌的家',()=>location.href='./home.html'],
+    ['回萌萌的家',()=>location.href='./index.html'],
     ['回第二章',()=>location.href='./blanket.html'],
     ['再玩一次',resetChapter]
   ],{img:MEDIA.chapters[2].img,caption:MEDIA.chapters[2].caption})
@@ -757,6 +760,7 @@ function collectHiddenPhoto(){
   sound.shatter(false)
   sound.fanfare()
   burst(V(-22.8,1.8,4.8),28,6.5)
+  renderer.render(scene,camera)
   rememberMoment('fridge-photo','冰箱大陆的冰屋野餐合影',canvas)
   popup('♥ 冰封的野餐合影','冰块化开后，露出一张清凉可爱的照片：\n「夏天最热的那天，大家围着冰沙碗笑个不停，\n小企鹅还偷偷舔了一口草莓果酱！」\n\n（已收录进萌萌的家 · 成长相册）',[['收好照片',null,true]])
   updateHud()

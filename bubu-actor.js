@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {ball,box,group,paint} from './art.js'
+import {ball,box,disc,group,paint,addFleece} from './art.js'
+import {readSave} from './world-save.js'
 import plushUrl from './plush.jpg'
 
 const {sin,cos,PI}=Math
@@ -119,7 +120,8 @@ export function buildBubu(parent){
 
   // Head
   const head=group(body,0,.8,.03)
-  ball(head,fur,0,0,0,.56,.52,.49)
+  const skull=ball(head,fur,0,0,0,.56,.52,.49)
+  addFleece(skull,0xc99357,3800)
   // Fluffy cheek puffs
   for(const s of [-1,1])ball(head,fur,s*.31,-.12,.16,.24,.21,.22)
 
@@ -142,6 +144,16 @@ export function buildBubu(parent){
     }
   }
 
+  // Soft rosy plush blush cheeks (bloom subtly when happy/shy/petted)
+  const cheeks=[]
+  const blushMat=new T.MeshStandardMaterial({color:0xf28d79,roughness:.9})
+  for(const s of [-1,1]){
+    const cheek=ball(head,blushMat,s*.31,-.08,.405,.072,.032,.024)
+    cheek.rotation.y=s*.48
+    cheek.castShadow=false
+    cheeks.push(cheek)
+  }
+
   // Large cream-beige muzzle, black oval nose & warm wide smile
   const muzzle=group(head,0,-.14,.42)
   ball(muzzle,cream,0,0,0,.3,.22,.2)
@@ -159,14 +171,27 @@ export function buildBubu(parent){
   const smileMesh=new T.Mesh(new T.TubeGeometry(smileCurve,20,.011,6,false),dark)
   muzzle.add(smileMesh)
   box(muzzle,dark,0,-.045,.185,.014,.14,.014,0).castShadow=false
+  // Soft expressive open mouth for yawns, giggles & plush chatter
+  const mouthOpen=ball(muzzle,0x7c2938,0,-.108,.182,.058,.055,.032)
+  mouthOpen.castShadow=false
+  mouthOpen.scale.setScalar(.0001)
+  mouthOpen.visible=false
 
-  // Close-set bright dark eyes with white catchlights
-  const eyes=[],crosses=[]
+  // Close-set bright dark eyes with white catchlights + joyful curved ^ ^ eyes
+  const eyes=[],highlights=[],happyEyes=[],crosses=[]
+  const happyGeo=new T.TorusGeometry(.056,.015,6,14,PI)
   for(const s of [-1,1]){
     const eye=group(head,s*.16,.09,.45)
     ball(eye,dark,0,0,0,.062,.075,.045)
-    ball(eye,0xffffff,-.016,.024,.038,.018).castShadow=false
+    const hl=ball(eye,0xffffff,-.016,.024,.038,.018)
+    hl.castShadow=false
+    highlights.push(hl)
     eyes.push(eye)
+    const happy=new T.Mesh(happyGeo,dark)
+    happy.position.set(s*.16,.072,.48)
+    happy.visible=false
+    head.add(happy)
+    happyEyes.push(happy)
     const cross=group(head,s*.16,.09,.47)
     for(const tilt of [-.78,.78]){
       box(cross,0x2b191d,0,0,0,.15,.028,.028,.01).rotation.z=tilt
@@ -239,6 +264,44 @@ export function buildBubu(parent){
   ball(crown,ribbonMat,0,.03,.24,.055)
   crown.visible=false;outfitNodes.crown=crown
 
+  // 5) Removable 3D Chef Toque & Gingham Cooking Apron for interactive cooking studio!
+  const chefHat=group(head,0,.5,-.01)
+  const toqueWhite=new T.MeshStandardMaterial({color:0xfffaf0,roughness:.78})
+  disc(chefHat,toqueWhite,0,.07,0,.25,.16)
+  disc(chefHat,0xd9444a,0,.01,0,.258,.045)
+  for(let i=0;i<6;i++){
+    const a=i*PI*2/6
+    ball(chefHat,toqueWhite,cos(a)*.14,.22,sin(a)*.14,.15,.13,.15)
+  }
+  ball(chefHat,toqueWhite,0,.27,0,.17,.14,.17)
+  chefHat.visible=false
+
+  const chefApron=group(body,0,-.06,.37)
+  const apronTex=paint(c=>{
+    c.fillStyle='#fff6e0'
+    c.fillRect(0,0,512,512)
+    c.fillStyle='#f06b5460'
+    for(let i=0;i<512;i+=64){
+      c.fillRect(i,0,28,512)
+      c.fillRect(0,i,512,28)
+    }
+    c.fillStyle='#ffcb54'
+    c.fillRect(140,260,232,140)
+    c.strokeStyle='#d47b3a';c.lineWidth=10;c.strokeRect(140,260,232,140)
+  })
+  const apronMat=new T.MeshStandardMaterial({map:apronTex,roughness:.8})
+  box(chefApron,apronMat,0,-.02,0,.52,.56,.07,.03)
+  box(chefApron,0xfff6e0,0,.32,-.02,.32,.16,.05,.02)
+  chefApron.visible=false
+
+  function setChefGear(on){
+    chefHat.visible=!!on
+    chefApron.visible=!!on
+    if(on){
+      chefHat.position.y=outfitNodes.hat.visible?.84:.5
+    }
+  }
+
   function setOutfit(list=[]){
     const set=new Set(Array.isArray(list)?list:[])
     for(const [k,node] of Object.entries(outfitNodes)){
@@ -246,83 +309,251 @@ export function buildBubu(parent){
     }
     // Crown sits neatly above hat if both worn!
     crown.position.y=set.has('hat')?.82:.54
+    if(chefHat.visible)chefHat.position.y=set.has('hat')?.84:.5
   }
 
-  let stride=0
-  const pose={walk:0,run:0,air:0,sit:0,wave:0,push:0,stomp:0,cheer:0,hug:0}
+  root.traverse(o=>{o.userData.actorPart='body'})
+  head.traverse(o=>{o.userData.actorPart='head'})
+
+  let stride=0,prevStrideSin=0
+  let blinkClock=1.8+Math.random()*2.5,blinkProg=0,doubleBlink=false
+  let gazeY=0,gazeX=0,tiltZ=0,mouthW=0,blushW=0,squishVal=0,squishVel=0
+  let prevYaw=null,turnLag=0,turnVel=0,stopLean=0,wasWalking=false
+  const pose={
+    walk:0,run:0,air:0,sit:0,wave:0,push:0,stomp:0,cheer:0,hug:0,
+    yawn:0,rub:0,dance:0,tickle:0,pet:0,shy:0,chat:0,lookOut:0,
+    eat:0,bump:0,toss:0,read:0,cook:0,play:0,lounge:0,bedJump:0
+  }
+
+  function poke(strength=.16){
+    squishVel-=strength*14
+  }
 
   function animate(t,dt,walking,air,dizzy=false,action='',motion={}){
     const speed=motion.speed??(walking?4.4:0)
     const run=smoothstep(speed,4.5,7.5)
     const gait=min(1,speed/3.4)
-    const blend=dt===0?1:1-Math.exp(-15*dt)
+    const blend=dt===0?1:1-Math.exp(-12*dt)
+    const gazeBlend=dt===0?1:1-Math.exp(-7*dt)
     pose.walk=lerp(pose.walk,gait,blend)
     pose.run=lerp(pose.run,run,blend)
     pose.air=lerp(pose.air,air?1:0,blend)
-    for(const k of ['sit','wave','push','stomp','cheer','hug']){
+    for(const k of ['sit','wave','push','stomp','cheer','hug','yawn','rub','dance','tickle','pet','shy','chat','lookOut','eat','bump','toss','read','cook','play','lounge','bedJump']){
       pose[k]=lerp(pose[k],action===k?1:0,blend)
     }
 
-    const {walk,sit,wave,push,stomp,cheer,hug}=pose
+    const {walk,sit,wave,push,stomp,cheer,hug,yawn,rub,dance,tickle,pet,shy,chat,lookOut,eat,bump,toss,read,cook,play,lounge,bedJump}=pose
     const wind=motion.wind??0
+    const mood=motion.mood??'normal'
+    const talk=motion.talk??0
+    const wag=motion.wag??0
+    const rubX=motion.rubX??0
+    const rubY=motion.rubY??0
+    const prevS=prevStrideSin
     stride+=dt*(5.6+speed*1.05)
-    const step=sin(stride)*walk
+    const curS=sin(stride)
+    if(walking&&dt>0&&((prevS<=0&&curS>0)||(prevS>=0&&curS<0))){
+      motion.onStep?.()
+    }
+    prevStrideSin=curS
+    const step=curS*walk
     const bounce=step*step*(.05+.03*run)
-    const breath=sin(t*2.4)
+    const breath=sin(t*2.35)
     const sink=sit*.34+stomp*.28
 
-    pivot.position.y=height/2+bounce-sink+cheer*abs(sin(t*7))*.24
-    body.position.y=.76+breath*.014
-    body.rotation.set(
-      .06*walk+.1*run+.28*push+.18*stomp-.08*sit,
-      -step*.11,
-      -step*.06
-    )
-    head.rotation.set(
-      -.05+.03*breath+.1*stomp-.14*cheer,
-      .12*sin(t*.85)*(1-walk),
-      .055*sin(t*1.6)+.08*wave*sin(t*6)
-    )
-    tail.position.x=.05*step
-
-    // Ribbon tails sway with walking & sea breeze!
-    ribbonTails.forEach((rt,i)=>{
-      const s=i*2-1
-      rt.rotation.x=-.14*walk-.18*pose.air-wind*.35+sin(t*5.5+i)*(.07+.16*walk+wind*.18)
-      rt.rotation.z=s*(.08+.07*sin(t*4+i))+wind*.12
-    })
-    if(earTag){
-      earTag.rotation.z=.22+sin(t*3.6)*(.09+.18*walk+wind*.22)
-      earTag.rotation.x=sin(t*2.8)*(.06+wind*.14)
+    // Real angular velocity spring physics for ears, crimson ribbon tails, heart ear tag & tail!
+    if(dt===0){
+      prevYaw=root.rotation.y
+      turnLag=0;turnVel=0;stopLean=0;wasWalking=walking
+    }else{
+      const yawNow=root.rotation.y
+      if(prevYaw===null)prevYaw=yawNow
+      const dYaw=Math.atan2(sin(yawNow-prevYaw),cos(yawNow-prevYaw))
+      prevYaw=yawNow
+      const angVel=clamp(dYaw/Math.max(dt,.008),-9,9)
+      const springAcc=(-angVel*.085-turnLag)*64-turnVel*9.2
+      turnVel+=springAcc*dt
+      turnLag=clamp(turnLag+turnVel*dt,-.42,.42)
+      if(wasWalking&&!walking)stopLean=.14
+      wasWalking=walking
+      stopLean=lerp(stopLean,0,1-Math.exp(-8*dt))
     }
 
-    const blink=smoothstep(Math.abs(t%4.1-3.1),.02,.1)
+    // Soft-cotton squash & stretch spring
+    if(dt===0){
+      squishVal=0;squishVel=0
+    }else{
+      const targetSq=(motion.squish??0)+pet*-.085-sit*.025-Math.abs(rubX)*.05
+      const acc=(targetSq-squishVal)*120-squishVel*14
+      squishVel+=acc*dt
+      squishVal=clamp(squishVal+squishVel*dt,-.2,.2)
+    }
+    const sy=1+squishVal+breath*.012
+    const sxz=1-squishVal*.55-breath*.005
+    base.scale.set(sxz,sy,sxz)
+
+    // Natural randomized blinking with occasional double-blink
+    let blink=1
+    if(dt>0){
+      if(blinkProg>0){
+        blinkProg-=dt
+        const phase=1-clamp(blinkProg/.14,0,1)
+        blink=1-sin(phase*PI)
+        if(blinkProg<=0){
+          blinkProg=0
+          if(doubleBlink){doubleBlink=false;blinkClock=.16}
+          else blinkClock=2.3+Math.random()*3.6
+        }
+      }else{
+        blinkClock-=dt
+        if(blinkClock<=0){
+          blinkProg=.14
+          doubleBlink=Math.random()<.18
+        }
+      }
+    }
+
+    // Smooth gaze toward attention target
+    const targetGazeY=clamp((motion.gazeYaw??0)+rubX*.28,-.68,.68)
+    const targetGazeX=clamp((motion.gazePitch??0)+rubY*.2,-.28,.3)
+    const targetTilt=clamp((motion.tilt??0)-rubX*.34,-.32,.32)
+    gazeY=lerp(gazeY,targetGazeY,gazeBlend)
+    gazeX=lerp(gazeX,targetGazeX,gazeBlend)
+    tiltZ=lerp(tiltZ,targetTilt,gazeBlend)
+
+    const groove=sin(t*6.4)*dance
+    const giggleWiggle=sin(t*16)*tickle
+    const chew=sin(t*11)*eat
+    const bedHop=bedJump*abs(sin(t*6.8))*.56
+    const hop=cheer*abs(sin(t*7))*.24+tickle*abs(sin(t*11))*.09+dance*abs(sin(t*6.4))*.055+toss*abs(sin(t*8))*.11+bedHop
+    const cookAct=motion.cookAct??''
+    const cookPulse=motion.cookPulse??0
+
+    pivot.position.y=height/2+bounce-sink+hop
+    body.position.y=.76+breath*.014
+    body.rotation.set(
+      .06*walk+.1*run+.28*push+.18*stomp-.08*sit-.07*yawn+.06*pet+.05*lookOut+stopLean-.12*bump+.08*toss+.12*cook*sin(t*5)*cookPulse,
+      -step*.11+groove*.12+giggleWiggle*.14+shy*.12*sin(t*4)+lounge*.16,
+      -step*.06+groove*.08+giggleWiggle*.09+pet*.05*sin(t*3.6)+turnLag*.22-rubX*.1+bedJump*.14*sin(t*6.8)
+    )
+    const idleHeadY=(.1*sin(t*.82)*(1-walk))*(1-Math.min(1,abs(gazeY)*2))
+    head.rotation.set(
+      -.05+.03*breath+.1*stomp-.14*cheer-.18*yawn+.12*rub-.08*pet+.06*chat*sin(t*7)+gazeX-.08*lookOut+.12*eat+.06*chew-.14*bump+.16*read+.16*cook+.28*lounge-.12*bedJump,
+      idleHeadY+gazeY+.07*chat*sin(t*3.2)+giggleWiggle*.12+.14*read*sin(t*3)+.24*lounge,
+      .045*sin(t*1.55)+.08*wave*sin(t*6)+tiltZ+.11*pet*sin(t*3.2)+.1*groove+.07*rub*sin(t*8)-.1*shy+.1*bump*sin(t*14)+turnLag*.25-.12*lounge
+    )
+    const wagAmt=.05*step+(pet*.1+tickle*.12+cheer*.1+eat*.09+wag*.11)*sin(t*13)+turnLag*.16
+    tail.position.x=wagAmt
+
+    // Ribbon tails sway with walking, real turning velocity, giggles & sea breeze!
+    ribbonTails.forEach((rt,i)=>{
+      const s=i*2-1
+      const energy=walk+tickle*.8+dance*.6+pet*.4+toss*.5
+      rt.rotation.x=-.14*walk-.18*pose.air-wind*.35+sin(t*5.5+i)*(.07+.16*energy+wind*.18)+stopLean*.9
+      rt.rotation.z=s*(.08+.07*sin(t*4+i))+wind*.12+giggleWiggle*.18+turnLag*.95
+    })
+    if(earTag){
+      earTag.rotation.z=.22+sin(t*3.6)*(.09+.18*walk+wind*.22)+giggleWiggle*.22+groove*.16+turnLag*1.15
+      earTag.rotation.x=sin(t*2.8)*(.06+wind*.14)+pet*.16+stopLean*1.1
+    }
+
+    // Expressions: happy curved eyes, rosy blush, open mouth
+    const isHappy=!dizzy&&bump<.3&&mood!=='sleepy'&&(mood==='happy'||pet>.35||tickle>.35||hug>.45||cheer>.45||eat>.45||bedJump>.35||(lounge>.45&&mood!=='sleepy'))
+    const isSleepy=mood==='sleepy'||yawn>.35||rub>.35
+    const wantBlush=(isHappy||mood==='shy'||shy>.3||pet>.25||eat>.3)?1:0
+    blushW=lerp(blushW,wantBlush,gazeBlend)
+    for(const cheek of cheeks){
+      const sc=1+blushW*.38
+      cheek.scale.set(.072*sc,.032*(1+blushW*.45),.024)
+    }
+    const wantMouth=clamp(
+      yawn*.95+tickle*(.55+.35*abs(sin(t*13)))+talk*(.3+.55*abs(sin(t*16)))+(mood==='surprised'||bump>.3?.68:0)+chat*(.25+.35*abs(sin(t*12)))+eat*(.25+.55*abs(sin(t*11))),
+      0,1
+    )
+    mouthW=lerp(mouthW,wantMouth,dt===0?1:1-Math.exp(-18*dt))
+    mouthOpen.visible=mouthW>.05
+    if(mouthOpen.visible){
+      mouthOpen.scale.set(.042+.022*mouthW,.028+.048*mouthW,.03)
+    }
+
+    const stir=sin((t+6)*6)
     for(let i=0;i<2;i++){
       const s=i*2-1
       const swing=step*s
-      ears[i].rotation.z=-s*(.22+.08*walk*sin(stride*2))
-      eyes[i].visible=!dizzy
+      ears[i].rotation.z=-s*(.22+.08*walk*sin(stride*2)+.1*pet*sin(t*5)+.09*tickle*sin(t*14)+(mood==='curious'||mood==='surprised'||bump>.3?-.12:0))+turnLag*.45
+      eyes[i].visible=!dizzy&&!isHappy
+      happyEyes[i].visible=isHappy
       crosses[i].visible=dizzy
-      eyes[i].scale.y=Math.max(.08,blink*(1-.9*hug))
+      const lidBase=isSleepy?.46:mood==='surprised'||bump>.3?1.15:1
+      eyes[i].scale.y=Math.max(.08,blink*lidBase*(1-.9*max(hug,rub)))
+      highlights[i].position.set(-.016+gazeY*.022,.024-gazeX*.018,.038)
 
       const leg=legs[i]
       leg.rotation.x=lerp(swing*(.7+.25*run),-.42-.3*s,pose.air)
       leg.rotation.x=lerp(leg.rotation.x,-1.48+.09*sin(t*3+i),sit)
-      leg.rotation.z=s*(.08*pose.air+.18*sit+.12*stomp)
+      leg.rotation.x=lerp(leg.rotation.x,sin(t*6.4+i*PI)*.18,dance)
+      leg.rotation.x=lerp(leg.rotation.x,i===0?-.32+.1*sin(t*2.4):-.62,lounge)
+      leg.rotation.x=lerp(leg.rotation.x,s*sin(t*6.8)*.55-.28,bedJump)
+      leg.rotation.z=s*(.08*pose.air+.18*sit+.12*stomp+.1*lounge+.24*bedJump)
 
       const arm=arms[i]
       const greet=i===1?wave:0
+      const rubArm=i===0?rub:0
+      const yawnArm=i===1?yawn:0
+      const bumpArm=i===1?bump:0
       let ax=-swing*(.68+.22*run)
       ax=lerp(ax,-1.45,push)
       ax=lerp(ax,-1.35,hug)
       ax=lerp(ax,-.35,sit)
-      const az=s*(.24+pose.air*1.15+greet*(2.0+.45*sin(t*11))+cheer*(2.2+.35*sin(t*10+i))+stomp*.85)
-      arm.rotation.set(ax,-s*(.25*hug),az,'YXZ')
+      ax=lerp(ax,-1.55+.14*sin(t*8),yawnArm)
+      ax=lerp(ax,-2.0+.14*sin(t*12),rubArm)
+      ax=lerp(ax,-1.05+.32*sin(t*6.4+i*PI),dance)
+      ax=lerp(ax,-1.15+.28*sin(t*14+i*PI),tickle)
+      ax=lerp(ax,-1.48+.08*sin(t*5),shy)
+      ax=lerp(ax,-.65+.22*sin(t*7+i*2),chat)
+      ax=lerp(ax,-.52,lookOut)
+      ax=lerp(ax,-1.65+.18*chew,eat)
+      ax=lerp(ax,-2.05+.12*sin(t*14),bumpArm)
+      ax=lerp(ax,-1.35-.35*sin(t*8),toss)
+      ax=lerp(ax,-1.12,read)
+      ax=lerp(ax,-1.32-.22*stir,play)
+      if(lounge>.001){
+        ax=lerp(ax,i===1?-2.25:-.65+.06*breath,lounge)
+      }
+      if(bedJump>.001){
+        ax=lerp(ax,-.35-.3*abs(sin(t*6.8)),bedJump)
+      }
+      if(cook>.001){
+        if(i===1){
+          const cAx=cookAct==='flip'?-1.55-cookPulse*.65:cookAct==='chop'?-1.35-abs(sin(t*14))*.42*Math.max(.35,cookPulse):cookAct==='whisk'?-1.48+.24*sin(t*16):-1.38+.14*sin(t*6)
+          ax=lerp(ax,cAx,cook)
+        }else{
+          ax=lerp(ax,-.95+.08*breath,cook)
+        }
+      }
+      const az=s*(
+        .24+pose.air*1.15
+        +greet*(2.0+.45*sin(t*11))
+        +cheer*(2.2+.35*sin(t*10+i))
+        +bedJump*(2.1+.4*sin(t*6.8))
+        +stomp*.85
+        +yawn*(i===0?.95:0)
+        +dance*(.55+.25*sin(t*6.4+i*PI))
+        +tickle*(.85+.35*sin(t*16))
+        +pet*(.42+.14*sin(t*5))
+        +bump*(i===0?.75:.1)
+        +toss*.35
+        +lounge*(i===1?.32:-.24)
+      )
+      const ayCook=i===1&&cook>.001?(-.18+sin(t*(cookAct==='whisk'?16:6))*(cookAct==='whisk'?.34:.22))*cook:0
+      arm.rotation.set(ax,-s*(.25*hug+.34*shy+.3*rubArm+.22*yawnArm+.38*eat+.28*bumpArm+.25*play)+ayCook+(i===0?lounge*.36:-lounge*.25),az,'YXZ')
     }
   }
 
+  setOutfit(readSave().story?.bubuOutfit??[])
+  addEventListener('bubu-outfit-change',e=>setOutfit(e.detail))
   animate(0,0,false,false)
-  return {root,pivot,body,head,height,bow,animate,setOutfit}
+  return {root,pivot,rig:base,body,head,arms,legs,eyes,happyEyes,cheeks,mouthOpen,ears,height,bow,animate,poke,setOutfit,setChefGear}
 }
 
-const {min,abs}=Math
+const {min,max,abs}=Math

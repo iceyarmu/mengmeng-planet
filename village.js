@@ -33,14 +33,16 @@ function canvasMap(width,height,paint){
 
 // Staggered courses with a darker recessed mortar edge and a sun-worn crown.
 function paving(w,d,rand){
-  const density=64
-  const width=w*density,height=d*density
+  const density=32
+  const width=Math.round(w*density),height=Math.round(d*density)
   return canvasMap(width,height,ctx=>{
+    ctx.scale(.5,.5)
+    const cw=w*64,ch=d*64
     ctx.fillStyle='#957965'
-    ctx.fillRect(0,0,width,height)
-    for(let y=0;y<height;y+=32){
+    ctx.fillRect(0,0,cw,ch)
+    for(let y=0;y<ch;y+=32){
       let x=y%64===0?0:-27
-      while(x<width){
+      while(x<cw){
         const length=Math.floor(41+rand()*27)
         const tone=Math.round(69+rand()*13)
         const hue=Math.floor(28+rand()*12)

@@ -1,6 +1,7 @@
 // One profile on this origin. Progress is permanent, placement and travelling companions are choices.
 export const saveKey='mengmeng.world.v1'
-export const names=['萌萌','熊哥哥','小笨笨','宝宝熊']
+const wheelPhotoKey='mengmeng.wheel.photo.v1'
+export const names=['萌萌','熊哥哥','小笨笨','宝宝熊','布布']
 export const parkNames=['摩天轮','旋转木马','小火车','赛车道','滑梯','蹦床','热气球','城堡','小黄鸭']
 export const furniture=[
   {id:'lamp',name:'星星夜灯',room:'卧室',cost:1},
@@ -10,7 +11,19 @@ export const furniture=[
   {id:'pouf',name:'草莓坐墩',room:'客厅',cost:2},
   {id:'plant',name:'小橘子树',room:'厨房',cost:3},
   {id:'easel',name:'画架',room:'书房',cost:4},
-  {id:'piano',name:'彩虹钢琴',room:'卧室',cost:6}
+  {id:'piano',name:'彩虹钢琴',room:'卧室',cost:6},
+  {id:'record',name:'留声机点唱机',room:'客厅',cost:10},
+  {id:'globe',name:'星光地球仪',room:'书房',cost:12},
+  {id:'tent',name:'星星帐篷角',room:'卧室',cost:14},
+  {id:'fountain',name:'蜂蜜下午茶架',room:'厨房',cost:16}
+]
+const ALL_BACKUP_KEYS=[
+  saveKey,wheelPhotoKey,'mengmeng.gallery.v1','mengmeng.welcomeCinema.v1',
+  'mengmeng.midnight.v1','mengmeng.blanket.v1','mengmeng.fridge.v1','mengmeng.bath.v1',
+  'mengmeng.desk.v1','mengmeng.toybox.v1','mengmeng.balcony.v1','mengmeng.dawn.v1',
+  'mengmeng.story.sydney.v1','mengmeng.story.ocean.v1','mengmeng.story.book.v2',
+  'mengmeng.story.airport.v1','mengmeng.story.balcony.v1','mengmeng.story.reunion.v1',
+  'mengmeng.nightmare.garage.v1','mengmeng.nightmare.luna.v1','mengmeng.nightmare.abyss.v1'
 ]
 const ids=(values,limit)=>[...new Set(Array.isArray(values)?values:[])]
   .filter(i=>Number.isInteger(i)&&i>=0&&i<limit)
@@ -31,6 +44,19 @@ const stages={
   chime:['new','active','crafted','done'],
   wheel:['new','active','photo','done']
 }
+function readWheelPhoto(){
+  try{
+    const raw=localStorage.getItem(wheelPhotoKey)
+    return typeof raw==='string'&&raw.startsWith('data:image/jpeg;base64,')?raw:''
+  }catch{return ''}
+}
+function writeWheelPhoto(dataUrl){
+  if(!dataUrl?.startsWith('data:image/jpeg;base64,'))return false
+  try{
+    localStorage.setItem(wheelPhotoKey,dataUrl)
+    return true
+  }catch{return false}
+}
 function wishesFrom(data={}){
   const state={}
   for(const [key,steps] of Object.entries(stages)){
@@ -39,8 +65,16 @@ function wishesFrom(data={}){
   state.special=ids(data?.special,3)
   state.order=ids(data?.order,3)
   if(state.order.length!==3)state.order=[0,1,2]
-  state.photo=typeof data?.photo==='string'&&data.photo.startsWith('data:image/jpeg;base64,')?data.photo:''
-  if(!state.photo&&['photo','done'].includes(state.wheel))state.wheel='active'
+  if(typeof data?.photo==='string'&&data.photo.startsWith('data:image/jpeg;base64,')){
+    // Migrate legacy inline base64 out of mengmeng.world.v1 into dedicated key
+    writeWheelPhoto(data.photo)
+    state.photo=data.photo
+  }else if(data?.photo==='stored'||['photo','done'].includes(state.wheel)){
+    state.photo=readWheelPhoto()
+  }else{
+    state.photo=''
+  }
+  if(!state.photo&&state.wheel==='photo')state.wheel='active'
   if(state.special.length!==3&&['crafted','done'].includes(state.chime))state.chime='active'
   state.comforted=data?.comforted===true
   return state
@@ -53,7 +87,7 @@ function designFrom(design){
     if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z)||Math.abs(p.x)>6||Math.abs(p.z)>5)continue
     placements[id]={room:styleIndex(p.room),x:p.x,z:p.z,r:styleIndex(p.r)}
   }
-  const styles=key=>names.map((_,i)=>styleIndex(design?.[key]?.[i]))
+  const styles=key=>Array.from({length:4},(_,i)=>styleIndex(design?.[key]?.[i]))
   return {walls:styles('walls'),floors:styles('floors'),placements}
 }
 function lifeFrom(life){
@@ -68,12 +102,25 @@ function lifeFrom(life){
     food:meter('food',68),energy:meter('energy',92)
   }
 }
+const NIGHTMARE_KEYS={
+  nightmare1:'mengmeng.nightmare.garage.v1',
+  nightmare2:'mengmeng.nightmare.luna.v1',
+  nightmare3:'mengmeng.nightmare.abyss.v1'
+}
 function storyFrom(story){
   const validIds=['sydney','ocean','book','airport','balcony','reunion']
-  const validStarted=['nightmare1','nightmare2','nightmare3',...validIds]
+  const validNightmares=['nightmare1','nightmare2','nightmare3']
+  const validStarted=[...validNightmares,...validIds]
   const validOutfits=['hat','shades','pack','crown']
   const chapters=[...new Set(Array.isArray(story?.chapters)?story.chapters:[])].filter(id=>validIds.includes(id))
-  const started=[...new Set([...(Array.isArray(story?.started)?story.started:[]),...chapters])].filter(id=>validStarted.includes(id))
+  const nightmares=[...new Set(Array.isArray(story?.nightmares)?story.nightmares:[])].filter(id=>validNightmares.includes(id))
+  for(const nid of validNightmares){
+    if(nightmares.includes(nid))continue
+    try{
+      if(JSON.parse(localStorage.getItem(NIGHTMARE_KEYS[nid]))?.completed)nightmares.push(nid)
+    }catch{}
+  }
+  const started=[...new Set([...(Array.isArray(story?.started)?story.started:[]),...chapters,...nightmares])].filter(id=>validStarted.includes(id))
   const keepsakes=[...new Set(Array.isArray(story?.keepsakes)?story.keepsakes:[])].filter(s=>typeof s==='string'&&s.length<40)
   const bubuOutfit=[...new Set(Array.isArray(story?.bubuOutfit)?story.bubuOutfit:[])].filter(id=>validOutfits.includes(id))
   const buttons={}
@@ -82,21 +129,53 @@ function storyFrom(story){
       if(Array.isArray(story.buttons[id]))buttons[id]=ids(story.buttons[id],12)
     }
   }
-  return {chapters,started,keepsakes,buttons,bubuOutfit,bubuHome:story?.bubuHome===true}
+  return {chapters,nightmares,started,keepsakes,buttons,bubuOutfit,bubuHome:story?.bubuHome===true}
+}
+function socialFrom(social){
+  const defaults=[15,12,12,16,12]
+  const bonds=names.map((_,i)=>{
+    const v=social?.bonds?.[i]
+    return Number.isFinite(v)?Math.max(0,Math.min(100,Math.round(v))):defaults[i]
+  })
+  const diary=Array.isArray(social?.diary)
+    ? social.diary.filter(e=>e&&typeof e.text==='string').slice(0,28).map(e=>({
+      day:Number.isSafeInteger(e.day)&&e.day>0?e.day:1,
+      hour:Number.isFinite(e.hour)?e.hour:8,
+      icon:typeof e.icon==='string'?e.icon.slice(0,4):'♥',
+      actorId:Number.isInteger(e.actorId)&&e.actorId>=0&&e.actorId<names.length?e.actorId:0,
+      text:e.text.slice(0,120)
+    }))
+    : []
+  const memories=Array.isArray(social?.memories)
+    ? [...new Set(social.memories.filter(s=>typeof s==='string'&&s.trim()).map(s=>s.trim().slice(0,48)))].slice(0,12)
+    : []
+  const accessories=[0,1,2,3].map(i=>social?.accessories?.[i]===true)
+  const rt=social?.recentTrip
+  const recentTrip=rt&&typeof rt.place==='string'&&Number.isFinite(rt.at)
+    ? {place:rt.place.slice(0,32),detail:typeof rt.detail==='string'?rt.detail.slice(0,60):'',at:rt.at}
+    : null
+  const lastVisitAt=Number.isFinite(social?.lastVisitAt)?social.lastVisitAt:0
+  return {bonds,diary,memories,accessories,recentTrip,lastVisitAt}
 }
 function normalize(data){
-  const player=ids([data.player],names.length)[0]??0
+  const story=storyFrom(data.story)
+  const maxChars=story.bubuHome?names.length:4
+  const player=ids([data.player],maxChars)[0]??0
   const save={
-    player,guests:ids(data.guests,names.length).filter(i=>i!==player),
+    player,guests:ids(data.guests,maxChars).filter(i=>i!==player),
     stars:starsFor(data.stars),
     park:ids(data.park,12),
     met:ids(data.met,12),
     shells:ids(data.shells,20),
+    bayWonders:[...new Set(Array.isArray(data.bayWonders)?data.bayWonders:[])].filter(s=>typeof s==='string'&&s.length<32).slice(0,24),
+    bayNature:[...new Set(Array.isArray(data.bayNature)?data.bayNature:[])].filter(s=>typeof s==='string'&&s.length<32).slice(0,16),
+    parkFun:[...new Set(Array.isArray(data.parkFun)?data.parkFun:[])].filter(s=>typeof s==='string'&&s.length<32).slice(0,16),
     muted:data.muted===true,
     wishes:wishesFrom(data.wishes),
     design:designFrom(data.design),
     life:lifeFrom(data.life),
-    story:storyFrom(data.story),
+    story,
+    social:socialFrom(data.social),
     furniture:furniture.map(item=>item.id).filter(id=>Array.isArray(data.furniture)&&data.furniture.includes(id))
   }
   save.displayed=owned(save).filter(id=>Array.isArray(data.displayed)&&data.displayed.includes(id))
@@ -107,18 +186,28 @@ let temporary
 function load(key){
   try{return JSON.parse(localStorage.getItem(key))}catch{return null}
 }
+function serializeForDisk(data){
+  return {
+    ...data,
+    wishes:{
+      ...data.wishes,
+      photo:data.wishes?.photo?'stored':''
+    }
+  }
+}
 function persist(data){
   try{
-    localStorage.setItem(saveKey,JSON.stringify(data))
+    localStorage.setItem(saveKey,JSON.stringify(serializeForDisk(data)))
     temporary=null
     return true
   }catch{
-    temporary=data
+    // Keep lightweight in-memory fallback only if storage is completely unavailable (do not poison with large blobs)
+    if(!load(saveKey))temporary=data
     return false
   }
 }
 export function readSave(){
-  const existing=temporary??load(saveKey)
+  const existing=load(saveKey)??temporary
   if(existing&&typeof existing==='object'&&!Array.isArray(existing))return normalize(existing)
   const bay=load('mengmeng.bay.v1')
   const migrated=normalize({
@@ -152,14 +241,47 @@ export function saveBay(met,shells,muted){
   if(typeof muted==='boolean')save.muted=muted
   return persist(save)
 }
+export function recordBayWonder(id){
+  if(typeof id!=='string'||!id)return false
+  const save=readSave()
+  if(save.bayWonders.includes(id))return false
+  save.bayWonders.push(id)
+  return persist(save)
+}
+export function recordBayNature(id){
+  if(typeof id!=='string'||!id)return false
+  const save=readSave()
+  if(save.bayNature.includes(id))return false
+  save.bayNature.push(id)
+  return persist(save)
+}
+export function recordParkFun(id){
+  if(typeof id!=='string'||!id)return false
+  const save=readSave()
+  if(save.parkFun.includes(id))return false
+  save.parkFun.push(id)
+  return persist(save)
+}
+export function getMuted(){
+  return readSave().muted===true
+}
+export function setMuted(muted){
+  const save=readSave()
+  save.muted=!!muted
+  return persist(save)
+}
 export function selectPlayer(id){
   const save=readSave()
+  const maxChars=save.story.bubuHome?names.length:4
+  if(!Number.isInteger(id)||id<0||id>=maxChars)return false
   save.guests=save.guests.map(i=>i===id?save.player:i)
   save.player=id
   return persist(save)
 }
 export function invite(id,include){
   const save=readSave()
+  const maxChars=save.story.bubuHome?names.length:4
+  if(!Number.isInteger(id)||id<0||id>=maxChars)return false
   save.guests=save.guests.filter(i=>i!==id)
   if(include&&id!==save.player)save.guests.push(id)
   return persist(save)
@@ -217,6 +339,7 @@ export function saveWheelPhoto(dataUrl){
   const {wishes,player,guests}=save
   if(wishes.wheel!=='active'||(player!==1&&!guests.includes(1)))return false
   if(!dataUrl?.startsWith('data:image/jpeg;base64,'))return false
+  if(!writeWheelPhoto(dataUrl))return false
   wishes.photo=dataUrl
   wishes.wheel='photo'
   return persist(save)
@@ -262,7 +385,7 @@ const BUBU_STARTED_CHECKS={
 }
 export function isStoryStarted(chapterId){
   const save=readSave()
-  if(save.story.started.includes(chapterId)||save.story.chapters.includes(chapterId))return true
+  if(save.story.started.includes(chapterId)||save.story.chapters.includes(chapterId)||save.story.nightmares.includes(chapterId))return true
   const entry=BUBU_STARTED_CHECKS[chapterId]
   if(!entry)return false
   const [key,check]=entry
@@ -278,12 +401,17 @@ export function markStoryStarted(chapterId){
 export function saveStoryProgress(chapterId,patch={}){
   const save=readSave()
   const st=save.story
+  const isNightmare=chapterId in NIGHTMARE_KEYS
   if(patch.started&&BUBU_STARTED_CHECKS[chapterId]&&!st.started.includes(chapterId))st.started.push(chapterId)
   if(patch.completed){
-    if(!st.chapters.includes(chapterId))st.chapters.push(chapterId)
+    if(isNightmare){
+      if(!st.nightmares.includes(chapterId))st.nightmares.push(chapterId)
+    }else if(!st.chapters.includes(chapterId)){
+      st.chapters.push(chapterId)
+    }
     if(BUBU_STARTED_CHECKS[chapterId]&&!st.started.includes(chapterId))st.started.push(chapterId)
   }
-  if(Array.isArray(patch.buttons)){
+  if(Array.isArray(patch.buttons)&&!isNightmare){
     const prev=st.buttons[chapterId]??[]
     st.buttons[chapterId]=ids([...prev,...patch.buttons],12)
   }
@@ -300,4 +428,105 @@ export function saveBubuOutfit(list){
   const valid=['hat','shades','pack','crown']
   save.story.bubuOutfit=[...new Set(Array.isArray(list)?list:[])].filter(id=>valid.includes(id))
   return persist(save)
+}
+export function bondTitle(score){
+  if(score>=90)return '灵魂毛绒挚友'
+  if(score>=60)return '粘人小尾巴'
+  if(score>=30)return '贴心好伙伴'
+  return '温暖一家人'
+}
+export function addBond(id,delta=1){
+  if(!Number.isInteger(id)||id<0||id>=names.length)return {bond:0,leveledUp:false}
+  const save=readSave()
+  const prev=save.social.bonds[id]??12
+  const next=Math.max(0,Math.min(100,Math.round(prev+delta)))
+  save.social.bonds[id]=next
+  persist(save)
+  return {bond:next,leveledUp:bondTitle(prev)!==bondTitle(next),title:bondTitle(next)}
+}
+export function addDiaryEntry({day,hour,icon='♥',actorId=0,text}){
+  if(!text)return false
+  const save=readSave()
+  const d=save.social.diary
+  if(d[0]&&d[0].text===text)return false
+  d.unshift({
+    day:day??save.life.day,
+    hour:hour??save.life.hour,
+    icon,
+    actorId,
+    text:String(text).slice(0,120)
+  })
+  if(d.length>28)d.length=28
+  return persist(save)
+}
+export function addPlushMemory(fact){
+  const clean=String(fact||'').trim().replace(/\s+/g,' ').slice(0,48)
+  if(clean.length<2)return false
+  const save=readSave()
+  const list=save.social.memories.filter(s=>s!==clean)
+  list.unshift(clean)
+  save.social.memories=list.slice(0,12)
+  return persist(save)
+}
+export function clearPlushMemories(){
+  const save=readSave()
+  save.social.memories=[]
+  return persist(save)
+}
+export function toggleAccessory(id){
+  if(!Number.isInteger(id)||id<0||id>3)return false
+  const save=readSave()
+  save.social.accessories[id]=!save.social.accessories[id]
+  persist(save)
+  return save.social.accessories[id]
+}
+export function recordTrip(place,detail=''){
+  if(!place)return false
+  const save=readSave()
+  save.social.recentTrip={place,detail,at:Date.now()}
+  return persist(save)
+}
+export function consumeTrip(){
+  const save=readSave()
+  const trip=save.social.recentTrip
+  const prevVisit=save.social.lastVisitAt??0
+  const now=Date.now()
+  save.social.recentTrip=null
+  save.social.lastVisitAt=now
+  persist(save)
+  const validTrip=trip&&now-trip.at<45*60*1000?trip:null
+  return {trip:validTrip,awayMs:prevVisit?now-prevVisit:0}
+}
+
+export function exportAllSaves(){
+  const storage={}
+  for(const key of ALL_BACKUP_KEYS){
+    try{
+      const raw=localStorage.getItem(key)
+      if(raw!==null)storage[key]=raw
+    }catch{}
+  }
+  return {
+    format:'mengmeng-backup-v1',
+    exportedAt:new Date().toISOString(),
+    storage
+  }
+}
+export function importAllSaves(payload){
+  if(!payload||payload.format!=='mengmeng-backup-v1'||!payload.storage||typeof payload.storage!=='object'){
+    return {ok:false,error:'不是有效的《萌萌星球》存档备份文件'}
+  }
+  let count=0
+  try{
+    for(const key of ALL_BACKUP_KEYS){
+      if(typeof payload.storage[key]==='string'){
+        localStorage.setItem(key,payload.storage[key])
+        count++
+      }
+    }
+    temporary=null
+    return {ok:true,count}
+  }catch{
+    return {ok:false,error:'浏览器存储空间不足或已禁用本地存储'}
+  }
 }

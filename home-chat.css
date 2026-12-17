@@ -1,0 +1,314 @@
+.mm-chat-panel{
+  position:fixed;
+  left:50%;
+  bottom:16px;
+  translate:-50% 0;
+  width:min(520px,94vw);
+  background:rgba(255,248,229,.97);
+  border:3px solid #fffefa;
+  border-radius:26px;
+  box-shadow:0 5px 0 #b87846,0 14px 36px rgba(64,31,14,.28);
+  padding:12px 14px 13px;
+  z-index:12;
+  color:#52301d;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  animation:mmChatPop .24s cubic-bezier(.22,1.25,.36,1);
+}
+.mm-chat-panel[hidden]{display:none}
+@keyframes mmChatPop{
+  from{opacity:0;transform:translateY(14px) scale(.96)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
+.mm-chat-top{
+  display:flex;
+  align-items:center;
+  gap:9px;
+}
+.mm-chat-top img{
+  width:42px;
+  height:42px;
+  border-radius:50%;
+  object-fit:cover;
+  border:2px solid #fffdf5;
+  background:#f4d5a3;
+  box-shadow:0 2px 8px rgba(84,42,18,.18);
+  flex-shrink:0;
+}
+.mm-chat-meta{
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+  margin-right:auto;
+}
+.mm-chat-meta strong{
+  font-size:15px;
+  line-height:1.2;
+}
+.mm-chat-meta small{
+  font-size:11.5px;
+  color:#a8553b;
+  font-weight:700;
+}
+.mm-chat-tools{
+  display:flex;
+  gap:5px;
+  align-items:center;
+}
+.mm-chat-tools button{
+  padding:5px 9px;
+  font-size:12px;
+  border-radius:14px;
+  box-shadow:0 2px 0 #c99262;
+  background:#ffe9bb;
+  border:1.5px solid #fffdf5;
+}
+.mm-chat-tools .mm-chat-close{
+  padding:4px 9px;
+  font-size:17px;
+  line-height:1;
+  background:#f5e4ca;
+  box-shadow:none;
+}
+.mm-chat-log{
+  max-height:132px;
+  overflow-y:auto;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  padding:4px 2px;
+}
+.mm-chat-msg{
+  max-width:86%;
+  padding:7px 11px;
+  border-radius:15px;
+  font-size:13px;
+  font-weight:600;
+  line-height:1.45;
+  word-break:break-word;
+}
+.mm-chat-msg.plush{
+  align-self:flex-start;
+  background:#fffdf6;
+  border:1.5px solid #f0dbb8;
+  color:#4f2e1c;
+}
+.mm-chat-msg.user{
+  align-self:flex-end;
+  background:#147c78;
+  color:#fff;
+}
+.mm-chat-chips{
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+}
+.mm-chat-chips button{
+  padding:5px 11px;
+  font-size:12px;
+  border-radius:99px;
+  background:#ffdfa0;
+  color:#59341e;
+  border:1.5px solid #fffdf5;
+  box-shadow:0 2px 0 #cb945e;
+}
+.mm-chat-chips button:hover{filter:brightness(1.05)}
+.mm-chat-form{
+  display:flex;
+  gap:7px;
+  align-items:center;
+}
+.mm-chat-form input{
+  flex:1;
+  min-width:0;
+  padding:8px 12px;
+  border-radius:16px;
+  border:2px solid #e7cba0;
+  background:#fffdf7;
+  color:#52301d;
+  font:600 13px "Microsoft YaHei",sans-serif;
+  outline:none;
+}
+.mm-chat-form input:focus{border-color:#147c78}
+.mm-chat-form button{
+  padding:8px 14px;
+  font-size:13px;
+  border-radius:16px;
+  background:#147c78;
+  color:#fff;
+  box-shadow:0 2px 0 #0e5754;
+  white-space:nowrap;
+}
+.mm-chat-ai-cfg{
+  background:#fff4d8;
+  border:1.5px dashed #d9ae78;
+  border-radius:14px;
+  padding:9px 10px;
+  display:grid;
+  gap:6px;
+  font-size:12px;
+  max-height:240px;
+  overflow-y:auto;
+}
+.mm-chat-ai-cfg[hidden]{display:none}
+.mm-ai-presets{
+  display:flex;
+  flex-wrap:wrap;
+  gap:5px;
+}
+.mm-ai-presets button{
+  padding:4px 9px;
+  font-size:11.5px;
+  border-radius:99px;
+  background:#ffe4ae;
+  border:1.5px solid #fffdf5;
+  box-shadow:none;
+}
+.mm-ai-presets button.active{
+  background:#147c78;
+  color:#fff;
+}
+.mm-ai-status{
+  font-size:11.5px;
+  color:#6c4529;
+  background:#fff9eb;
+  border-radius:10px;
+  padding:5px 8px;
+  line-height:1.4;
+}
+.mm-ai-mem{
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px;
+  align-items:center;
+}
+.mm-ai-mem span{
+  background:#ffeadb;
+  color:#7a3b2a;
+  font-size:11px;
+  padding:2px 7px;
+  border-radius:99px;
+}
+.mm-chat-msg.note{
+  align-self:center;
+  background:transparent;
+  color:#9c623d;
+  font-size:11.5px;
+  padding:2px 6px;
+}
+.mm-chat-ai-cfg input{
+  width:100%;
+  padding:6px 9px;
+  border-radius:10px;
+  border:1.5px solid #dfc096;
+  background:#fffdf8;
+  color:#4f2e1c;
+  font:600 12px monospace;
+}
+.mm-chat-ai-row{
+  display:flex;
+  gap:6px;
+  justify-content:flex-end;
+  align-items:center;
+}
+.mm-chat-ai-row small{margin-right:auto;color:#8c5b39;font-size:11px}
+.mm-chat-ai-row button{
+  padding:5px 10px;
+  font-size:12px;
+  border-radius:10px;
+  box-shadow:none;
+}
+.mm-diary-bonds{
+  display:grid;
+  gap:8px;
+  margin:6px 0 12px;
+  text-align:left;
+}
+.mm-bond-card{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  background:#fffaf0;
+  border:1.5px solid #f0dab4;
+  border-radius:16px;
+  padding:8px 10px;
+}
+.mm-bond-card img{
+  width:42px;
+  height:42px;
+  border-radius:50%;
+  object-fit:cover;
+  border:2px solid #fffdf5;
+  flex-shrink:0;
+}
+.mm-bond-info{
+  flex:1;
+  min-width:0;
+  display:grid;
+  gap:3px;
+}
+.mm-bond-info strong{
+  font-size:13.5px;
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+.mm-bond-tag{
+  font-size:11px;
+  padding:1px 7px;
+  border-radius:99px;
+  background:#ffe2d9;
+  color:#b63f48;
+}
+.mm-bond-bar{
+  height:7px;
+  border-radius:99px;
+  background:#efe0c4;
+  overflow:hidden;
+}
+.mm-bond-bar i{
+  display:block;
+  height:100%;
+  border-radius:99px;
+  background:linear-gradient(90deg,#f5868a,#e2495d);
+}
+.mm-bond-btns{
+  display:flex;
+  gap:5px;
+}
+.mm-bond-btns button{
+  padding:5px 8px!important;
+  font-size:11.5px!important;
+  border-radius:11px!important;
+}
+.mm-diary-list{
+  display:grid;
+  gap:6px;
+  max-height:220px;
+  overflow-y:auto;
+  text-align:left;
+  margin-bottom:10px;
+}
+.mm-diary-item{
+  background:#fffdf6;
+  border:1.5px solid #f0dec0;
+  border-radius:13px;
+  padding:7px 10px;
+  font-size:12.5px;
+  line-height:1.45;
+  display:flex;
+  gap:8px;
+  align-items:flex-start;
+}
+.mm-diary-time{
+  font-size:11px;
+  color:#9b6c48;
+  white-space:nowrap;
+  margin-top:1px;
+}
+body.chatting footer,body.chatting #actions,body.chatting #stick{display:none!important}
+@media(max-width:760px),(pointer:coarse),(max-height:660px){
+  .mm-chat-panel{bottom:8px;padding:9px 11px;gap:6px}
+  .mm-chat-log{max-height:84px}
+}

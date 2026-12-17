@@ -2,7 +2,7 @@ import {islands,paths,radiusAt,bridges} from './archipelago.js'
 import {plots,houses} from './coast.js'
 
 const chartSpan=226
-const density=9
+const density=6
 const tau=Math.PI*2
 const cream='#fff7d6',ink='#225059'
 function dot(c,x,z,r,color,edge,width=.22){

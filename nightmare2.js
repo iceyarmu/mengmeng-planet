@@ -5,7 +5,7 @@ import {createVolumetricBeamMat} from './nightmare1-world.js'
 import {buildLunaParkWorld} from './nightmare2-world.js'
 import {createLunaSound} from './nightmare2-sound.js'
 import {createStoryCore,createJumpJuice,setupMysteryIntro} from './story-core.js'
-import {saveStoryProgress,isStoryStarted} from './world-save.js'
+import {saveStoryProgress,isStoryStarted,getMuted,setMuted} from './world-save.js'
 import {rememberMoment} from './memories.js'
 
 const $=id=>document.getElementById(id)
@@ -14,7 +14,7 @@ const {sin,cos,PI,hypot,abs,max,min}=Math
 const {clamp,damp}=T.MathUtils
 
 // ===== Renderer with ACES Filmic High-Contrast Little-Nightmares Tone Mapping =====
-const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
+const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 renderer.toneMapping=T.ACESFilmicToneMapping
@@ -24,7 +24,7 @@ document.body.prepend(canvas)
 
 const camera=new T.PerspectiveCamera(44,1,.12,160)
 function resize(){
-  renderer.setPixelRatio(min(devicePixelRatio,1.5))
+  renderer.setPixelRatio(min(devicePixelRatio,1.25))
   renderer.setSize(innerWidth,innerHeight)
   camera.aspect=innerWidth/innerHeight
   camera.updateProjectionMatrix()
@@ -84,7 +84,7 @@ const st={
 
 function persist(){
   try{localStorage.setItem(SAVE_KEY,JSON.stringify({room:st.room,started:st.started,completed:st.completed}))}catch{}
-  if(st.completed)saveStoryProgress('sydney',{keepsakes:['luna-ticket']})
+  if(st.completed)saveStoryProgress('nightmare2',{completed:true,keepsakes:['luna-ticket']})
 }
 
 const mysteryIntro=setupMysteryIntro({
@@ -123,20 +123,17 @@ bubu.root.add(bubuRim)
 const bubuShade=disc(world.scene,new T.MeshBasicMaterial({color:0x020408,transparent:true,opacity:.55,depthWrite:false}),0,.03,0,.52,.02)
 bubuShade.castShadow=false
 
-const torchLight=new T.SpotLight(0xffe096,0,18,.44,.62,1.2)
-torchLight.castShadow=true
-torchLight.shadow.mapSize.set(512,512)
-torchLight.shadow.bias=-.0018
-torchLight.shadow.camera.near=.5
-torchLight.shadow.camera.far=17
+const torchLight=new T.SpotLight(0xffe096,0,20,.58,.62,1.15)
+// Keep flashlight shadow-free so sweeping the mouse never forces an extra dynamic shadow-map pass every frame!
+torchLight.castShadow=false
 const torchTarget=new T.Object3D()
 world.scene.add(torchLight,torchTarget)
 torchLight.target=torchTarget
 
-const tConeGeo=new T.ConeGeometry(2.3,11.5,24,1,true)
-tConeGeo.translate(0,-5.75,0)
+const tConeGeo=new T.ConeGeometry(3.4,12.5,24,1,true)
+tConeGeo.translate(0,-6.25,0)
 tConeGeo.rotateX(-PI/2)
-const torchCone=new T.Mesh(tConeGeo,createVolumetricBeamMat(0xffdf8c,.42,11.5))
+const torchCone=new T.Mesh(tConeGeo,createVolumetricBeamMat(0xffdf8c,.44,12.5))
 torchCone.visible=false
 world.scene.add(torchCone)
 
@@ -182,6 +179,7 @@ const hero={
   stamina:1,
   exhausted:false,
   slideTimer:0,
+  autoStandSlide:false,
   slideDir:V(1,0,0),
   torchOn:true,
   footAcc:0,
@@ -198,9 +196,9 @@ let shakeAmp=0,frozenCount=0,activeDanger=false,crouchToggled=false
 let sprintHoldTouch=false,aimBackTouch=false
 let pointerActive=false
 const pointerNDC=new T.Vector2()
-const raycaster=new T.Raycaster()
-const aimPlane=new T.Plane(new T.Vector3(0,1,0),-1.0)
-const aimHit=new T.Vector3()
+const projTmp=new T.Vector3()
+const bubuProj=new T.Vector3()
+let hoveredMannequin=null
 
 const keys=new Set()
 let stickX=0,stickY=0
@@ -253,78 +251,121 @@ function checkRoomProgress(){
   }
 }
 
-// ===== HUD =====
+// ===== HUD (Dirty-checked so DOM is NEVER thrashed 60x/sec!) =====
+let lastHudRoom=-1,lastHudPill='',lastHudCls='',lastHudStam=-1,lastHudStamVis=false,lastHudBarBg=''
 function updateHud(){
   const info=ROOM_INFO[roomAtX(hero.pos.x)]??ROOM_INFO[1]
-  $('roomPill').textContent='🚪 房间 '+info.id+'/5'
-  $('placeName').textContent=info.title
-  $('goalText').textContent=info.goal
+  if(info.id!==lastHudRoom){
+    lastHudRoom=info.id
+    $('roomPill').textContent='🚪 房间 '+info.id+'/5'
+    $('placeName').textContent=info.title
+    $('goalText').textContent=info.goal
+  }
 
   const sp=$('stealthPill')
   const sb=$('staminaBar')
-  if(phase!=='play'){sp.hidden=true;sb.hidden=true;return}
-  sp.hidden=false
-  sb.hidden=hero.stamina>.99&&!hero.sprinting
-  sb.querySelector('i').style.width=(hero.stamina*100).toFixed(0)+'%'
-  sb.querySelector('i').style.background=hero.exhausted?'#ff5268':hero.stamina<.3?'#ffa94d':'linear-gradient(90deg,#ffbe5c,#7af0c8)'
-
-  if(st.chaseStarted){
-    sp.className='danger'
-    sp.textContent='🚨 全员苏醒追捕中！！按住 Shift 向右冲刺、空格跳积木、C 滑铲钻铁闸！！'
-  }else if(hero.clownExpose>.08){
-    sp.className='danger'
-    sp.textContent='⚠️ 被旋转木马红光照到了！快绕到中央铜柱背面阴影躲起来！'
-  }else if(activeDanger&&frozenCount===0){
-    sp.className='danger'
-    sp.textContent='👁️ 黑暗里有木偶正在咔哒逼近！！立刻用鼠标把暖光手电照向它！！'
-  }else if(frozenCount>0){
-    sp.className='frozen'
-    sp.textContent='🔦 已用暖光定格 '+frozenCount+' 只木偶！保持光束照着它，边退边解机关！'
-  }else if(hero.torchOn){
-    sp.className=''
-    sp.textContent='🔦 暖光手电开启 · 移动鼠标 360° 扫描黑暗角落'
-  }else{
-    sp.className=''
-    sp.textContent='🌑 手电已关闭 · 按 F 或左键打开暖光手电'
+  if(phase!=='play'){sp.hidden=true;sb.hidden=true;lastHudStamVis=false;return}
+  if(sp.hidden)sp.hidden=false
+  const showBar=!(hero.stamina>.99&&!hero.sprinting)
+  if(showBar!==lastHudStamVis){lastHudStamVis=showBar;sb.hidden=!showBar}
+  if(showBar){
+    const pct=Math.round(hero.stamina*100)
+    const barBg=hero.exhausted?'#ff5268':hero.stamina<.3?'#ffa94d':'linear-gradient(90deg,#ffbe5c,#7af0c8)'
+    if(pct!==lastHudStam){lastHudStam=pct;sb.querySelector('i').style.width=pct+'%'}
+    if(barBg!==lastHudBarBg){lastHudBarBg=barBg;sb.querySelector('i').style.background=barBg}
   }
+
+  let nextCls='',nextText=''
+  if(st.chaseStarted){
+    nextCls='danger'
+    nextText='🚨 全员苏醒追捕中！！按住 Shift 向右冲刺、空格跳积木、C 滑铲钻铁闸！！'
+  }else if(hero.clownExpose>.08){
+    nextCls='danger'
+    nextText='⚠️ 被旋转木马红光照到了！快绕到中央铜柱背面阴影躲起来！'
+  }else if(activeDanger&&frozenCount===0){
+    nextCls='danger'
+    nextText='👁️ 黑暗里有木偶正在咔哒逼近！！立刻用鼠标把暖光手电照向它！！'
+  }else if(frozenCount>0){
+    nextCls='frozen'
+    nextText='🔦 已用暖光定格 '+frozenCount+' 只木偶！保持光束照着它，边退边解机关！'
+  }else if(hero.torchOn){
+    nextText='🔦 暖光手电开启 · 移动鼠标 360° 扫描黑暗角落'
+  }else{
+    nextText='🌑 手电已关闭 · 按 F 或左键打开暖光手电'
+  }
+  if(nextCls!==lastHudCls){lastHudCls=nextCls;sp.className=nextCls}
+  if(nextText!==lastHudPill){lastHudPill=nextText;sp.textContent=nextText}
 }
 
-// ===== 360° Flashlight Aiming & Volumetric SpotLight =====
+// ===== 360° Smooth Screen-Space Flashlight Aiming & Volumetric SpotLight (Zero Oscillation, Zero Lag!) =====
+function shortestAngleLerp(cur,target,rate,dt){
+  let diff=target-cur
+  while(diff>PI)diff-=PI*2
+  while(diff<-PI)diff+=PI*2
+  return cur+diff*(1-Math.exp(-rate*dt))
+}
+
 function updateFlashlight(dt){
   const on=hero.torchOn&&phase==='play'
   torchCone.visible=on
+  // Always keep torchLight.visible=true (only change intensity) to avoid Three.js shader recompiles!
   torchLight.intensity=on?74:0
   $('torchBtn').classList.toggle('active',hero.torchOn)
+  hoveredMannequin=null
 
-  // Aim via mouse cursor projected onto chest horizontal plane, OR keyboard arrows, OR touch aim-back!
+  // Aim via keyboard arrows, touch aim-back, OR smooth continuous screen-space cursor aiming!
   if(phase==='play'&&!pausedByUI){
+    let wantYaw=hero.aimYaw
     const ax=Number(keys.has('ArrowRight')||keys.has('KeyL'))-Number(keys.has('ArrowLeft')||keys.has('KeyJ'))
     const az=Number(keys.has('ArrowDown')||keys.has('KeyK'))-Number(keys.has('ArrowUp')||keys.has('KeyI'))
     if(ax||az){
       pointerActive=false
-      hero.aimYaw=Math.atan2(ax,az)
+      wantYaw=Math.atan2(ax,az)
     }else if(aimBackTouch){
       // Point toward nearest active mannequin on touchscreens!
       const nearest=world.mannequins
         .filter(m=>m.active&&!m.trapped)
         .sort((a,b)=>a.root.position.distanceTo(hero.pos)-b.root.position.distanceTo(hero.pos))[0]
       if(nearest){
-        hero.aimYaw=Math.atan2(nearest.root.position.x-hero.pos.x,nearest.root.position.z-hero.pos.z)
+        wantYaw=Math.atan2(nearest.root.position.x-hero.pos.x,nearest.root.position.z-hero.pos.z)
       }
     }else if(pointerActive){
-      aimPlane.constant=-(hero.pos.y+1.0)
-      raycaster.setFromCamera(pointerNDC,camera)
-      if(raycaster.ray.intersectPlane(aimPlane,aimHit)){
-        const dx=aimHit.x-hero.pos.x,dz=aimHit.z-hero.pos.z
-        if(hypot(dx,dz)>.35)hero.aimYaw=Math.atan2(dx,dz)
+      // 1) Fast screen-space check: if mouse hovers near any active mannequin's body, lock cleanly onto it!
+      let bestScreenDist=.22
+      for(const m of world.mannequins){
+        if(!m.active||m.trapped)continue
+        const mp=m.root.position
+        if(hypot(mp.x-hero.pos.x,mp.z-hero.pos.z)>15.5)continue
+        for(const hy of [.9,1.8,2.65]){
+          projTmp.set(mp.x,mp.y+hy,mp.z).project(camera)
+          if(projTmp.z>1)continue
+          const sd=hypot((projTmp.x-pointerNDC.x)*camera.aspect,projTmp.y-pointerNDC.y)
+          if(sd<bestScreenDist){bestScreenDist=sd;hoveredMannequin=m}
+        }
+      }
+      if(hoveredMannequin){
+        const mp=hoveredMannequin.root.position
+        const dx=mp.x-hero.pos.x,dz=mp.z-hero.pos.z
+        if(hypot(dx,dz)>.2)wantYaw=Math.atan2(dx,dz)
+      }else{
+        // 2) Continuous 360° screen-space delta relative to Bubu (ZERO horizon jump, ZERO plane-switch snap!)
+        bubuProj.set(hero.pos.x,hero.pos.y+1.1,hero.pos.z).project(camera)
+        const sx=(pointerNDC.x-bubuProj.x)*camera.aspect
+        const sy=pointerNDC.y-bubuProj.y
+        if(hypot(sx,sy)>.08){
+          wantYaw=Math.atan2(sx,-sy*.85)
+        }
       }
     }else{
-      hero.aimYaw=hero.rotY
+      wantYaw=hero.rotY
     }
+    hero.aimYaw=shortestAngleLerp(hero.aimYaw,wantYaw,15,dt)
   }
 
   if(!on)return
   const fx=sin(hero.aimYaw),fz=cos(hero.aimYaw)
+  // Keep Bubu facing smoothly in sync with flashlight aim on the exact same frame!
+  if(pointerActive||aimBackTouch)bubu.root.rotation.y=hero.aimYaw
   const origin=hero.pos.clone().add(V(fx*.45,hero.crouching?.75:1.12,fz*.45))
   torchLight.position.copy(origin)
   torchTarget.position.set(origin.x+fx*10,origin.y-.35,origin.z+fz*10)
@@ -389,15 +430,25 @@ function stepHazards(dt){
     if(hero.torchOn){
       const dx=mp.x-p.x,dz=mp.z-p.z
       const dist=hypot(dx,dz)
-      if(dist<13.8&&dist>.01){
+      if(dist<15.0&&dist>.01){
         const dot=(dx*fx+dz*fz)/dist
-        if(dot>.88)inTorch=true // ~28° cone!
+        // Generous 39° cone matching the wider spotlight + extra forgiveness at close range (< 2.8m)!
+        if(dot>.77||(dist<2.8&&dot>.48))inTorch=true
       }
+      // Also guarantee freeze if player's mouse cursor is hovering directly over this mannequin while flashlight is ON!
+      if(!inTorch&&hoveredMannequin===m&&dist<15.5)inTorch=true
     }
 
-    // During Room 5 Finale Chase, shining flashlight slows them briefly, else full freeze!
+    // Brief 0.32s freeze grace so tiny aim jitters never cause unfair instant lunges!
+    if(inTorch)m.freezeGrace=.32
+    else if(m.freezeGrace>0)m.freezeGrace=max(0,m.freezeGrace-dt)
+
     const wasFrozen=m.frozen
-    m.frozen=inTorch
+    m.frozen=inTorch||m.freezeGrace>0
+    // Clear warm golden freeze highlight so player instantly sees the clown is locked!
+    m.porcMat.emissive.setHex(m.frozen?0xffd274:0x000000)
+    m.porcMat.emissiveIntensity=m.frozen?.55:0
+    m.freezeGlow.material.opacity=m.frozen?(.48+sin(time*10)*.1):0
     if(m.frozen){
       fCount++
       if(!wasFrozen)sound.mannequinFreeze()
@@ -451,9 +502,9 @@ function stepHazards(dt){
       m.rightArm.rotation.x=-1.35-stride*.28
     }
 
-    // GRAB CAPTURE CHECK (Mannequin catches Bubu in darkness!)
+    // GRAB CAPTURE CHECK (Mannequin catches Bubu in darkness; cannot grab vertically through elevated counters!)
     const grabDist=hypot(mp.x-p.x,mp.z-p.z)
-    if(grabDist<1.48&&abs(p.y-mp.y)<1.55){
+    if(grabDist<1.38&&abs(p.y-mp.y)<1.28){
       triggerGrabCapture(m,'mannequin')
       return
     }
@@ -468,12 +519,13 @@ function stepHazards(dt){
     if(dist<cb.range&&dist>.5){
       const dot=(vx*cb.dirX+vz*cb.dirZ)/dist
       if(dot>cos(cb.halfAngle)){
-        // Check if Carousel Central Brass Pillar (98, 0, r=1.55) casts protective shadow over Bubu!
+        // Check if Carousel Central Brass Pillar (98, 0) casts protective shadow over Bubu (generous 1.85m shadow core)!
         const cx=world.carouselCenter.x,cz=world.carouselCenter.z
         const ux=vx/dist,uz=vz/dist
         const fx=cb.ox-cx,fz=cb.oz-cz
         const b=2*(fx*ux+fz*uz)
-        const c=fx*fx+fz*fz-world.pillarR*world.pillarR
+        const shadowR=world.pillarR+.30
+        const c=fx*fx+fz*fz-shadowR*shadowR
         const discr=b*b-4*c
         let blocked=false
         if(discr>=0){
@@ -485,13 +537,13 @@ function stepHazards(dt){
     }
     if(inClownBeam){
       maxTension=1
-      hero.clownExpose=min(1,hero.clownExpose+dt*2.1)
+      hero.clownExpose=min(1,hero.clownExpose+dt*1.15)
       if(hero.clownExpose>=1){
         triggerGrabCapture(null,'clown')
         return
       }
     }else{
-      hero.clownExpose=max(0,hero.clownExpose-dt*1.6)
+      hero.clownExpose=max(0,hero.clownExpose-dt*1.8)
     }
   }else{
     hero.clownExpose=0
@@ -578,7 +630,7 @@ function stepCaughtCinematic(dt){
     grabber.leftArm.rotation.z=p*.35
     grabber.rightArm.rotation.z=-p*.35
   }
-  bubu.animate(time,dt,false,false,false,'dizzy')
+  bubu.animate(time,dt,false,false,true,'')
 
   if(caughtTime>=1.3&&$('caughtFx').style.opacity!=='1'){
     $('caughtFx').style.opacity='1'
@@ -609,6 +661,7 @@ function atomicResetCurrentRoom(silent=false){
   hero.crouching=false
   crouchToggled=false
   hero.slideTimer=0
+  hero.autoStandSlide=false
   hero.stamina=1
   hero.exhausted=false
   hero.clownExpose=0
@@ -654,9 +707,9 @@ function checkInteractions(){
   }
 
   // Room 3: Wind up Brass Music Box Bait beneath Hanging Iron Cage (`64.5, 0, 0`)!
-  if(!st.cageDropped&&near(64.5,0,0,2.3)){
+  if(!st.cageDropped&&near(64.5,0,0,2.6)){
     return offer('拧响发条八音盒（引诱木偶走到吊笼底下！）',()=>{
-      st.musicBoxTimer=9.0
+      st.musicBoxTimer=14.0
       sound.musicBoxWind()
       burst(V(64.5,1.0,0),16,4)
       say('🎵 八音盒叮咚响起来了！别照着它，快爬上东侧楼梯到二楼拉动吊笼开关！',3.4,'bubu')
@@ -664,23 +717,31 @@ function checkInteractions(){
   }
 
   // Room 3: Pull Cage Drop Lever on Upper Catwalk (`67.8, 2.86, -3.3`)!
-  if(!st.cageDropped&&near(67.8,2.86,-3.3,2.5)){
+  if(!st.cageDropped&&near(67.8,2.86,-3.3,2.7)){
     return offer('拉闸放下生锈铁笼（困住笼底木偶！）',()=>{
       st.cageDropped=true
       sound.cageSlam()
       shakeAmp=.42
       let trappedAny=false
       for(const m of world.mannequins){
-        if(m.roomId===3&&hypot(m.root.position.x-64.5,m.root.position.z)<3.0){
+        if(m.roomId===3&&hypot(m.root.position.x-64.5,m.root.position.z)<3.8){
           m.trapped=true
           m.root.position.set(64.5,0,0)
           trappedAny=true
         }
       }
       burst(V(64.5,.8,0),26,6)
-      say(trappedAny
-        ?'💥 哐当——！！成功把那只发条木偶关进铁笼里了！快去二楼最右边拉下电源总闸！'
-        :'💥 哐当——铁笼砸下来了！可惜没抓到木偶，小心用手电定住它们去拉最右端总闸！',3.4,'bubu')
+      if(trappedAny){
+        say('💥 哐当——！！成功把发条木偶关进铁笼里了！快去二楼最右边拉下电源总闸！',3.4,'bubu')
+      }else{
+        say('💥 哐当——铁笼砸空了！1.5 秒后铁笼会自动升起，可以再拧八音盒诱捕它！',3.2,'bubu')
+        setTimeout(()=>{
+          if(phase==='play'&&st.room===3&&!world.mannequins.some(m=>m.roomId===3&&m.trapped)){
+            st.cageDropped=false
+            world.raiseCage()
+          }
+        },1600)
+      }
     })
   }
 
@@ -761,7 +822,7 @@ function showEndingCard(){
     phase='play';$('hud').hidden=false;atomicResetCurrentRoom(true);showRoomBanner(1)
   })
   addB(sydneyKnown?'跳至正篇第一章 · 悉尼夜车 (FM 98.6)':'跳至另一段未知线索 →',()=>location.href='./sydney.html')
-  addB('回萌萌的家',()=>location.href='./home.html')
+  addB('回萌萌的家',()=>location.href='./index.html')
   $('endModal').showModal()
 }
 
@@ -782,6 +843,9 @@ function stepPlayer(dt){
 
   const ctrlHeld=keys.has('ControlLeft')||keys.has('ControlRight')
   if(ctrlHeld&&!hero.crouching)enterCrouchOrSlide()
+  if(hero.autoStandSlide&&hero.slideTimer<=0&&!ceilingBlockedAt(p.x,p.y,p.z)){
+    hero.autoStandSlide=false;crouchToggled=false;hero.crouching=false;$('crouchBtn').classList.remove('active')
+  }
   if(!ctrlHeld&&!crouchToggled&&hero.crouching&&hero.slideTimer<=0&&!ceilingBlockedAt(p.x,p.y,p.z)){
     hero.crouching=false
     $('crouchBtn').classList.remove('active')
@@ -949,7 +1013,7 @@ function stepPlayer(dt){
   bubu.root.scale.y=damp(bubu.root.scale.y,targetSy,14,dt)
   bubu.root.scale.x=bubu.root.scale.z=.84
   bubu.pivot.rotation.x=damp(bubu.pivot.rotation.x,hero.slideTimer>0?.32:(hero.sprinting?.18:0),10,dt)
-  bubu.animate(time,dt,hSpd>.25,!hero.ground,hero.sprinting,hero.crouching?'sit':'',{speed:hSpd,wind:hero.sprinting?.6:.2})
+  bubu.animate(time,dt,hSpd>.25,!hero.ground,false,hero.crouching?'sit':'',{speed:hSpd,wind:hero.sprinting?.6:.2})
   bubuShade.position.set(p.x,max(0,floorY)+.03,p.z)
 }
 
@@ -994,12 +1058,14 @@ function updateCamera(dt){
     return
   }
 
-  // Smooth 2.5D Diorama Side-Dolly Camera with subtle look-ahead & FOV punch during Finale Chase!
+  // Smooth 2.5D Diorama Side-Dolly Camera (NEVER depends on hero.aimYaw so moving the mouse NEVER causes camera/aim oscillation!)
   const wantFov=st.chaseStarted?50:(hero.crouching?41:44)
-  camera.fov=damp(camera.fov,wantFov,6,dt)
-  camera.updateProjectionMatrix()
+  if(abs(camera.fov-wantFov)>.03){
+    camera.fov=damp(camera.fov,wantFov,6,dt)
+    camera.updateProjectionMatrix()
+  }
 
-  const lookAhead=st.chaseStarted?2.6:(sin(hero.aimYaw)*1.6)
+  const lookAhead=st.chaseStarted?2.6:1.2
   const desiredPos=V(
     clamp(hero.pos.x+lookAhead*.8,4.0,134.0),
     clamp(hero.pos.y+3.85,3.4,7.6),
@@ -1015,20 +1081,23 @@ function updateCamera(dt){
   camera.position.copy(camPos)
   camera.position.x+=sx;camera.position.y+=sy
   camera.lookAt(camLook)
+  camera.updateMatrixWorld()
 }
 
 // ===== Controls & Input =====
 function enterCrouchOrSlide(){
   if(phase!=='play'||pausedByUI)return
   const hSpd=hypot(hero.vel.x,hero.vel.z)
-  if(hero.sprinting&&hSpd>6.2&&hero.ground){
+  if(hero.sprinting&&hSpd>4.8&&hero.ground){
     hero.crouching=true
-    hero.slideTimer=.44
+    hero.slideTimer=.46
+    hero.autoStandSlide=true
     hero.slideDir.set(sin(hero.rotY),0,cos(hero.rotY)).normalize()
     sound.slideWhoosh()
     shakeAmp=max(shakeAmp,.09)
   }else{
     hero.crouching=true
+    hero.autoStandSlide=false
     sound.crouch(true)
   }
   $('crouchBtn').classList.add('active')
@@ -1071,21 +1140,26 @@ addEventListener('keydown',e=>{
   if(!keys.has(e.code)){keys.add(e.code);handleKey(e.code)}
 })
 addEventListener('keyup',e=>keys.delete(e.code))
+addEventListener('blur',()=>{keys.clear();stickX=stickY=0;sprintHoldTouch=false})
 
-// Mouse 360° Flashlight Aim + Left Click Toggle Flashlight!
-canvas.onpointermove=e=>{
-  if(e.pointerType==='mouse'){
+// Mouse 360° Flashlight Aim (window-level so HUD overlays never break tracking!) + Left Click turns ON & aims!
+addEventListener('pointermove',e=>{
+  if(e.pointerType!=='touch'){
     pointerActive=true
     pointerNDC.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1)
   }
-}
+})
 canvas.onpointerdown=e=>{
   if(phase!=='play'||pausedByUI)return
   sound.unlock()
-  if(e.pointerType==='mouse'&&e.button===0){
+  if(e.pointerType!=='touch'&&e.button===0){
     pointerActive=true
     pointerNDC.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1)
-    toggleTorch()
+    if(!hero.torchOn){
+      hero.torchOn=true
+      sound.flashlight(true)
+      updateHud()
+    }
   }
 }
 
@@ -1103,14 +1177,15 @@ pad.onpointermove=e=>{
 }
 pad.onpointerup=pad.onpointercancel=()=>{padId=null;stickX=stickY=0;knob.style.transform=''}
 $('aimBackBtn').onpointerdown=e=>{e.preventDefault();sound.unlock();aimBackTouch=!aimBackTouch;$('aimBackBtn').classList.toggle('active',aimBackTouch)}
-$('sprintBtn').onpointerdown=e=>{e.preventDefault();sound.unlock();sprintHoldTouch=true}
+$('sprintBtn').onpointerdown=e=>{e.preventDefault();sound.unlock();$('sprintBtn').setPointerCapture?.(e.pointerId);sprintHoldTouch=true}
 $('sprintBtn').onpointerup=$('sprintBtn').onpointercancel=()=>{sprintHoldTouch=false}
 $('jumpBtn').onpointerdown=e=>{e.preventDefault();sound.unlock();hero.jumpBuf=.17}
 $('crouchBtn').onclick=()=>{sound.unlock();toggleCrouch()}
 $('torchBtn').onclick=()=>{sound.unlock();toggleTorch()}
 $('use').onclick=()=>{sound.unlock();actionFn?.()}
 $('resetRoom').onclick=()=>{sound.unlock();atomicResetCurrentRoom(false)}
-$('mute').onclick=()=>{sound.setMuted(!sound.muted);$('mute').textContent=sound.muted?'🔇':'🔊'}
+sound.setMuted(getMuted());$('mute').textContent=sound.muted?'🔇':'🔊'
+$('mute').onclick=()=>{sound.setMuted(!sound.muted);setMuted(sound.muted);$('mute').textContent=sound.muted?'🔇':'🔊'}
 $('voiceBtn').onclick=()=>{sound.setVoiceEnabled(!sound.voiceEnabled);$('voiceBtn').textContent=sound.voiceEnabled?'🗣️ 语音开':'🔇 语音关'}
 
 // ===== Start Flow: ComfyUI MiniMax H3 FL2VA Video -> 2.5D Diorama Gameplay! =====
@@ -1148,7 +1223,7 @@ $('start').onclick=()=>{
   $('intro').hidden=true
   phase='video'
   cinema.hidden=false
-  video.currentTime=0
+  if(video.readyState>0)video.currentTime=0
   const pr=video.play()
   if(pr&&typeof pr.catch==='function')pr.catch(()=>enterLunaPark())
 }
@@ -1159,24 +1234,33 @@ let prev=performance.now()
 function frame(now){
   const dt=min(.05,(now-prev)/1000)
   prev=now
-  time+=dt
+  if(phase==='video'){
+    requestAnimationFrame(frame)
+    return
+  }
+  const simDt=(phase==='play'&&pausedByUI)?0:dt
+  time+=simDt
   if(time>noticeUntil)$('line').hidden=true
 
-  world.update(time,dt,st)
+  world.update(time,simDt,st,hero.pos.x)
 
   if(phase==='caught'){
     stepCaughtCinematic(dt)
-  }else if(phase==='play'){
+    updateCamera(dt)
+  }else if(phase==='play'&&!pausedByUI){
     stepPlayer(dt)
+    // Update camera BEFORE projecting screen-space mouse aim so cursor targeting has 0-frame lag!
+    updateCamera(dt)
     updateFlashlight(dt)
     stepHazards(dt)
     checkInteractions()
     updateHud()
+  }else{
+    updateCamera(simDt)
   }
 
   juice.step([bubu.pivot],dt)
   updateFx(dt)
-  updateCamera(dt)
   renderer.render(world.scene,camera)
   requestAnimationFrame(frame)
 }

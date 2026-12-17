@@ -14,11 +14,16 @@ em{font-style:normal;font-size:18px}
 .house:before,.house:after{content:"";position:absolute}
 .house:before{background:#fff8d5;inset:15px 10px 8px;border-radius:3px}
 .house:after{background:#cc5b39;inset:6px 6px 18px;clip-path:polygon(50% 0,100% 100%,0 100%)}
-#clock{font-size:14px;min-width:92px}
+#storyHub{display:flex;align-items:center;gap:6px;background:linear-gradient(135deg,#ffe298 0%,#ffbd63 100%);color:#4d2612;border-color:#fff8e6;box-shadow:0 3px 0 #b86c28,0 6px 18px #532d2a3d;font-size:14px;padding:9px 15px;white-space:nowrap}
+#storyBadge{font-size:12px;background:#fff8e2;color:#a83b24;padding:1px 7px;border-radius:99px}
+#mute{min-width:42px;padding:8px 11px;font-size:16px}
+#mute[aria-pressed=true]{background:#e8dfd2;color:#7a685b}
+#clock{font-size:14px;min-width:86px;white-space:nowrap}
 nav{right:22px;top:19px}
 nav button{display:grid;justify-items:center;gap:2px;padding:4px 6px 5px;min-width:60px;border-radius:30px 30px 18px 18px;font-size:12px}
+nav button[hidden]{display:none}
 nav img{width:48px;height:48px;object-fit:cover;border-radius:50%;background:#f4d5a3;border:2px solid #fffdf5;box-shadow:0 3px 10px #5c311833}
-nav button[aria-pressed=true],#actions button:first-child,#watch.active,#choices .primary{background:var(--blue);color:white;box-shadow:0 3px 0 #19564e,0 6px 16px #532d2a40}
+nav button[aria-pressed=true],#actions button:first-child,#watch.active,#closeup.active,#choices .primary{background:var(--blue);color:white;box-shadow:0 3px 0 #19564e,0 6px 16px #532d2a40}
 footer{bottom:22px;left:50%;translate:-50%;white-space:nowrap}
 footer button{font-size:14px}
 #help,#notice{font-size:13px;background:#493028d9;color:#fffde6;padding:10px 16px;border-radius:20px}
@@ -46,19 +51,22 @@ dialog p:empty{display:none}
   #stick{display:grid;place-items:center;left:19px;bottom:22px;width:102px;height:102px;border-radius:50%;background:#fff3cf80;border:3px solid #fff9d8c9;touch-action:none}
   #stick i{width:46px;height:46px;border-radius:50%;background:#ab683dd6}
   #help,#actions kbd,.house{display:none}
-  nav{right:8px;top:10px;gap:4px}
-  nav img{width:32px;height:32px}
-  nav button{padding:2px 3px 4px;min-width:39px;font-size:11px}
-  header{top:10px;left:8px;gap:5px}
-  #map{padding:5px 7px;gap:3px;font-size:10px}
-  #map strong{font-size:14px}
-  #clock{font-size:12px;min-width:0;padding:8px}
+  nav{right:8px;top:10px;gap:3px}
+  nav img{width:30px;height:30px}
+  nav button{padding:2px 3px 4px;min-width:36px;font-size:10px}
+  header{top:10px;left:8px;gap:5px;flex-wrap:wrap;max-width:calc(100vw - 196px)}
+  #map{padding:5px 8px;gap:3px;font-size:10px}
+  #map strong{font-size:13px}
+  #storyHub{padding:6px 10px;font-size:12px;gap:4px}
+  #storyBadge{display:none}
+  #clock{font-size:11px;min-width:0;padding:6px 8px}
+  #mute{min-width:32px;padding:5px 7px;font-size:14px}
   footer{left:auto;right:13px;translate:0;gap:6px}
   footer button,#actions button{padding:9px 12px;font-size:13px}
-  #notice{top:77px;white-space:normal;text-align:center;min-width:max-content;font-size:13px}
+  #notice{top:108px;white-space:normal;text-align:center;max-width:84vw;font-size:13px}
   #actions{left:auto;right:12px;bottom:80px;translate:0;width:calc(100% - 143px);justify-content:flex-end;gap:6px}
 }
-@media(max-width:365px){#clock{max-width:50px}nav img{width:28px;height:28px}}
+@media(max-width:380px){nav img{width:26px;height:26px}nav button{min-width:32px;font-size:9.5px}header{max-width:calc(100vw - 176px)}}
 #tools{display:flex;gap:8px;align-items:center}
 #bag{display:flex;align-items:center;gap:8px;padding:8px 10px 8px 15px}
 #wallet,.coins{color:#7e4219;background:#ffda81;padding:3px 8px;border-radius:14px;font-size:14px}
@@ -106,10 +114,7 @@ body.viewing>:is(header,nav,#notice,#actions,#stick,footer){display:none}
 #inspect button{pointer-events:auto;margin:0 5px;font-size:14px}
 #backToBag{background:#147c78;color:white}
 @media(max-width:920px),(pointer:coarse){
-  #tools{position:absolute;top:calc(100% + 12px);left:0;white-space:nowrap;gap:6px}
-  #tools button{padding:7px 10px;font-size:13px}
   #wallet{font-size:12px;padding:2px 6px}
-  #notice{top:125px}
 }
 @media(max-width:500px),(max-height:710px){
   dialog.bag{padding:12px}
@@ -125,7 +130,6 @@ body.viewing>:is(header,nav,#notice,#actions,#stick,footer){display:none}
   .team #choices a{font-size:12px}
 }
 @media(max-width:360px){
-  #clock{position:fixed;top:70px;right:9px;max-width:none;font-size:11px}
   .team{padding:18px 11px}
   #collection .bag-tabs button{padding:6px}
 }

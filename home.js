@@ -2,7 +2,6 @@ import * as T from 'three'
 import {rooms,roomOf,buildHome,navigatorFor} from './home-world.js'
 import {createView} from './home-view.js'
 import {createActor,actorsReady} from './home-actors.js'
-import {buildBubu} from './bubu-actor.js'
 import {box as artBox,group as artGroup} from './art.js'
 import bubuSydneyUrl from './bubu-sydney.jpg'
 import bubuHomeUrl from './bubu-home.jpg'
@@ -14,9 +13,17 @@ import {createEditor} from './home-editor.js'
 import {createAlbum} from './home-album.js'
 import {createWeather} from './home-weather.js'
 import {createLife} from './home-life.js'
-import {remember} from './memories.js'
-import {readSave,saveKey,balance,selectPlayer,invite,saveBubuOutfit,isStoryStarted} from './world-save.js'
-import {MEDIA,playCinema,openGallery,createStoryCard,recordCharacterMet,syncCollectionBadges,getUnlockState} from './cinema.js'
+import {createCookingStudio} from './home-cooking.js'
+import {createLiving} from './home-living.js'
+import {createAmbience} from './home-ambience.js'
+import {createChat} from './home-chat.js'
+import {openDiaryDialog} from './home-diary.js'
+import {unlockPlushVoice} from './home-voice.js'
+import {remember,readPhotos} from './memories.js'
+import {createStoryBgm} from './story-bgm.js'
+import {makePostcardDataUrl} from './story-core.js'
+import {readSave,saveKey,balance,selectPlayer,invite,saveBubuOutfit,isStoryStarted,getMuted,setMuted,exportAllSaves,importAllSaves,parkNames} from './world-save.js'
+import {MEDIA,playCinema,openGallery,createStoryCard,recordCharacterMet,syncCollectionBadges,getUnlockState,isCinemaOverlayOpen} from './cinema.js'
 
 const ui=id=>document.getElementById(id)
 const scene=new T.Scene()
@@ -24,6 +31,7 @@ const view=createView(scene)
 const {canvas,orbit}=view
 const world=buildHome(scene)
 const decor=createDecor(world.interiors,world)
+const ambience=createAmbience(scene)
 world.weather=createWeather(world.interiors)
 world.keepsakes=createKeepsakes(world.interiors)
 let paths,layoutKey
@@ -39,84 +47,400 @@ const heading=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z)
 const offset=(p,angle,d)=>point(p.x+Math.sin(angle)*d,p.z+Math.cos(angle)*d)
 let time=0,night=0,watching=false,snap=true
 let noticeUntil=0,hug=null,carrying=false
-const actors=[[0,1.05],[-2.62,-.22],[2.4,-.46],[1.47,1.12]].map(([x,z],id)=>{
+const portraits=[...MEDIA.portraits,bubuHomeUrl]
+const actors=[[0,1.05],[-2.62,-.22],[2.4,-.46],[1.47,1.12],[-1.38,-.45]].map(([x,z],id)=>{
   const actor=createActor(scene,id)
   actor.root.position.set(x,0,z)
-  actor.root.rotation.y=[0,.32,-.44,-.31][id]
+  actor.root.rotation.y=[0,.32,-.44,-.31,.22][id]
   const button=document.createElement('button')
   const image=new Image()
-  image.src=MEDIA.portraits[id]
+  image.src=portraits[id]
   image.alt=actor.root.name
   button.append(image,actor.root.name)
   button.title='切换到'+actor.root.name+' ('+(id+1)+')'
   button.onclick=()=>select(id)
   ui('family').append(button)
   return {...actor,button,id,name:actor.root.name,pos:actor.root.position,
-    pose:['idle','wave','read','play'][id],route:[],arrival:null,
-    next:5+id*2,seat:null,activity:0}
+    pose:['idle','wave','read','play','wave'][id],route:[],arrival:null,
+    next:5+id*2,seat:null,seatSlot:null,sofaNap:false,customSeat:null,activity:0,locked:id===4}
 })
 let save=readSave()
-let player=actors[save.player]
+let player=actors[save.player]??actors[0]
 const baby=actors[3]
-let bubuResident=null,bubuFrame=null,bubuHugUntil=0
+const bubuActor=actors[4]
+let bubuFrame=null
 function syncBubuHome(){
   const home=save.story?.bubuHome===true
-  if(home&&!bubuResident){
-    bubuResident=buildBubu(scene)
-    bubuResident.root.scale.setScalar(.92)
-    bubuResident.root.position.set(-1.38,0,-.45)
-    bubuResident.root.rotation.y=.22
-    // Cozy 3D Framed Reunion Photo (bubu-home.jpg, portrait aspect framing Bubu's smiling face!)
-    bubuFrame=artGroup(scene,-3.65,3.28,-4.08)
-    artBox(bubuFrame,0xad6039,0,0,0,1.22,1.62,.11,.04)
-    artBox(bubuFrame,0xffd778,0,0,.06,1.08,1.46,.025,.01)
-    const tex=new T.TextureLoader().load(bubuHomeUrl)
-    tex.colorSpace=T.SRGBColorSpace
-    const photo=new T.Mesh(new T.PlaneGeometry(.96,1.34),new T.MeshBasicMaterial({map:tex}))
-    photo.position.z=.08;bubuFrame.add(photo)
+  bubuActor.locked=!home
+  bubuActor.button.hidden=!home
+  bubuActor.root.visible=home&&!inspecting&&!editor.active
+  if(home){
+    bubuActor.setOutfit?.(save.story?.bubuOutfit??[])
+    if(!bubuFrame){
+      // Mount 3D Framed Reunion Photo flush on Living Room north wall so it hides cleanly with wall cutaway!
+      bubuFrame=artGroup(world.interiors[0],-1.95,3.32,-4.86)
+      artBox(bubuFrame,0xad6039,0,0,0,1.22,1.62,.11,.04)
+      artBox(bubuFrame,0xffd778,0,0,.06,1.08,1.46,.025,.01)
+      const tex=new T.TextureLoader().load(bubuHomeUrl)
+      tex.colorSpace=T.SRGBColorSpace
+      const photo=new T.Mesh(new T.PlaneGeometry(.96,1.34),new T.MeshBasicMaterial({map:tex}))
+      photo.position.z=.08;bubuFrame.add(photo)
+      world.interiors[0].userData.northWallNodes?.push(bubuFrame)
+    }
   }
-  if(bubuResident){
-    bubuResident.root.visible=home&&!inspecting&&!editor.active
-    bubuResident.setOutfit?.(save.story?.bubuOutfit??[])
+  if(bubuFrame){
+    const allowed=home&&!inspecting&&!editor.active
+    bubuFrame.userData.wallAllowed=allowed
+    bubuFrame.visible=allowed
   }
-  if(bubuFrame)bubuFrame.visible=home&&!inspecting&&!editor.active
 }
+const homeBgm=createStoryBgm('home',{volume:.34})
+function syncMuteUi(){
+  const m=getMuted()
+  homeBgm.setMuted(m)
+  const btn=ui('mute')
+  if(btn){
+    btn.textContent=m?'🔇':'🔊'
+    btn.setAttribute('aria-pressed',String(m))
+  }
+}
+syncMuteUi()
+ui('mute').onclick=()=>{
+  const next=!getMuted()
+  setMuted(next)
+  syncMuteUi()
+  if(!next)homeBgm.start()
+  say(next?'已静音（全站生效）':'已开启音乐与音效（全站生效）',1.8)
+}
+const unlockBgm=()=>{unlockPlushVoice();ambience.unlock();if(!getMuted())homeBgm.start()}
+addEventListener('pointerdown',unlockBgm,{once:true})
+addEventListener('keydown',unlockBgm,{once:true})
+
+function closeMoreDrawer(){
+  ui('moreTools')?.classList.remove('open')
+  ui('moreToolsBtn')?.setAttribute('aria-expanded','false')
+}
+ui('moreToolsBtn').onclick=e=>{
+  e.stopPropagation()
+  const open=ui('moreTools').classList.toggle('open')
+  ui('moreToolsBtn').setAttribute('aria-expanded',String(open))
+}
+document.addEventListener('pointerdown',e=>{
+  if(!ui('moreTools')?.classList.contains('open'))return
+  if(!e.target.closest('#moreTools')&&!e.target.closest('#moreToolsBtn'))closeMoreDrawer()
+})
 let inspecting=null,redraw=true
 const bag=createBag({decor,view,panel,refresh,inspect})
 const stories=createStories({actors,world,view,clearInput,refresh})
 function prepare(){
   clearInput()
+  chat?.close()
   watch(false)
   release()
-  if(player.route.length||player.seat)stop(player)
+  living?.clearSocial(player.id)
+  if(player.route.length||player.seat||player.customSeat)stop(player)
 }
 function finish(){
   clearInput()
   snap=redraw=true
 }
-const life=createLife({world,actors,panel,player:()=>player,prepare,finish,say})
-const album=createAlbum({capture:view.capture,close:finish})
+const cooking=createCookingStudio({
+  world,actors,view,canvas,
+  onStartMeal:(rid,stars)=>life.start('meal',rid,stars),
+  onClose:finish,
+  onPhotoSaved:name=>say('📸 「'+name+'」美食照已存入成长相册！',2.8)
+})
+const life=createLife({
+  world,actors,panel,player:()=>player,prepare,finish,say,
+  onClimateChange:(kind,val)=>living.onEvent(kind,null,val),
+  onOccasionEnd:kind=>living.onEvent(kind),
+  onCook:recipeIdx=>{
+    prepare()
+    cooking.open(recipeIdx,player)
+  }
+})
+const living=createLiving({
+  scene,actors,world,view,decor,life,
+  getPlayer:()=>player,
+  isWatching:()=>watching,
+  getSave:()=>save,
+  refresh:()=>refresh(),
+  go,stop,use,face,freeSide,
+  getPaths:()=>paths,
+  isBusy:()=>!!(hug||carrying),
+  isPaused:()=>!!(dialog.open||stories.dialog.open||inspecting||editor.active||life.active||cooking.active||album.active||album.framing||isCinemaOverlayOpen())
+})
+const chat=createChat({
+  actors,living,life,
+  getPlayer:()=>player,
+  getSave:()=>save,
+  refresh:()=>refresh()
+})
+ui('diary').onclick=()=>{
+  closeMoreDrawer()
+  chat.close()
+  openDiaryDialog({
+    actors,panel,
+    collectionEl:ui('collection'),
+    closeDialog:()=>dialog.close(),
+    onChat:a=>chat.open(a),
+    onFeed:a=>living.feedSnack(a),
+    onToggleAcc:(a,on,label)=>{
+      a.setAccessory?.(on)
+      a.poke?.(.15)
+      refresh()
+      say(on?`帮${a.name}戴上了「${label}」✨`:`帮${a.name}摘下了「${label}」`)
+    }
+  })
+}
+ui('beckon').onclick=()=>{
+  chat.close()
+  living.beckonFamily()
+}
+let closeUp=false
+function toggleCloseUp(next=!closeUp){
+  closeUp=next
+  ui('closeup')?.classList.toggle('active',closeUp)
+  ui('closeup').textContent=closeUp?'🔍 全景':'🔍 贴近'
+  view.setCameraGoal(closeUp?{zoom:4.35,pitch:.19}:{zoom:initialCamera.zoom,pitch:initialCamera.pitch})
+}
+ui('closeup').onclick=()=>toggleCloseUp()
+const poseCycle=[['wave','招手微笑'],['sit','乖巧坐下'],['cheer','开心欢呼'],['dance','快乐摇摆'],['shy','害羞比心'],['play','玩小玩具'],['idle','自然站姿']]
+let poseIdx=0
+const album=createAlbum({
+  capture:view.capture,
+  close:finish,
+  onPose:()=>{
+    stop(player)
+    const [p,label]=poseCycle[poseIdx++%poseCycle.length]
+    player.pose=p
+    return label
+  }
+})
+let homeSfxCtx=null
+function playFurnitureMelody(notes){
+  if(getMuted())return
+  const AC=window.AudioContext||window.webkitAudioContext
+  if(!AC)return
+  homeSfxCtx??=new AC()
+  if(homeSfxCtx.state==='suspended')homeSfxCtx.resume().catch(()=>{})
+  notes.forEach((f,i)=>{
+    const now=homeSfxCtx.currentTime+i*.11
+    const osc=homeSfxCtx.createOscillator(),g=homeSfxCtx.createGain()
+    osc.type='triangle'
+    osc.frequency.setValueAtTime(f,now)
+    g.gain.setValueAtTime(.0001,now)
+    g.gain.linearRampToValueAtTime(.075,now+.02)
+    g.gain.exponentialRampToValueAtTime(.0001,now+.45)
+    osc.connect(g).connect(homeSfxCtx.destination)
+    osc.start(now);osc.stop(now+.48)
+  })
+}
+const BGM_TRACKS=[['home','温馨客厅'],['ocean','海风华尔兹'],['midnight','星光摇篮曲'],['park','欢快游乐场']]
+let bgmTrackIdx=0,easelPhotoIdx=0
+async function cycleEaselPhoto(){
+  try{
+    const list=await readPhotos()
+    if(!list.length){
+      say('画架正展示萌萌的肖像！去相册拍几张照片后，再点画架就能挂上来哦 🎨',3.2)
+      return
+    }
+    const pick=list[easelPhotoIdx++%list.length]
+    const url=typeof pick.image==='string'?pick.image:URL.createObjectURL(pick.image)
+    const img=new Image()
+    img.onload=()=>{
+      decor.setEaselImage(img)
+      if(typeof pick.image!=='string')URL.revokeObjectURL(url)
+      say('画架换上了成长相册照片：「'+pick.title+'」🎨',2.8)
+    }
+    img.src=url
+  }catch{
+    say('画架上摆着萌萌亲手画的小画 🎨',2.4)
+  }
+}
+const PIANO_SONGS=[
+  ['《小星星》',[523.25,523.25,783.99,783.99,880,880,783.99,698.46,698.46,659.25,659.25,587.33,587.33,523.25]],
+  ['《欢乐颂》',[659.25,659.25,698.46,783.99,783.99,698.46,659.25,587.33,523.25,523.25,587.33,659.25,659.25,587.33]],
+  ['《晚安摇篮曲》',[659.25,659.25,783.99,659.25,659.25,783.99,659.25,783.99,1046.5,987.77,880,880,783.99]]
+]
+let pianoSongIdx=0
+function sitOnCustomPiece(id,pos,yOffset,pose='sit',msg=''){
+  watch(false);release()
+  const approach=freeSide({pos},heading(pos,player.pos),1.35)
+  go(player,approach,()=>{
+    player.customSeat={id,exit:approach.clone()}
+    player.pos.set(pos.x,yOffset,pos.z)
+    player.root.rotation.y=heading(pos,view.camera.position)
+    player.pose=pose
+    decor.trigger(id)
+    if(msg)say(msg,3.0)
+  })
+}
+function interactFurniture(id){
+  decor.trigger(id)
+  living.noteUserActivity()
+  const pos=decor.positionOf(id)
+  if(id==='piano'){
+    const [songName,notes]=PIANO_SONGS[pianoSongIdx++%PIANO_SONGS.length]
+    playFurnitureMelody(notes)
+    say('🎹 叮咚叮咚——'+player.name+'在彩虹钢琴上弹了一曲'+songName+'！',3.2)
+    living.onEvent('piano',pos)
+  }else if(id==='easel'){
+    cycleEaselPhoto()
+    living.onEvent('easel',pos)
+  }else if(id==='plant'){
+    playFurnitureMelody([587.33,783.99,1046.5])
+    life.boost(10,0)
+    say('🍊 晃了晃小橘子树，一颗圆滚滚的小橘子掉下来啦！（饱食 +10）',3.0)
+    living.onEvent('plant',pos)
+  }else if(id==='flowers'){
+    playFurnitureMelody([659.25,880])
+    say('🌻 向日葵迎着窗边阳光晃了晃金灿灿的花瓣~',2.5)
+    living.onEvent('flowers',pos)
+  }else if(id==='pouf'){
+    playFurnitureMelody([440,587.33,783.99])
+    if(pos)sitOnCustomPiece('pouf',pos,.62,'sit','🍓 噗通坐上软绵绵草莓坐墩，弹弹的像云朵一样！')
+    else say('🍓 草莓坐墩软绵绵弹弹的，踩上去像云朵一样！',2.4)
+  }else if(id==='clock'){
+    const h=Math.floor(life.hour)
+    playFurnitureMelody([523.25,659.25,523.25])
+    say('🕰️ 小熊挂钟叮当报时：现在是家里 '+String(h).padStart(2,'0')+' 点整~',2.6)
+    living.onEvent('clock',pos)
+  }else if(id==='record'){
+    bgmTrackIdx=(bgmTrackIdx+1)%BGM_TRACKS.length
+    const [tid,label]=BGM_TRACKS[bgmTrackIdx]
+    homeBgm.setTrack(tid)
+    if(!getMuted())homeBgm.start()
+    say('📻 留声机切换唱片：《'+label+'》 🎶',2.8)
+    living.onEvent('record',pos)
+  }else if(id==='globe'){
+    playFurnitureMelody([523.25,659.25,783.99,1046.5])
+    say('🌍 悉尼 ⇄ 北京 刚好 9,000 公里 · 跨海电波 FM 98.6 永远在线 ✨',3.2)
+    living.onEvent('globe',pos)
+  }else if(id==='tent'){
+    playFurnitureMelody([392,523.25,659.25,783.99])
+    life.boost(0,18)
+    if(pos)sitOnCustomPiece('tent',pos,.24,'sit','⛺ 钻进亮晶晶的星星帐篷里窝着，彩灯暖洋洋的！（精力 +18）')
+    else say('⛺ 钻进亮晶晶的星星帐篷窝了一会儿，精神满满！（精力 +18）',3.0)
+  }else if(id==='fountain'){
+    playFurnitureMelody([523.25,659.25,783.99,880])
+    life.boost(18,4,true)
+    say('🍪 全家共享蜂蜜下午茶！酥脆小饼干配草莓茶点（全员饱食 +18）',3.2)
+    living.onEvent('fountain',pos)
+  }else if(id==='rug'){
+    playFurnitureMelody([587.33,783.99,987.77,1174.66])
+    say('🫧 在鲸鱼地毯上吹起一串亮晶晶的海洋泡泡！',2.8)
+  }
+}
+const BOOK_QUOTES=[
+  '📖 《海湾寻宝图鉴》：「去风铃码头右边就能踢沙滩球，还能登船出海兜风！」',
+  '📖 《毛绒护理手册》：「摸摸脑袋再慢慢揉揉，毛绒伙伴的耳朵会幸福地晃起来哦 ♥」',
+  '📖 《午夜电台笔记》：「每晚 FM 98.6 都会为迷路的毛绒留一盏回家的信号灯。」',
+  '📖 《游乐场秘籍》：「爬上玩具城堡顶可以发射礼花大炮，坐小火车按 F 还能拉响汽笛！」',
+  '📖 《蜜糖烘焙日记》：「松果山篝火烤棉花糖外脆里糯，樱花树下野餐配橘子汽水最绝！」'
+]
+const FRIDGE_SNACKS=[
+  ['🍮 冰镇草莓布丁','冰凉滑嫩，一口甜到心坎里'],
+  ['🍨 蜂蜜香草奶昔','绵密顺滑，带着淡淡花香'],
+  ['🍊 冻蜜橘果冻','咔哧一口爆出橘子果汁'],
+  ['🍓 奶油草莓大福','软糯拉丝，宝宝熊最爱吃']
+]
+let bookIdx=0,snackIdx=0
+function interactFixture(id,node){
+  living.noteUserActivity()
+  const res=node?.userData?.fixtureAction?.()
+  if(id==='tvdial'){
+    playFurnitureMelody([440,587.33])
+    say('📺 咔哒换台！正在播放：《'+res+'》',2.8)
+  }else if(id==='window'){
+    const weatherMap={sun:'窗外阳光明媚，云朵像刚打好的奶油 ☀️',rain:'细雨轻轻敲着窗玻璃，家里格外暖和 🌧️',snow:'雪花慢悠悠飘过窗台，像撒了糖霜 ❄️'}
+    playFurnitureMelody([587.33,783.99,987.77])
+    const curtainTip=res==='drawn'?'拉上了暖暖窗帘 · ':'拉开了窗帘 · '
+    say('🪟 '+curtainTip+(weatherMap[world.sky]??weatherMap.sun),3.4)
+  }else if(id==='houseplant'){
+    playFurnitureMelody([523.25,659.25,783.99,1046.5])
+    say(res>=3?'🌸 给小盆栽浇满清水，枝头开出三朵漂亮小花啦！':'💧 给小盆栽浇了清水，嫩叶晃呀晃开出了新花苞（'+res+'/3）',3.0)
+  }else if(id==='dresser'){
+    playFurnitureMelody([440,523.25])
+    say(res?'🧦 拉开了卧室衣柜抽屉，里面整整齐齐叠着大家的围巾与小饰品！（点「日记」可戴专属饰品）':'🧦 轻轻推合了衣柜抽屉~',3.2)
+  }else if(id==='clownfish'){
+    playFurnitureMelody([659.25,880,1046.5])
+    say('🐠 捏了捏床上的小丑鱼抱枕——吱呀！原地翻了个可爱跟头 ♥',2.8)
+  }else if(id==='bedlamp'){
+    playFurnitureMelody([res?659.25:440])
+    say(res?'💡 点亮了床头暖光小台灯，卧室暖洋洋的~':'🌙 调暗了床头小台灯，进入温柔助眠模式~',2.4)
+  }else if(id==='alarm'){
+    playFurnitureMelody([880,987.77,880,987.77,1046.5])
+    let woke=0
+    for(const a of actors){
+      if(!a.locked&&a.seat===places.bed&&a.pose==='sleep'){
+        stop(a);a.pose='yawn';a.poke?.(.18);woke++
+      }
+    }
+    say(woke?'⏰ 叮铃铃——红闹钟响得太欢，把赖床的小毛绒们都叫醒打哈欠啦！':'⏰ 叮铃铃——红闹钟晃着小铃铛：「太阳晒屁股啦，快去厨房煎蜂蜜松饼！」',3.4)
+  }else if(id==='mural'){
+    playFurnitureMelody([523.25,659.25,783.99,1046.5])
+    say('🌙 对着床头星月壁画许了个愿望：「愿全家人永远在一起，每天都有好梦 ✨」',3.2)
+  }else if(id==='fridge'){
+    const [item,desc]=FRIDGE_SNACKS[snackIdx++%FRIDGE_SNACKS.length]
+    playFurnitureMelody([523.25,659.25,783.99])
+    life.boost(10,0)
+    say(res?'🧊 拉开薄荷绿冰箱门！里面亮晶晶摆满点心，顺手拿了 '+item+'——'+desc+'！（饱食 +10）':'🧊 轻轻关上了薄荷绿冰箱门~',3.4)
+  }else if(id==='fruitbowl'){
+    playFurnitureMelody([587.33,783.99,1046.5])
+    life.boost(6,2,true)
+    say('🍎 餐桌水果碗分果果！全家共享香甜小橘子和红苹果（全员饱食 +6）',3.0)
+  }else if(id==='bookcase'||id==='deskbook'){
+    playFurnitureMelody([523.25,659.25,783.99])
+    say(BOOK_QUOTES[bookIdx++%BOOK_QUOTES.length],4.2)
+  }else if(id==='painting'){
+    playFurnitureMelody([587.33,783.99,1046.5])
+    say('🖼️ 换上了书房风景挂画：《'+res+'》 ✨',2.8)
+  }else if(id==='deskglobe'){
+    playFurnitureMelody([440,554.37,659.25,880])
+    say('🌍 拨动书桌小地球仪滴溜溜转：从悉尼海港到北京客厅，每一寸都是冒险航线 ✨',3.2)
+  }else if(id==='desklamp'){
+    playFurnitureMelody([res?783.99:523.25])
+    say(res?'💡 拧亮了书桌金色台灯，整个书桌都暖亮起来啦！':'🕯️ 调柔了书桌台灯亮度，让眼睛歇一会儿~',2.4)
+  }else if(id==='pot'){
+    playFurnitureMelody([440,523.25,659.25])
+    say('🍲 炖锅小盖子咕嘟咕嘟响，靠近灶台按 E 就可以亲手掌勺做大餐啦！',3.2)
+  }else if(id==='skillet'){
+    playFurnitureMelody([523.25,659.25,880])
+    say('🍳 颠了一下平底煎锅！靠近灶台按 E 就可以亲自摊蜂蜜松饼翻面哦！',3.2)
+  }else if(id==='cushion'){
+    playFurnitureMelody([523.25,659.25,783.99])
+    say('🛋️ 拍飞了软绵绵花朵抱枕！坐上沙发还可以随时躺平盖小毯子哦~',2.8)
+  }
+  const wp=new T.Vector3()
+  if(node)node.getWorldPosition(wp)
+  else wp.copy(player.pos)
+  living.onEvent('fixture',wp,{id,label:typeof res==='string'?res:''})
+}
 const editor=createEditor({world,decor,view,actors,refresh,close:()=>{
   document.body.classList.remove('editing')
-  actors.forEach(a=>a.root.visible=true)
+  actors.forEach(a=>a.root.visible=!a.locked)
   syncBubuHome()
   finish()
+  living.onEvent('design')
 }})
 ui('album').onclick=()=>{
+  closeMoreDrawer()
   clearInput()
   view.render(world,player,0,night,true)
   album.open()
 }
 ui('cinema').onclick=()=>{
+  closeMoreDrawer()
   clearInput()
   openGallery('cinema')
 }
 ui('design').onclick=()=>{
+  closeMoreDrawer()
   prepare()
   document.body.classList.add('editing')
   actors.forEach(a=>a.root.visible=false)
-  if(bubuResident)bubuResident.root.visible=false
-  if(bubuFrame)bubuFrame.visible=false
+  if(bubuFrame){bubuFrame.userData.wallAllowed=false;bubuFrame.visible=false}
   editor.open(rooms.indexOf(roomOf(player.pos)))
 }
 
@@ -163,12 +487,12 @@ const nightmareChapters=[
   ['nightmare3','序幕 03 · 午夜车厢深渊','破梦惊醒 · 现实 FM 98.6 穿破梦境，击碎孤独巨影','./nightmare3.html','mengmeng.nightmare.abyss.v1',s=>!!s?.completed,'./nightmare3-cover.jpg','📻 梦境终章','黑暗尽头微弱震动的频率……踏入后显现画面与真名']
 ]
 const bubuChapters=[
-  ['sydney','01 · 悉尼夜车 × 午夜电波','双主角跨半球 · 布布×萌萌','./sydney.html','mengmeng.story.sydney.v1',s=>!!s?.completed,'深夜里穿透夜空的一缕微弱信号……'],
-  ['ocean','02 · 悉尼港灯塔大航海','灯塔造海潮 · 帆船×浴室','./harbour.html','mengmeng.story.ocean.v1',s=>!!s?.completed,'海雾与浪声交织的未名之夜……'],
-  ['book','03 · 世界航海图绘本','2D/3D 改词 · 倾书 · 真画桥','./storybook.html','mengmeng.story.book.v2',s=>!!s?.completed,'书桌上微微发光的一页未知航路……'],
-  ['airport','04 · 北京机场行李塔','三人真协作 · 纸飞机 · 接机布布','./airport.html','mengmeng.story.airport.v1',s=>!!s?.completed,'凌晨云层下隐约传来的远方广播……'],
-  ['balcony','05 · 北京清晨阳台森林','萌萌×布布并肩 · 蜗牛 · 蒲公英滑翔','./garden.html','mengmeng.story.balcony.v1',s=>!!s?.completed,'黎明前随微风轻响的清脆铜铃……'],
-  ['reunion','06 · 凌晨五点大团圆（终章）','怀表时停 · 倒转天花板 · 布布入住','./reunion.html','mengmeng.story.reunion.v1',s=>!!s?.completed,'距离天亮，只剩最后一段未揭晓的秘密……']
+  ['sydney','01 · 悉尼夜车 × 午夜电波','双主角跨半球 · 布布×萌萌','./sydney.html','mengmeng.story.sydney.v1',s=>!!s?.completed,'深夜里穿透夜空的一缕微弱信号……',()=>bubuSydneyUrl],
+  ['ocean','02 · 悉尼港灯塔大航海','灯塔造海潮 · 帆船×浴室','./harbour.html','mengmeng.story.ocean.v1',s=>!!s?.completed,'海雾与浪声交织的未名之夜……',()=>makePostcardDataUrl('harbour-sail')],
+  ['book','03 · 世界航海图绘本','2D/3D 改词 · 倾书 · 真画桥','./storybook.html','mengmeng.story.book.v2',s=>!!s?.completed,'书桌上微微发光的一页未知航路……',()=>makePostcardDataUrl('boarding-pass')],
+  ['airport','04 · 北京机场行李塔','三人真协作 · 纸飞机 · 接机布布','./airport.html','mengmeng.story.airport.v1',s=>!!s?.completed,'凌晨云层下隐约传来的远方广播……',()=>makePostcardDataUrl('airport-reunion')],
+  ['balcony','05 · 北京清晨阳台森林','萌萌×布布并肩 · 蜗牛 · 蒲公英滑翔','./garden.html','mengmeng.story.balcony.v1',s=>!!s?.completed,'黎明前随微风轻响的清脆铜铃……',()=>makePostcardDataUrl('balcony-rainbow')],
+  ['reunion','06 · 凌晨五点大团圆（终章）','怀表时停 · 倒转天花板 · 布布入住','./reunion.html','mengmeng.story.reunion.v1',s=>!!s?.completed,'距离天亮，只剩最后一段未揭晓的秘密……',cleared=>cleared?bubuHomeUrl:makePostcardDataUrl('dawn-clock')]
 ]
 const sideChapters=[
   ['01 · 午夜客厅','客厅探险 · 扫地机器人','./adventure.html','mengmeng.midnight.v1',s=>s?.step>=7],
@@ -262,48 +586,139 @@ function nightmareMenu(){
   mainBtn.onclick=()=>{grid.className='';bubuMainMenu()}
   const backBtn=document.createElement('button')
   backBtn.className='wide'
-  backBtn.textContent='返回萌萌的家'
-  backBtn.onclick=()=>{grid.className='';map()}
+  backBtn.textContent='返回故事目录'
+  backBtn.onclick=()=>{grid.className='';storyHubMenu()}
   grid.append(mainBtn,backBtn)
   if(!dialog.open)dialog.showModal()
 }
 function bubuMainMenu(){
+  clearInput()
+  dialog.className='mm-wide-dialog'
+  ui('collection').replaceChildren()
+  redraw=true
   const {started:mainStarted,done}=bubuCounts()
   const {started:preStarted,done:preDone}=nightmareCounts()
-  const list=bubuChapters.map(([id,title,sub,url,key,check,mysterySub],i)=>{
+  dialog.querySelector('h2').textContent=mainStarted>0
+    ? '✨ 《布布回家记》主线正篇（通关 '+done+'/6）'
+    : '✨ 远方的未知线索 · ？？？（0/6）'
+  ui('tips').textContent=mainStarted>0
+    ? '已踏入的篇章显露明信片与真名；推荐按 01 → 06 顺序体验九千公里归途，也可随时重游任意章节。'
+    : '六段被夜色封存的未知篇章……只有真正开始游玩，每一章的画面与名字才会缓缓展现。'
+  const grid=ui('choices')
+  grid.className='mm-adventure-grid'
+  grid.replaceChildren()
+  bubuChapters.forEach(([id,title,sub,url,key,check,mysterySub,thumbFn],i)=>{
     const cleared=chapterCleared(key,check)
     const revealed=cleared||isStoryStarted(id)
-    if(!revealed){
-      return [
-        '✦ 第 0'+(i+1)+' 章 · ？？？？',
-        mysterySub+'（开始游玩后揭晓真名）',
-        url,'mystery'
-      ]
+    const link=document.createElement('a')
+    link.href=url
+    if(!revealed)link.className='mm-nm-mystery'
+    if(id==='reunion'&&!revealed&&done<4){
+      link.onclick=e=>{
+        if(!confirm('第 06 章包含九千公里归途的最终大结局！确定要直接跳过前面章节进入吗？'))e.preventDefault()
+      }
     }
-    return [
-      '✨ '+title+(cleared?' ✓':''),
-      (cleared?'已通关 · ':'探索中 · ')+sub,
-      url,'primary'
-    ]
+    const box=document.createElement('span')
+    box.className='mm-ch-thumb-box'+(revealed?'':' mm-nm-void')
+    if(revealed){
+      const img=document.createElement('img')
+      img.className='mm-ch-thumb'
+      img.src=thumbFn(cleared)
+      img.alt=title
+      box.append(img)
+    }else{
+      const veil=document.createElement('span')
+      veil.className='mm-nm-void-inner'
+      veil.innerHTML='<i>✦</i><span>未知篇章 · 0'+(i+1)+'</span>'
+      box.append(veil)
+    }
+    const badge=document.createElement('span')
+    badge.className='mm-ch-badge'+(cleared?' done':revealed?'':' mystery')
+    badge.textContent=cleared?'✓ 已通关':revealed?'探索中':'✦ 未揭晓'
+    box.append(badge)
+    const meta=document.createElement('span')
+    meta.className='mm-ch-meta'
+    const strong=document.createElement('strong')
+    strong.textContent=revealed?title:('第 0'+(i+1)+' 章 · ？？？？')
+    const small=document.createElement('small')
+    small.textContent=revealed?sub:mysterySub
+    meta.append(strong,small)
+    link.append(box,meta)
+    grid.append(link)
   })
-  list.push([
-    mainStarted>0||preStarted>0?'📖 布布归途纪念册':'📖 尘封的纪念册 · ？？？',
-    mainStarted>0||preStarted>0?'查看已发现的线索、信物与 3D 换装':'踏入未知篇章后，线索与回忆将逐页浮现',
-    bubuGallery,mainStarted>0||preStarted>0?'wide':'wide mystery'
-  ])
-  list.push([
-    preStarted>0?'🌑 查看前传：悉尼长夜梦魇（'+preDone+'/3）':'🌑 深夜的未知梦境 · ？？？（3 段）',
-    preStarted>0?'已揭晓 '+preStarted+'/3 · 独立微恐潜行前传':'未开始游玩之前，画面与名字都不会显现',
-    nightmareMenu,preStarted>0?'wide':'wide mystery'
-  ])
-  list.push(['返回萌萌的家','回到客厅日常',map,'wide'])
-  const headerTitle=mainStarted>0
-    ? '✨ 《布布回家记》正篇 · 已揭晓 '+mainStarted+'/6（通关 '+done+'/6）'
-    : '✨ 远方的未知线索 · ？？？（0/6）'
-  const headerInfo=mainStarted>0
-    ? '已踏入的篇章已显露真名；尚未涉足的后续旅程仍笼罩在夜色迷雾之中。'
-    : '六段被夜色封存的未知篇章……只有真正开始游玩，每一章的名字与故事才会缓缓展现。'
-  panel(headerTitle,list,headerInfo)
+  const galBtn=document.createElement('button')
+  galBtn.className='wide'
+  galBtn.textContent=mainStarted>0||preStarted>0?'📖 布布归途纪念册 & 3D 纽扣换装':'📖 尘封的纪念册 · ？？？'
+  galBtn.onclick=()=>{grid.className='';bubuGallery()}
+  const preBtn=document.createElement('button')
+  preBtn.className='wide'
+  preBtn.textContent=preStarted>0?'🌑 切换前传：悉尼长夜梦魇（'+preDone+'/3）':'🌑 切换前传：深夜的梦境 · ？？？（3 段）'
+  preBtn.onclick=()=>{nightmareMenu()}
+  const backBtn=document.createElement('button')
+  backBtn.className='wide'
+  backBtn.textContent='返回故事目录'
+  backBtn.onclick=()=>{grid.className='';storyHubMenu()}
+  grid.append(galBtn,preBtn,backBtn)
+  if(!dialog.open)dialog.showModal()
+}
+function storyHubMenu(){
+  closeMoreDrawer()
+  const {counts,chaptersCleared}=getUnlockState()
+  const {started:preStarted,done:preDone}=nightmareCounts()
+  const {started:mainStarted,done:mainDone}=bubuCounts()
+  const sideDone=chaptersCleared.filter(Boolean).length
+  const totalDone=preDone+mainDone+sideDone
+  const options=[
+    preStarted>0
+      ? ['① 🌑 前传三部曲 · 悉尼长夜梦魇（'+preDone+'/3）','推荐序章 · 悉尼车库、月亮公园与车厢深渊',nightmareMenu,'wide']
+      : ['① 🌑 序幕前传 · 深夜的梦境（0/3）','推荐序章 · 开始游玩后逐层显现画面与真名',nightmareMenu,'mystery wide'],
+    mainStarted>0
+      ? ['② ✨ 主线正篇 · 《布布回家记》（'+mainDone+'/6）','跨越九千公里双主角大冒险 · 收集红丝带纽扣解锁 3D 换装',bubuMainMenu,'primary wide']
+      : ['② ✨ 主线正篇 · 远方的未知线索（0/6）','九千公里跨海归途 · 开始游玩后揭晓各章真名',bubuMainMenu,'mystery wide'],
+    ['③ 🎠 经典回忆录 · 午夜主题房番外（'+sideDone+'/8）','最初制作的 8 章主题房小冒险 · 通关点亮高清绘本',sideAdventures,'wide'],
+    ['📖 布布归途纪念册 & 换装','查看信物、回忆照片与 3D 纽扣衣橱',bubuGallery,''],
+    ['🎬 毛绒影院与绘本典藏','总收集 '+counts.unlocked+' / '+counts.total+' · 全部短片与家人档案',()=>openGallery('cinema'),'']
+  ]
+  panel('✨ 萌萌星球 · 冒险故事书（已通关 '+totalDone+'/17）',options,'推荐游玩顺序：① 梦魇前传 → ② 布布回家记主线 → ③ 经典回忆录番外；任意篇章均可自由体验。')
+}
+function backupMenu(){
+  closeMoreDrawer()
+  panel('💾 存档备份与恢复',[
+    ['📤 导出全部游戏存档（JSON）','包含家园、星星、心愿、全部 17 章进度与布布装扮',()=>{
+      const data=exportAllSaves()
+      const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'})
+      const url=URL.createObjectURL(blob)
+      const a=document.createElement('a')
+      a.href=url
+      a.download='mengmeng-save-'+new Date().toISOString().slice(0,10)+'.json'
+      a.click()
+      setTimeout(()=>URL.revokeObjectURL(url),4000)
+      say('存档备份已导出下载！请妥善保存 JSON 文件 💾',3.2)
+    },'primary wide'],
+    ['📥 导入存档备份文件','从之前导出的 JSON 恢复全部进度（恢复后自动刷新）',()=>{
+      const input=document.createElement('input')
+      input.type='file'
+      input.accept='application/json,.json'
+      input.onchange=async()=>{
+        const file=input.files?.[0]
+        if(!file)return
+        try{
+          const parsed=JSON.parse(await file.text())
+          const res=importAllSaves(parsed)
+          if(res.ok){
+            say('已成功恢复 '+res.count+' 项存档记录，正在刷新页面…',2.5)
+            setTimeout(()=>location.reload(),700)
+          }else{
+            say('导入失败：'+res.error,3.5)
+          }
+        }catch{
+          say('无法读取该文件，请确认选择的是导出的 JSON 存档备份。',3.5)
+        }
+      }
+      input.click()
+    },'wide'],
+    ['返回萌萌的家','继续客厅日常',()=>{},'wide']
+  ],'提示：存档保存在当前浏览器本地。更换手机、电脑或清理浏览器缓存前，建议先导出一份备份。')
 }
 function sideAdventures(){
   clearInput()
@@ -349,8 +764,8 @@ function sideAdventures(){
   galBtn.onclick=()=>{dialog.close();openGallery('cinema')}
   const backBtn=document.createElement('button')
   backBtn.className='wide'
-  backBtn.textContent='返回萌萌的家'
-  backBtn.onclick=()=>{grid.className='';map()}
+  backBtn.textContent='返回故事目录'
+  backBtn.onclick=()=>{grid.className='';storyHubMenu()}
   grid.append(galBtn,backBtn)
   if(!dialog.open)dialog.showModal()
 }
@@ -458,46 +873,59 @@ function bubuGallery(){
   box.append(wRow)
 }
 function map(){
+  closeMoreDrawer()
   ui('choices').className=''
   const {counts,chaptersCleared}=getUnlockState()
-  const {started:preStarted,done:preDone}=nightmareCounts()
-  const {started:mainStarted,done:mainDone}=bubuCounts()
+  const {done:preDone}=nightmareCounts()
+  const {done:mainDone}=bubuCounts()
   const sideDone=chaptersCleared.filter(Boolean).length
-  const choices=['sofa','bed','stove','desk'].map((id,i)=>[
-    rooms[i].name,places[id].label,()=>visit(places[id])
-  ])
+  const choices=[
+    ['客厅 · 沙发','坐沙发 / 躺沙发歇会儿',()=>visit(places.sofa)],
+    ['卧室 · 双人床','睡觉 / 床上蹦跳',()=>visit(places.bed)],
+    ['厨房 · 灶台','🍳 亲手掌勺做大餐',()=>visit(places.stove)],
+    ['书房 · 书桌 / 阅读角','读书 / 躺阅读角',()=>visit(places.nook)]
+  ]
   choices.push(['电视','奇妙房间 · 40 关',()=>visit(places.tv)],['大门','游乐场 · 海湾',()=>visit(places.door)])
-  choices.push(mainStarted>0
-    ? ['✨ 《布布回家记》正篇（已揭晓 '+mainStarted+'/6）','跨海归途主线 · 已通关 '+mainDone+'/6',bubuMainMenu,'primary wide']
-    : ['✨ 神秘线索 · 未知篇章（6 章）','远方传来的微弱信号 · 开始游玩后揭晓真名',bubuMainMenu,'mystery wide']
-  )
-  choices.push(preStarted>0
-    ? ['🌑 悉尼长夜梦魇 · 前传三部曲（已揭晓 '+preStarted+'/3）','独立微恐潜行前传 · 已破梦 '+preDone+'/3',nightmareMenu,'wide']
-    : ['🌑 深夜的梦境 · ？？？（3 段）','未踏入之前，画面与名字都不会显现',nightmareMenu,'mystery wide']
-  )
-  choices.push(['🎠 经典番外篇（8 章）','主题房小冒险 · 通关点亮高清绘本（已通关 '+sideDone+'/8）',sideAdventures,'wide'])
-  choices.push(['🎬 毛绒影院 · 绘本典藏','收集进度 '+counts.unlocked+' / '+counts.total+' · 动画短片、绘本与家人档案',()=>openGallery('cinema'),'wide'])
-  panel('萌萌的家',choices,'选一个地方，小熊会自己走过去；未知的线索与梦境，将在开始游玩后逐一揭晓。')
+  choices.push(['✨ 冒险故事书（'+(preDone+mainDone+sideDone)+'/17）','梦魇前传 3 章 → 布布主线 6 章 → 经典番外 8 章',storyHubMenu,'primary wide'])
+  choices.push(['🎬 毛绒影院 · 绘本典藏','收集进度 '+counts.unlocked+' / '+counts.total+' · 全部短片、绘本与家人档案',()=>openGallery('cinema'),'wide'])
+  panel('萌萌的家',choices,'选一个地方，小熊会自己走过去；点顶栏「冒险故事」可随时开启或继续剧情章节。')
 }
 ui('map').onclick=map
-ui('close').onclick=()=>dialog.close()
-ui('reset').onclick=()=>Object.assign(orbit,initialCamera)
-ui('bag').onclick=()=>bag.open()
-ui('invite').onclick=()=>team()
+ui('storyHub').onclick=storyHubMenu
+ui('backup').onclick=backupMenu
+ui('close').onclick=()=>{
+  if(dialog.classList.contains('mm-welcome-dialog')){
+    try{localStorage.setItem('mengmeng.welcomeCinema.v1','1')}catch{}
+  }
+  dialog.close()
+}
+dialog.addEventListener('cancel',()=>{
+  if(dialog.classList.contains('mm-welcome-dialog')){
+    try{localStorage.setItem('mengmeng.welcomeCinema.v1','1')}catch{}
+  }
+})
+ui('reset').onclick=()=>{
+  closeUp=false
+  ui('closeup')?.classList.remove('active')
+  if(ui('closeup'))ui('closeup').textContent='🔍 贴近'
+  view.setCameraGoal(null)
+  Object.assign(orbit,initialCamera)
+}
+ui('bag').onclick=()=>{closeMoreDrawer();bag.open()}
+ui('invite').onclick=()=>{closeMoreDrawer();team()}
 function inspect(id,label){
   dialog.close()
   clearInput()
   inspecting=id
   for(const a of actors)a.root.visible=false
-  if(bubuResident)bubuResident.root.visible=false
-  if(bubuFrame)bubuFrame.visible=false
+  if(bubuFrame){bubuFrame.userData.wallAllowed=false;bubuFrame.visible=false}
   ui('exhibit').textContent=label
   ui('inspect').hidden=false
   document.body.classList.add('viewing')
 }
 function stopInspect(){
   inspecting=null
-  for(const a of actors)a.root.visible=true
+  for(const a of actors)a.root.visible=!a.locked
   syncBubuHome()
   ui('inspect').hidden=true
   document.body.classList.remove('viewing')
@@ -515,7 +943,7 @@ function team(destinationId){
   panel(player.name+'带队',[],'点头像邀请伙伴，再点一次取消。')
   dialog.classList.add('team')
   for(const a of actors){
-    if(a===player)continue
+    if(a===player||a.locked)continue
     const joined=save.guests.includes(a.id)
     const entry=document.createElement('button')
     const state=document.createElement('small')
@@ -538,7 +966,7 @@ function team(destinationId){
     back.onclick=()=>destination(destinationId)
     ui('choices').append(back)
   }else{
-    const routes=[['奇妙房间','./'],['游乐场','./park.html'],['海湾','./bay.html']]
+    const routes=[['奇妙房间','./room.html'],['游乐场','./park.html'],['海湾','./bay.html']]
     for(const [name,url] of routes){
       const link=document.createElement('a')
       link.href=url
@@ -552,53 +980,128 @@ function destination(id){
   const routes=door?[
     ['玩具游乐场','盖章领纪念品','./park.html'],
     ['萌萌的海湾','游泳、找金贝壳','./bay.html']
-  ]:[['萌萌的奇妙房间','挑战 40 关，赚星星','./','primary wide']]
+  ]:[['萌萌的奇妙房间','挑战 40 关，赚星星','./room.html','primary wide']]
   if(!door){
-    const {started:mainStarted}=bubuCounts()
-    const {started:preStarted}=nightmareCounts()
-    routes.push(mainStarted>0
-      ? ['✨ 《布布回家记》正篇（6 章）','跨海归途温暖主线',bubuMainMenu,'primary wide']
-      : ['✨ 神秘线索 · 未知篇章（6 章）','远方传来的微弱信号 · 开始游玩后揭晓',bubuMainMenu,'mystery wide']
-    )
-    routes.push(preStarted>0
-      ? ['🌑 悉尼长夜梦魇 · 前传（3 章）','独立微恐潜行三部曲',nightmareMenu,'wide']
-      : ['🌑 深夜的梦境 · ？？？（3 段）','未开始游玩之前，画面与名字都不会显现',nightmareMenu,'mystery wide']
-    )
-    routes.push(['🎠 经典番外篇（8 章）','主题房小冒险 · 通关点亮绘本',sideAdventures,'wide'])
+    routes.push(['✨ 打开冒险故事书','梦魇前传 → 布布回家记 → 经典番外',storyHubMenu,'wide'])
   }
   routes.push(['选择同行伙伴',travelLabel(),()=>team(id),'wide'])
   panel(door?'今天去哪儿玩？':'客厅电视',routes)
 }
 
 function stop(actor){
+  living?.clearSocial(actor.id)
   actor.route=[]
   actor.arrival=null
-  if(actor.seat)actor.pos.copy(actor.seat.approach)
+  if(actor.seat){
+    const slot=actor.seat.slots?.[actor.seatSlot]
+    actor.pos.copy(slot?slot.approach:actor.seat.approach)
+  }else if(actor.customSeat){
+    actor.pos.copy(actor.customSeat.exit)
+  }
   actor.seat=null
+  actor.seatSlot=null
+  actor.sofaNap=false
+  actor.customSeat=null
   actor.pose='idle'
   actor.next=time+3
 }
-function use(actor,place){
+function occupiedSlots(place,exceptActor=null){
+  const taken=new Set()
+  for(const o of actors){
+    if(o===exceptActor||o.locked||o.seat!==place)continue
+    if(place===places.sofa&&o.pose==='lounge'){taken.add(0);taken.add(2)}
+    else taken.add(o.seatSlot??0)
+  }
+  return taken
+}
+function use(actor,place,modeOverride=null){
   if(!place.pose){
     if(actor===player)destination(place.id)
     return
   }
-  const occupant=actors.find(other=>other.seat===place)
-  if(occupant){
-    if(actor!==player||watching)return
-    stop(occupant)
-    wander(occupant)
+  const desiredPose=modeOverride??place.pose
+  if(place===places.stove&&actor===player&&desiredPose==='cook'&&!watching){
+    actor.pos.copy(place.approach)
+    actor.root.rotation.y=place.yaw
+    prepare()
+    cooking.open(null,player)
+    return
+  }
+  // Lying down on sofa or cozy study reading nook!
+  if(desiredPose==='lounge'&&place.lounge){
+    if(place===places.sofa){
+      // Gently clear center/right slots (0, 2) so lounging bear stretches comfortably!
+      for(const o of actors){
+        if(o!==actor&&!o.locked&&o.seat===place&&(o.pose==='lounge'||o.seatSlot===0||o.seatSlot===2)){
+          if(actor!==player||watching)return
+          stop(o);wander(o)
+        }
+      }
+    }else{
+      const occ=actors.find(o=>o!==actor&&!o.locked&&o.seat===place)
+      if(occ){
+        if(actor!==player||watching)return
+        stop(occ);wander(occ)
+      }
+    }
+    actor.seat=place
+    actor.seatSlot=0
+    actor.sofaNap=false
+    actor.pose='lounge'
+    actor.pos.set(place.lounge.x,place.lounge.y,place.lounge.z)
+    actor.root.rotation.y=place.lounge.yaw
+    actor.next=time+10+Math.random()*8
+    if(actor===player){
+      playFurnitureMelody([523.25,659.25])
+      say(place===places.sofa?'🛋️ 舒舒服服躺上薄荷绿大沙发，盖好软毯子歇会儿~':'📖 舒舒服服窝进书房软垫阅读角，靠着大抱枕真惬意~',3.0)
+      living.onEvent('lounge',actor.pos,place)
+    }
+    return
+  }
+  let slot=place,slotIdx=0
+  if(place.slots){
+    const taken=occupiedSlots(place,actor)
+    const freeIdx=place.slots.findIndex((_,i)=>!taken.has(i))
+    if(freeIdx===-1){
+      if(actor!==player||watching)return
+      const occupant=actors.find(o=>o!==actor&&!o.locked&&o.seat===place)
+      if(occupant){
+        slotIdx=occupant.seatSlot??0
+        stop(occupant)
+        wander(occupant)
+      }
+    }else{
+      slotIdx=freeIdx
+    }
+    slot=place.slots[slotIdx]
+  }else{
+    const occupant=actors.find(other=>other!==actor&&!other.locked&&other.seat===place)
+    if(occupant){
+      if(actor!==player||watching)return
+      stop(occupant)
+      wander(occupant)
+    }
   }
   actor.seat=place
-  actor.pose=place.pose
-  actor.root.rotation.y=place.yaw
-  if(place.pose==='sit'||place.pose==='sleep'){
-    actor.pos.set(place.x,place.y,place.z)
+  actor.seatSlot=place.slots?slotIdx:null
+  actor.sofaNap=false
+  actor.pose=desiredPose
+  actor.root.rotation.y=slot.yaw
+  if(desiredPose==='sit'||desiredPose==='sleep'||desiredPose==='bedJump'){
+    actor.pos.set(slot.x,slot.y+(desiredPose==='bedJump'?.05:0),slot.z)
+    if(desiredPose==='bedJump'){
+      actor.root.rotation.y=0
+      if(actor===player){
+        playFurnitureMelody([523.25,659.25,783.99,1046.5])
+        say('🤸 哇哈哈！在软绵绵的大床上蹦高高！',2.8)
+      }
+    }
   }else{
-    actor.pos.copy(place.approach)
-    if(place.pose==='read')actor.root.rotation.y=.36
+    actor.pos.copy(slot.approach)
+    if(desiredPose==='read')actor.root.rotation.y=.36
   }
   actor.next=time+9+Math.random()*8
+  if(actor===player&&desiredPose==='sit')living.onEvent('sit',actor.pos,place)
 }
 function go(actor,end,arrival){
   stop(actor)
@@ -610,39 +1113,36 @@ function go(actor,end,arrival){
   }
   actor.arrival=arrival
 }
-function visit(place){
+function visit(place,modeOverride=null){
   watch(false)
   release()
-  if(player.seat===place)return
-  go(player,place.approach,()=>use(player,place))
+  if(player.seat===place&&(!modeOverride||player.pose===modeOverride))return
+  if(player.seat===place&&modeOverride){
+    use(player,place,modeOverride)
+    return
+  }
+  let dest=modeOverride==='lounge'&&place.lounge?place.lounge.approach:place.approach
+  if(place.slots&&modeOverride!=='lounge'){
+    const taken=occupiedSlots(place,player)
+    const free=place.slots.find((_,i)=>!taken.has(i))
+    if(free)dest=free.approach
+  }
+  go(player,dest,()=>use(player,place,modeOverride))
 }
 function wander(actor){
   for(let i=0;i<15;i++){
     const room=roomOf(actor.pos)
     const end=point(room.x+Math.random()*7-3.5,room.z+Math.random()*5-2)
-    if(!world.clear(end.x,end.z)||near(end,actor.pos)<1.6||actors.some(a=>near(a.pos,end)<1.1))continue
+    if(!world.clear(end.x,end.z)||near(end,actor.pos)<1.6||actors.some(a=>!a.locked&&near(a.pos,end)<1.1))continue
     go(actor,end,()=>{
-      actor.pose=actor.id===3?'play':'wave'
+      actor.pose=actor.id===3?'play':'idle'
       actor.next=time+4
     })
     return
   }
 }
 function routine(actor){
-  const plans=[
-    ['sofa','play','bed','desk'],
-    ['stove','wave','desk','sofa'],
-    ['desk','play','sofa','stove'],
-    ['play','bed','wave','sofa']
-  ]
-  stop(actor)
-  const plan=plans[actor.id]
-  const place=places[plan[actor.activity++%plan.length]]
-  if(!place||actors.some(a=>a.seat===place)){
-    wander(actor)
-    return
-  }
-  go(actor,place.approach,()=>use(actor,place))
+  living.chooseNext(actor)
 }
 function advance(actor,dt){
   const end=actor.route[0]
@@ -707,6 +1207,9 @@ function together(other,hold=false){
     hug={other,until:time+2.35}
     other.root.rotation.y=player.root.rotation.y+Math.PI
     player.pose=other.pose='hug'
+    player.poke?.(.14)
+    other.poke?.(.14)
+    living.onEvent('hug',player.pos,other)
     say(player.name+'和'+other.name+'抱抱 ♥')
   }
 }
@@ -723,45 +1226,58 @@ function watch(enabled){
 function switchActor(id){
   clearInput()
   release()
+  living?.clearSocial(player.id)
   if(!watching)player.next=time+3
   player=actors[id]
   if(player.route.length&&!watching)stop(player)
   snap=true
 }
 function select(id){
+  if(!actors[id]||actors[id].locked)return
   const ok=selectPlayer(id)
   recordCharacterMet(id)
   refresh()
+  living.noteUserActivity()
+  living.onEvent('select',player.pos,player)
   say(ok?(watching?'正在观察 ':'现在是 ')+player.name:'本页已切换，浏览器未能保存角色。')
 }
 function refresh(){
   save=readSave()
+  syncBubuHome()
   if(player.id!==save.player)switchActor(save.player)
   for(const a of actors){
     a.button.setAttribute('aria-pressed',String(a===player))
     a.button.classList.toggle('invited',save.guests.includes(a.id))
+    a.setAccessory?.(save.social?.accessories?.[a.id]===true)
   }
   ui('invite').textContent=save.guests.length?'已邀 '+save.guests.length+' 位':'邀伙伴'
   ui('wallet').textContent='★ '+balance(save)
-  decor.sync(save.displayed,save.design)
+  decor.sync(save.displayed,save.design,save.story?.keepsakes??[])
   const layout=JSON.stringify([save.design,save.displayed.filter(id=>save.furniture.includes(id))])
   if(layout!==layoutKey){
     if(layoutKey)release()
     for(const a of actors){
+      if(a.locked)continue
       if(a.route.length)stop(a)
-      if(!a.seat)world.relocate(a.pos)
+      if(!a.seat&&!a.customSeat)world.relocate(a.pos)
     }
     layoutKey=layout
     paths=navigatorFor(world.clear)
   }
   world.keepsakes.sync(save)
   stories.sync(save)
-  syncBubuHome()
+  syncMuteUi()
   syncCollectionBadges()
+  const badge=ui('storyBadge')
+  if(badge){
+    const {chaptersCleared}=getUnlockState()
+    const totalDone=nightmareCounts().done+bubuCounts().done+chaptersCleared.filter(Boolean).length
+    badge.textContent=totalDone+'/17'
+  }
   redraw=true
 }
 function syncFromStorage(){
-  if(editor.active||life.active)return
+  if(editor.active||life.active||cooking.active)return
   refresh()
   life.sync()
   stories.resume()
@@ -781,28 +1297,86 @@ function updateActions(){
   if(!watching){
     if(hug)offer('松开',release)
     else if(carrying)offer('放下宝宝熊',release)
+    else if(player.customSeat){
+      if(player.customSeat.id==='pouf')offer('🍓 弹一弹',()=>{decor.trigger('pouf');player.poke?.(.2);playFurnitureMelody([523.25,783.99])})
+      if(player.customSeat.id==='tent')offer('✨ 点亮星灯',()=>{decor.trigger('tent');life.boost(0,8);playFurnitureMelody([523.25,659.25,783.99]);say('⛺ 星星帐篷里的彩灯亮晶晶的~（精力 +8）',2.6)})
+      offer('起身',()=>stop(player))
+    }
     else if(player.seat){
-      if(player.pose==='cook'||player.pose==='sleep')offer('全家日常',life.menu)
+      if(player.seat===places.sofa){
+        if(player.pose==='lounge'){
+          offer('🪑 坐起来',()=>use(player,places.sofa,'sit'))
+          offer(player.sofaNap?'☀️ 睁眼看电视':'💤 盖毯小憩',()=>{
+            player.sofaNap=!player.sofaNap
+            world.interiors[0]?.userData?.tuckSofaBlanket?.()
+            playFurnitureMelody(player.sofaNap?[523.25,440]:[523.25,659.25])
+            say(player.sofaNap?'💤 盖上暖暖针织毯在沙发上小憩一会儿~（精力加速恢复）':'☀️ 伸个懒腰，继续躺着看电视！',2.8)
+          })
+        }else{
+          offer('🛋️ 躺下歇会儿',()=>use(player,places.sofa,'lounge'))
+          offer('🍿 吃口零食',()=>living.feedSnack(player))
+        }
+        offer('📺 换电视频道',()=>{
+          const ch=world.interiors[0]?.userData?.nextTvChannel?.()
+          if(ch){
+            playFurnitureMelody([440,587.33])
+            say('📺 窝在沙发上换台：《'+ch+'》',2.8)
+            living.onEvent('fixture',places.tv.approach,{id:'tvdial',label:ch})
+          }
+        })
+      }else if(player.seat===places.bed){
+        if(player.pose==='bedJump'){
+          offer('🌙 盖被睡觉',()=>use(player,places.bed,'sleep'))
+        }else{
+          offer('🤸 床上蹦跳',()=>use(player,places.bed,'bedJump'))
+          offer('全家日常',life.menu)
+        }
+      }else if(player.seat===places.nook){
+        offer('📖 翻翻绘本',()=>{
+          playFurnitureMelody([523.25,659.25,783.99])
+          say(BOOK_QUOTES[bookIdx++%BOOK_QUOTES.length],4.0)
+        })
+        offer(player.sofaNap?'☀️ 醒醒看书':'💤 窝着打盹',()=>{
+          player.sofaNap=!player.sofaNap
+          say(player.sofaNap?'💤 靠着金色大抱枕在阅读角眯一会儿~':'☀️ 精神好啦，继续翻绘本！',2.6)
+        })
+      }else if(player.seat===places.dining){
+        offer('☕ 喝热可可',()=>{
+          playFurnitureMelody([587.33,783.99,987.77])
+          life.boost(10,8)
+          player.poke?.(.15)
+          say('☕ 端起薄荷绿马克杯抿了口热可可，暖到爪尖啦！（饱食 +10 · 精力 +8）',3.0)
+        })
+        offer('🍳 去灶台做饭',()=>{prepare();cooking.open(null,player)})
+      }else if(player.pose==='cook'){
+        offer('🍳 开始掌勺做饭',()=>{prepare();cooking.open(null,player)})
+        offer('全家日常',life.menu)
+      }
       offer(player.pose==='sleep'?'起床':'起身',()=>stop(player))
     }
     else if(player.route.length)offer('停下',()=>stop(player))
     else{
       const byDistance=(a,b)=>near(a,player.pos)-near(b,player.pos)
-      const place=Object.values(places).filter(p=>near(p.approach,player.pos)<1.83)
+      const place=Object.values(places).filter(p=>near(p.approach,player.pos)<1.95)
         .sort((a,b)=>byDistance(a.approach,b.approach))[0]
-      if(place)offer(place.label,()=>visit(place))
-      const friends=actors.filter(a=>a!==player&&!a.seat&&near(a.pos,player.pos)<2.35&&paths.direct(player.pos,a.pos))
+      if(place){
+        offer(place.label,()=>visit(place))
+        if(place===places.sofa)offer('🛋️ 躺沙发歇会儿',()=>visit(places.sofa,'lounge'))
+        else if(place===places.bed)offer('🤸 床上蹦跳',()=>visit(places.bed,'bedJump'))
+        else if(place===places.tv)offer('📺 开关/换台',()=>{
+          const ch=world.interiors[0]?.userData?.nextTvChannel?.()
+          if(ch){playFurnitureMelody([440,587.33]);say('📺 咔哒换台：《'+ch+'》',2.8)}
+        })
+      }
+      const rugPos=decor.positionOf('rug')
+      if(rugPos&&near(rugPos,player.pos)<2.4)offer('🫧 鲸鱼地毯吹泡泡',()=>interactFurniture('rug'))
+      const friends=actors.filter(a=>a!==player&&!a.locked&&!a.seat&&near(a.pos,player.pos)<2.35&&paths.direct(player.pos,a.pos))
         .sort((a,b)=>byDistance(a.pos,b.pos))
       const friend=friends[0]
-      if(friend)offer('抱抱'+friend.name,()=>together(friend))
-      if(bubuResident&&bubuResident.root.visible&&near(bubuResident.root.position,player.pos)<2.5){
-        offer('抱抱布布 ♥',()=>{
-          bubuHugUntil=time+2.6
-          player.root.rotation.y=heading(player.pos,bubuResident.root.position)
-          bubuResident.root.rotation.y=player.root.rotation.y+Math.PI
-          player.pose='hug'
-          say(player.name+'紧紧抱住了从悉尼回来的布布 ♥',2.8)
-        })
+      if(friend){
+        offer('抱抱'+friend.name,()=>together(friend))
+        offer('和'+friend.name+'聊两句',()=>chat.open(friend))
+        offer('喂'+friend.name+'零食',()=>living.feedSnack(friend))
       }
       if(friends.includes(baby)&&player.id<2)offer('抱起宝宝熊',()=>together(baby,true))
     }
@@ -814,7 +1388,7 @@ function updateActions(){
   actions.forEach(({label,run},i)=>{
     const button=document.createElement('button')
     const kbd=document.createElement('kbd')
-    kbd.textContent=['E','F','G'][i]
+    kbd.textContent=['E','F','G','H'][i]??''
     button.append(kbd,label)
     button.onclick=run
     ui('actions').append(button)
@@ -830,7 +1404,8 @@ function manual(dt){
     return false
   }
   if(hug)release()
-  if(player.seat||player.route.length)stop(player)
+  living.clearSocial(player.id)
+  if(player.seat||player.customSeat||player.route.length)stop(player)
   dir.clampLength(0,1).rotateAround(new T.Vector2(),-orbit.yaw)
   face(player,Math.atan2(dir.x,dir.y),dt)
   const speed=carrying?3.3:4.65
@@ -844,47 +1419,85 @@ function step(dt){
   time+=dt
   if(hug&&time>=hug.until)release()
   const moving=!watching&&manual(dt)
+  living.step(time,dt,moving)
   if(carrying){
     baby.pos.copy(offset(player.pos,player.root.rotation.y,.77))
     baby.pos.y=.53+.023*Math.sin(time*8)
     baby.root.rotation.y=player.root.rotation.y
   }
   for(const a of actors){
+    if(a.locked)continue
     if(a.pose!=='hug'&&a.pose!=='held'){
       if(a.route.length)advance(a,dt)
       else if((a!==player||watching)&&time>=a.next)routine(a)
     }
-    a.animate(time,dt,a.pose,moving||a.route.length>0)
   }
-  if(bubuResident&&bubuResident.root.visible){
-    const huggingBubu=bubuHugUntil>time
-    if(!huggingBubu&&player.pose==='hug'&&!hug)player.pose='idle'
-    const close=near(bubuResident.root.position,player.pos)<3.4
-    if(close&&!huggingBubu){
-      const want=heading(bubuResident.root.position,player.pos)
-      const d=want-bubuResident.root.rotation.y
-      bubuResident.root.rotation.y+=Math.atan2(Math.sin(d),Math.cos(d))*Math.min(1,dt*6)
+  // Dynamic personal-space avoidance & cute mutual bumps!
+  for(let i=0;i<actors.length;i++){
+    const a=actors[i]
+    if(a.locked||a.seat||a.pose==='hug'||a.pose==='held')continue
+    for(let j=i+1;j<actors.length;j++){
+      const b=actors[j]
+      if(b.locked||b.seat||b.pose==='hug'||b.pose==='held')continue
+      const dx=b.pos.x-a.pos.x,dz=b.pos.z-a.pos.z
+      const d=Math.hypot(dx,dz)
+      const aMov=(a===player&&moving)||a.route.length>0
+      const bMov=(b===player&&moving)||b.route.length>0
+      if(!aMov&&!bMov)continue
+      if(d>.01&&d<1.06){
+        const nx=dx/d,nz=dz/d
+        const push=(1.06-d)*Math.min(1,dt*4.5)
+        const ax=a.pos.x-nx*push*.5,az=a.pos.z-nz*push*.5
+        const bx=b.pos.x+nx*push*.5,bz=b.pos.z+nz*push*.5
+        if(aMov&&world.clear(ax,az)){a.pos.x=ax;a.pos.z=az}
+        if(bMov&&world.clear(bx,bz)){b.pos.x=bx;b.pos.z=bz}
+        if(d<.76&&(aMov&&bMov||(a===player&&moving)||(b===player&&moving))){
+          living.onBump(a,b)
+        }
+      }
     }
-    bubuResident.animate(time,dt,false,false,false,huggingBubu?'hug':close?'wave':'')
   }
+  for(const a of actors){
+    if(a.locked)continue
+    const isMoving=(a===player&&moving)||a.route.length>0
+    a.animate(time,dt,a.pose,isMoving,living.liveStateFor(a))
+  }
+  const s0=actors.some(a=>!a.locked&&a.seat===places.bed&&a.pose==='sleep'&&(a.seatSlot??0)===0)
+  const s1=actors.some(a=>!a.locked&&a.seat===places.bed&&a.pose==='sleep'&&a.seatSlot===1)
+  world.interiors[1]?.userData?.setBlankets?.(s0,s1)
+  const sofaLounging=actors.some(a=>!a.locked&&a.seat===places.sofa&&a.pose==='lounge')
+  world.interiors[0]?.userData?.setSofaBlanket?.(sofaLounging)
+  const bedJumping=actors.some(a=>!a.locked&&a.seat===places.bed&&a.pose==='bedJump')
+  world.interiors[1]?.userData?.tickBed?.(time,bedJumping)
+  const someoneCooking=actors.some(a=>!a.locked&&a.seat===places.stove&&a.pose==='cook')
+  world.interiors[2]?.userData?.setKitchenCook?.({casualCook:someoneCooking})
+  homeBgm.setMood(night>.55?'night':world.sky==='rain'?'rain':'default')
 }
 addEventListener('keydown',e=>{
+  if(isCinemaOverlayOpen()||cooking.active)return
   if(life.active){
     if(e.code==='Escape')life.close()
     return
   }
-  if(editor.active||album.active)return
+  if(editor.active||album.active||album.framing)return
+  if(document.activeElement?.matches?.('input,textarea'))return
+  if(chat.active){
+    if(e.code==='Escape')chat.close()
+    return
+  }
   if(dialog.open||stories.dialog.open||e.repeat)return
   if(inspecting){
     if(e.code==='Escape')stopInspect()
     return
   }
   if(e.code==='KeyB')return bag.open()
+  if(e.code==='KeyC')return living.beckonFamily()
   if(e.code==='KeyJ')return stories.book()
   if(e.code==='KeyM')return map()
   if(e.code==='KeyO')return watch(!watching)
-  if(/^Digit[1-4]$/.test(e.code))return select(Number(e.code.slice(-1))-1)
-  const index=['KeyE','KeyF','KeyG'].indexOf(e.code)
+  if(e.code==='KeyV')return toggleCloseUp()
+  if(/^Digit[1-5]$/.test(e.code))return select(Number(e.code.slice(-1))-1)
+  const index=['KeyE','KeyF','KeyG','KeyH'].indexOf(e.code)
   if(index!==-1){actions[index]?.run();return}
   if(watching&&/^(Key[WASD]|Arrow)/.test(e.code))watch(false)
   keys.add(e.code)
@@ -905,25 +1518,56 @@ pad.onpointermove=e=>{
 }
 pad.onlostpointercapture=clearInput
 
-let drag,pinch
+let drag,pinch,rubTrack
 const touches=new Map()
 canvas.onpointerdown=e=>{
-  if(inspecting||editor.active||life.active)return
+  if(inspecting||editor.active||life.active||cooking.active)return
   canvas.setPointerCapture(e.pointerId)
   touches.set(e.pointerId,new T.Vector2(e.clientX,e.clientY))
   if(touches.size===2){
     const [a,b]=touches.values()
     pinch={distance:a.distanceTo(b),zoom:orbit.zoom}
     drag=null
+    if(rubTrack){living.endRub();rubTrack=null}
     return
   }
   if(touches.size!==1)return
+  if(!album.framing){
+    const hit=view.pickActor(e.clientX,e.clientY,actors)
+    if(hit&&hit.part==='head'){
+      rubTrack={actorId:hit.actorId,startX:e.clientX,startY:e.clientY,lastX:e.clientX,lastY:e.clientY,downAt:performance.now(),started:false}
+      drag=null
+      return
+    }
+  }
   drag={x:e.clientX,y:e.clientY,yaw:orbit.yaw,pitch:orbit.pitch}
 }
+let lastHoverCheck=0
 canvas.onpointermove=e=>{
   const finger=touches.get(e.pointerId)
-  if(!finger)return
+  if(!finger){
+    if(e.pointerType==='mouse'&&!dialog.open&&!stories.dialog.open&&!inspecting&&!editor.active&&!life.active&&!album.active&&!album.framing){
+      const now=performance.now()
+      if(now-lastHoverCheck>85){
+        lastHoverCheck=now
+        const hit=view.pickActor(e.clientX,e.clientY,actors)
+        living.setHover(hit?hit.actorId:null)
+      }
+    }
+    return
+  }
+  living.setHover(null)
   finger.set(e.clientX,e.clientY)
+  if(rubTrack){
+    const dx=e.clientX-rubTrack.lastX,dy=e.clientY-rubTrack.lastY
+    rubTrack.lastX=e.clientX;rubTrack.lastY=e.clientY
+    const moved=Math.hypot(e.clientX-rubTrack.startX,e.clientY-rubTrack.startY)
+    if(!rubTrack.started&&(moved>4||performance.now()-rubTrack.downAt>160)){
+      rubTrack.started=living.startRub(rubTrack.actorId)
+    }
+    if(rubTrack.started)living.moveRub(dx,dy)
+    return
+  }
   if(pinch&&touches.size===2){
     const [a,b]=touches.values()
     orbit.zoom=clamp(pinch.zoom*pinch.distance/Math.max(1,a.distanceTo(b)),3.6,17)
@@ -932,30 +1576,60 @@ canvas.onpointermove=e=>{
   orbit.yaw=drag.yaw-(e.clientX-drag.x)*.008
   orbit.pitch=clamp(drag.pitch+(e.clientY-drag.y)*.006,.18,1.32)
 }
+canvas.onpointerleave=()=>living.setHover(null)
 canvas.onpointerup=e=>{
   touches.delete(e.pointerId)
   pinch=null
+  if(rubTrack){
+    const rt=rubTrack
+    rubTrack=null
+    if(rt.started&&living.endRub())return
+    living.interactActor(rt.actorId,'head')
+    return
+  }
   if(!drag||!canvas.hasPointerCapture(e.pointerId))return
   const tap=Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<7
   drag=null
-  if(!tap||watching)return
-  const {place,end,shelf,keepsake}=view.pick(e.clientX,e.clientY,world)
+  if(!tap||album.framing)return
+  const {actorId,part,place,end,shelf,keepsake,storyKeepsake,souvenirId,souvenirNode,item,fixture,fixtureNode}=view.pick(e.clientX,e.clientY,world,actors)
+  if(Number.isInteger(actorId))return living.interactActor(actorId,part)
+  if(watching)return
   if(keepsake){
-    if(keepsake==='chime')world.keepsakes.ring()
+    if(keepsake==='chime'){
+      world.keepsakes.ring()
+      living.onEvent('chime',new T.Vector3(-.2,2,-4.3))
+    }
     return stories.open(keepsake)
   }
+  if(storyKeepsake){
+    playFurnitureMelody([659.25,783.99,1046.5])
+    return bubuGallery()
+  }
+  if(Number.isInteger(souvenirId)){
+    souvenirNode?.userData?.souvenirPop?.()
+    playFurnitureMelody([587.33,783.99,1046.5])
+    say('🎡 拨动了游乐场纪念品「'+(parkNames[souvenirId]||'小摆件')+'」，滴溜溜转起来啦 ✨',2.8)
+    return
+  }
+  if(item)return interactFurniture(item)
+  if(fixture)return interactFixture(fixture,fixtureNode)
   if(shelf)return bag.open('travel')
   if(place)return visit(place)
   if(!end)return
   if(hug)release()
+  living.noteUserActivity()
   go(player,end)
 }
 canvas.onpointercancel=e=>{
   touches.delete(e.pointerId)
+  if(rubTrack){living.endRub();rubTrack=null}
   pinch=drag=null
 }
 canvas.onwheel=e=>{
-  if(!inspecting&&!editor.active&&!life.active)orbit.zoom=clamp(orbit.zoom+e.deltaY*.007,3.6,17)
+  if(!inspecting&&!editor.active&&!life.active&&!cooking.active){
+    view.setCameraGoal(null)
+    orbit.zoom=clamp(orbit.zoom+e.deltaY*.007,3.6,17)
+  }
 }
 function showWelcomeCard(){
   clearInput()
@@ -977,6 +1651,13 @@ function showWelcomeCard(){
     dialog.close()
     playCinema('home',()=>finish())
   }
+  const storyBtn=document.createElement('button')
+  storyBtn.textContent='✨ 开启冒险故事书'
+  storyBtn.onclick=()=>{
+    try{localStorage.setItem('mengmeng.welcomeCinema.v1','1')}catch{}
+    dialog.close()
+    storyHubMenu()
+  }
   const enterBtn=document.createElement('button')
   enterBtn.textContent='进入温暖客厅'
   enterBtn.onclick=()=>{
@@ -984,38 +1665,48 @@ function showWelcomeCard(){
     dialog.close()
   }
   const galBtn=document.createElement('button')
-  galBtn.textContent='📖 查看绘本典藏进度'
+  galBtn.className='wide'
+  galBtn.textContent='📖 查看毛绒影院与绘本典藏'
   galBtn.onclick=()=>{
     try{localStorage.setItem('mengmeng.welcomeCinema.v1','1')}catch{}
     dialog.close()
     openGallery('cinema')
   }
-  grid.append(playBtn,enterBtn,galBtn)
+  grid.append(playBtn,storyBtn,enterBtn,galBtn)
   ui('tips').textContent='更多动画短片、绘本插画与家人档案将随着心愿、互动与冒险通关逐步点亮收录！'
   if(!dialog.open)dialog.showModal()
 }
 night=life.darkness()
-if(location.hash==='#shop'){
-  bag.open('shop')
-  history.replaceState(null,'',location.pathname+location.search)
-}else if(location.hash==='#cinema'){
-  openGallery('cinema')
-  history.replaceState(null,'',location.pathname+location.search)
-}else if(location.hash==='#bubu'){
-  bubuMainMenu()
-  history.replaceState(null,'',location.pathname+location.search)
-}else if(location.hash==='#nightmare'){
-  nightmareMenu()
-  history.replaceState(null,'',location.pathname+location.search)
-}else if(location.hash){
-  const page=location.hash.slice(1)
-  if(page==='wishes')stories.book()
-  else if(['design','album','daily'].includes(page))ui(page).click()
-  else stories.open(page)
-  if(stories.dialog.open||album.active||editor.active||dialog.open)history.replaceState(null,'',location.pathname+location.search)
-}else if(!localStorage.getItem('mengmeng.welcomeCinema.v1')){
-  showWelcomeCard()
+function handleHash(isInitial=false){
+  if(location.hash==='#shop'){
+    bag.open('shop')
+    history.replaceState(null,'',location.pathname+location.search)
+  }else if(location.hash==='#cinema'){
+    openGallery('cinema')
+    history.replaceState(null,'',location.pathname+location.search)
+  }else if(location.hash==='#stories'){
+    storyHubMenu()
+    history.replaceState(null,'',location.pathname+location.search)
+  }else if(location.hash==='#bubu'){
+    bubuMainMenu()
+    history.replaceState(null,'',location.pathname+location.search)
+  }else if(location.hash==='#nightmare'){
+    nightmareMenu()
+    history.replaceState(null,'',location.pathname+location.search)
+  }else if(location.hash){
+    const page=location.hash.slice(1)
+    if(page==='wishes')stories.book()
+    else if(['design','album','daily'].includes(page))ui(page).click()
+    else stories.open(page)
+    if(stories.dialog.open||album.active||editor.active||dialog.open)history.replaceState(null,'',location.pathname+location.search)
+  }else if(isInitial){
+    let welcomed=false
+    try{welcomed=!!localStorage.getItem('mengmeng.welcomeCinema.v1')}catch{}
+    if(!welcomed)showWelcomeCard()
+  }
 }
+handleHash(true)
+addEventListener('hashchange',()=>handleHash(false))
 actorsReady.then(()=>{
   stories.resume()
   redraw=true
@@ -1025,6 +1716,17 @@ let last=performance.now()
 function frame(now){
   const dt=Math.min(.1,(now-last)/1000)
   last=now
+  if(isCinemaOverlayOpen()){
+    requestAnimationFrame(frame)
+    return
+  }
+  if(cooking.active){
+    const shot=cooking.tick(dt)
+    decor.update(now*.001)
+    view.render(world,player,dt,Math.min(night,.26),false,shot)
+    requestAnimationFrame(frame)
+    return
+  }
   if(editor.active||life.active||album.active){
     if(editor.active)view.render(world,player,dt,0,true,editor.tick(dt))
     if(life.active)life.render(dt,view,canvas)
@@ -1056,10 +1758,14 @@ function frame(now){
   }
   if(!dialog.open||redraw){
     decor.update(now*.001)
+    ambience.update(now*.001,night,world.sky)
     view.render(world,player,dt,night,snap,decor.shot?.(inspecting)??inspecting)
     stories.markers(player,watching||inspecting)
+    living.renderOverlay(dt)
     snap=false
     redraw=false
+  }else{
+    living.renderOverlay(dt)
   }
   requestAnimationFrame(frame)
 }

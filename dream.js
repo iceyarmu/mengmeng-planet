@@ -221,8 +221,12 @@ export function dreamStage(scene,level){
     }
   }
   function contact(pos,time){
-    const pad=surfaces.find(p=>p.h===pos.y&&covers(p,pos.x,pos.z))
-    if(pad?.type==='soft'&&!pad.until)pad.until=time+2.85
+    const padIndex=surfaces.findIndex(p=>p.h===pos.y&&covers(p,pos.x,pos.z))
+    const pad=surfaces[padIndex]
+    if(pad?.type==='soft'&&!pad.until){
+      const gatedRed=level.signals?.includes(padIndex)&&!level.low?.includes(padIndex)
+      pad.until=time+(gatedRed?3.25:2.85)
+    }
     const i=doors.findIndex(p=>p.distanceTo(pos)<.66)
     if(i<0||!pad)locked=false
     if(i>=0&&pad&&!locked){

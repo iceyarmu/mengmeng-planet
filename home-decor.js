@@ -135,6 +135,57 @@ function addShell(ribs,x,y){
   ribs.setMatrixAt(ribs.count++,lobe.matrix)
 }
 
+const STORY_KEEPSAKE_IDS=[
+  'sydney-ticket','opera-origami','flight-boarding-pass',
+  'pek-tag','heart-rubbing','home-photo',
+  'garage-torch','luna-ticket','dawn-crystal-986'
+]
+
+function makeStoryKeepsake(parent,id){
+  const root=group(parent)
+  if(id==='sydney-ticket'){
+    box(root,cream,0,.18,0,.38,.26,.05,.02)
+    box(root,coral,0,.24,.03,.32,.07,.02,0)
+    ball(root,0xd1223e,0,.09,.035,.055)
+  }else if(id==='opera-origami'){
+    disc(root,0x1f5f8c,0,.03,0,.25,.06)
+    for(const [x,h] of [[-.11,.24],[0,.34],[.12,.2]]){
+      cone(root,0xfffdf5,x,h/2+.05,0,.09,h)
+    }
+  }else if(id==='flight-boarding-pass'){
+    box(root,0x274073,0,.08,0,.36,.12,.22,.02)
+    cone(root,0xfff9eb,0,.28,0,.12,.34)
+    box(root,coral,0,.28,0,.34,.04,.1,0)
+  }else if(id==='pek-tag'){
+    box(root,0xc81f38,0,.2,0,.28,.36,.06,.03)
+    box(root,gold,0,.26,.035,.2,.08,.02,0)
+    ball(root,cream,0,.39,0,.04)
+  }else if(id==='heart-rubbing'){
+    disc(root,gold,0,.28,0,.15,.22)
+    ball(root,0xffe485,0,.14,0,.06)
+    box(root,0x52a956,0,.42,0,.24,.05,.05,0)
+  }else if(id==='home-photo'){
+    box(root,gold,0,.19,0,.36,.28,.06,.02)
+    box(root,0xff9e7c,0,.19,.035,.28,.2,.015,0)
+    ball(root,0xff5275,0,.37,0,.07)
+  }else if(id==='garage-torch'){
+    const t=group(root,0,.14,0);t.rotation.z=-.45
+    disc(t,0x33475b,0,0,0,.075,.34)
+    disc(t,new T.MeshStandardMaterial({color:0xffe482,emissive:0xffb830,emissiveIntensity:1.1}),0,.2,0,.11,.08)
+  }else if(id==='luna-ticket'){
+    box(root,0xffcf78,0,.19,0,.38,.24,.05,.02)
+    ball(root,coral,0,.2,.035,.07)
+    box(root,0x3c2c66,0,.34,0,.28,.06,.05,0)
+  }else{
+    const mat=new T.MeshStandardMaterial({color:0x78f5e6,emissive:0x3cd4c8,emissiveIntensity:1.1,roughness:.2})
+    const oct=new T.Mesh(new T.OctahedronGeometry(.18,0),mat)
+    oct.position.y=.26
+    root.add(oct)
+    disc(root,gold,0,.04,0,.16,.06)
+    return time=>{oct.rotation.y=time*1.6;oct.position.y=.26+Math.sin(time*3)*.04}
+  }
+}
+
 // Keep the park's stamp order. Two lower tiers hold the bay's numbered shells.
 const souvenirs=[wheel,carousel,train,car,slide,trampoline,balloon,castle,duck]
 function cabinet(room){
@@ -149,15 +200,31 @@ function cabinet(room){
   // Use a single draw call for all 160 lobes when every shell is displayed.
   const ribs=shellMesh(shelf,20)
   ribs.position.z=.32
-  function sync(items){
+  // Top-tier miniature 3D exhibition for Bubu's 6 Journey Keepsakes + 3 Nightmare Relics!
+  const storyNodes=new Map()
+  const storyAnims=[]
+  STORY_KEEPSAKE_IDS.forEach((id,i)=>{
+    const slot=group(shelf,(i-4)*.67,2.14,.3)
+    slot.userData.storyKeepsake=id
+    slot.visible=false
+    const anim=makeStoryKeepsake(slot,id)
+    if(anim)storyAnims.push({slot,anim})
+    storyNodes.set(id,slot)
+  })
+  function sync(items,storyKeepsakes=[]){
     ribs.count=0
     for(let i=0;i<20;i++){
       if(items.has('shell-'+i))addShell(ribs,(i%10-4.5)*.614,.151+Math.floor(i/10)*.59)
     }
     ribs.instanceMatrix.needsUpdate=true
     ribs.computeBoundingSphere()
+    const got=new Set(storyKeepsakes)
+    for(const [id,node] of storyNodes)node.visible=got.has(id)
   }
-  return {shelf,sync}
+  function tickStory(time){
+    for(const {slot,anim} of storyAnims)if(slot.visible)anim(time)
+  }
+  return {shelf,sync,tickStory}
 }
 
 function bearClock(root){
@@ -178,15 +245,17 @@ function bearClock(root){
   box(hour,navy,0,.098,.173,.057,.237,.036)
   box(minute,coral,0,.142,.206,.037,.344,.036)
   ball(root,fur,0,0,.226,.049)
-  let lastMinute
-  return ()=>{
-    const currentMinute=Math.floor(Date.now()/60000)
-    if(currentMinute===lastMinute)return
-    lastMinute=currentMinute
-    // The home HUD shows Beijing time, regardless of browser time zone.
-    const beijingMinutes=(currentMinute+8*60)%720
-    minute.rotation.z=-Math.PI*(beijingMinutes%60)/30
-    hour.rotation.z=-Math.PI*beijingMinutes/360
+  let ring=0
+  root.userData.trigger=()=>{ring=1}
+  return (time,gameHour)=>{
+    const h=Number.isFinite(gameHour)?gameHour:((Date.now()/3600000+8)%24)
+    const totalMinutes=(h*60)%720
+    minute.rotation.z=-Math.PI*(totalMinutes%60)/30
+    hour.rotation.z=-Math.PI*totalMinutes/360
+    if(ring>0){
+      ring=Math.max(0,ring-.03)
+      root.rotation.z=Math.sin(time*24)*.1*ring
+    }else root.rotation.z=0
   }
 }
 
@@ -259,6 +328,29 @@ function whaleRug(root){
   rug.receiveShadow=true
   rug.rotation.x=-Math.PI/2
   root.add(rug)
+  const bubbles=Array.from({length:10},(_,i)=>{
+    const m=new T.Mesh(
+      new T.SphereGeometry(.095,12,10),
+      new T.MeshStandardMaterial({color:0xc9f8ff,emissive:0x55c4df,emissiveIntensity:.35,transparent:true,opacity:.68,roughness:.12})
+    )
+    m.visible=false
+    root.add(m)
+    return {mesh:m,phase:i/10}
+  })
+  let bubblePlay=0
+  root.userData.trigger=()=>{bubblePlay=2.2}
+  return t=>{
+    if(bubblePlay>0){
+      bubblePlay=Math.max(0,bubblePlay-.016)
+      bubbles.forEach((b,i)=>{
+        b.mesh.visible=true
+        const f=(t*.65+b.phase)%1
+        b.mesh.position.set(Math.sin(i*1.9+t*2)*.95,.18+f*1.65,Math.cos(i*2.3+t*1.6)*.85)
+        const s=Math.sin(f*Math.PI)*(.6+Math.min(1,bubblePlay)*.75)
+        b.mesh.scale.setScalar(Math.max(.01,s))
+      })
+    }else bubbles.forEach(b=>{b.mesh.visible=false})
+  }
 }
 
 function flowers(root){
@@ -281,18 +373,38 @@ function flowers(root){
     }
     ball(bloom,0x8d4728,0,0,.037,.117,.117,.047)
   }
+  let sway=0
+  root.userData.trigger=()=>{sway=1}
+  return t=>{
+    if(sway>0)sway=Math.max(0,sway-.025)
+    root.rotation.z=Math.sin(t*12)*.12*sway
+  }
 }
 
 export function createDecor(interiors,world){
   const [living,bedroom,kitchen]=interiors
   const layout=createLayout(world)
-  const {shelf,sync:syncShells}=cabinet(living)
+  const {shelf,sync:syncShells,tickStory}=cabinet(living)
   const slots=new Map()
   function slot(id,parent,x,y,z,build){
     const node=new T.Group()
     node.position.set(x,y,z)
     node.name=id
     if(!id.startsWith('park-'))node.userData.itemId=id
+    else{
+      node.userData.souvenirId=Number(id.slice(5))
+      node.userData.souvenirPop=()=>{
+        let p=1
+        const hop=()=>{
+          p=Math.max(0,p-.06)
+          node.position.y=y+Math.sin(p*Math.PI)*.24
+          node.rotation.y=p*Math.PI*2
+          if(p>0)requestAnimationFrame(hop)
+          else{node.position.y=y;node.rotation.y=0}
+        }
+        hop()
+      }
+    }
     slots.set(id,{node,parent,build})
   }
   souvenirs.forEach((build,i)=>slot('park-'+i,shelf,(i-4)*.684,1.231,.314,build))
@@ -303,9 +415,11 @@ export function createDecor(interiors,world){
   for(const [id,p] of Object.entries(pieces)){
     slot(id,interiors[p.room],p.x,id==='rug'?.045:0,p.z,p.build??whaleRug)
   }
+  living.userData.northWallNodes=[]
   living.userData.cutDecor=camera=>{
     shelf.visible=camera.x>-6
     slots.get('clock').node.visible=camera.z>-5
+    for(const n of living.userData.northWallNodes)n.visible=n.userData.wallAllowed!==false&&camera.z>-5
   }
   const shell=new T.Group()
   addShell(shellMesh(shell,1),0,0)
@@ -319,10 +433,10 @@ export function createDecor(interiors,world){
     }
     return slot.node
   }
-  function sync(displayed,design){
+  function sync(displayed,design,storyKeepsakes=[]){
     const items=new Set(displayed)
     layout.sync(items,design)
-    syncShells(items)
+    syncShells(items,storyKeepsakes)
     for(const [id,slot] of slots){
       const {node}=slot
       if(!items.has(id)){
@@ -348,9 +462,23 @@ export function createDecor(interiors,world){
       w:span,h:span}
   }
   function update(time){
+    tickStory(time)
     for(const {node,animate} of slots.values()){
-      if(node.parent)animate?.(time)
+      if(node.parent)animate?.(time,world.hour)
     }
   }
-  return {sync,update,model,shot,size,placement:layout.placement,canPlace:layout.canPlace}
+  function trigger(id){
+    slots.get(id)?.node?.userData?.trigger?.()
+  }
+  function setEaselImage(img){
+    slots.get('easel')?.node?.userData?.setCanvasImage?.(img)
+  }
+  function positionOf(id){
+    const slot=slots.get(id)
+    if(!slot||!slot.node.parent)return null
+    const out=new T.Vector3()
+    slot.node.getWorldPosition(out)
+    return out
+  }
+  return {sync,update,model,shot,size,placement:layout.placement,canPlace:layout.canPlace,trigger,setEaselImage,positionOf}
 }

@@ -5,7 +5,7 @@ import {buildStorybookWorld} from './storybook-world.js'
 import {createStorybookSound} from './storybook-sound.js'
 import {createStoryCore,createWayfinder,createJumpJuice,setupMysteryIntro} from './story-core.js'
 import {createStoryBgm} from './story-bgm.js'
-import {saveStoryProgress,isStoryStarted} from './world-save.js'
+import {saveStoryProgress,isStoryStarted,getMuted,setMuted} from './world-save.js'
 import {rememberMoment} from './memories.js'
 import {upgradeScene} from './cinema.js'
 import plushUrl from './plush.jpg'
@@ -16,13 +16,14 @@ const {sin,cos,PI,hypot,abs,max,min}=Math
 const {clamp,damp,smoothstep}=T.MathUtils
 
 // ===== Renderer & Camera =====
-const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
+const renderer=new T.WebGLRenderer({antialias:true})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 const canvas=renderer.domElement
 document.body.prepend(canvas)
 
-const camera=new T.PerspectiveCamera(54,1,.08,150)
+const BASE_FOV=56
+const camera=new T.PerspectiveCamera(BASE_FOV,1,.1,650)
 function resize(){
   renderer.setPixelRatio(min(devicePixelRatio,1.5))
   renderer.setSize(innerWidth,innerHeight)
@@ -171,9 +172,9 @@ for(const b of world.buttons)if(st.buttons.includes(b.id))b.collected=true
 // ===== Dual-Dimension Hero States =====
 const bubu2D={x:135,y:495,vx:0,vy:0,ground:true,dir:1,walkPhase:0}
 const meng3D={
-  pos:V(0,0,6.6),vel:V(),yaw:0,pitch:.36,rotY:PI,
+  pos:V(0,0,7.6),vel:V(),yaw:0,pitch:.16,rotY:PI,
   ground:true,coyote:0,jumpBuf:0,ballMode:false,eraseTimer:0,
-  camPos:V(0,5.2,13.5),camLook:V(0,1.2,2.5)
+  camPos:V(0,5.2,17.5),camLook:V(0,2.4,1.0)
 }
 meng.root.position.copy(meng3D.pos)
 meng.root.rotation.y=PI
@@ -280,11 +281,21 @@ const pageTitles=[
   '第二页 · 跨越 0° 赤道 · 南→北半球 (4,500 km)',
   '第三页 · 北太平洋 · 登机飞往北京 (7,400 km)'
 ]
+function detectDeskZone(){
+  if(st.carrying)return '正抱着词语积木【'+(st.carrying==='open'?'敞开':'晴空')+'】'
+  const p=meng3D.pos
+  if(p.x<-11&&p.z<3)return '西侧 · 彩色铅笔森林与墨水瓶'
+  if(p.x<-14&&p.z>=3)return '西侧 · 黄铜台灯暖光区'
+  if(p.x>11&&p.z<-3)return '东侧 · 复古地球仪天文台'
+  if(p.x>11&&p.z>=0)return '东侧 · 订书机弹射与辞典山'
+  if(p.z>11)return '南缘 · 橡木抽屉暗道'
+  return '小人国大书房 · 立体绘本桌'
+}
 function updateHud(){
   const is2D=mode==='2d'
   const g=currentGuidance()
-  $('dimLabel').textContent=is2D?'📖 2D 魔法航海图 · 太平洋上的布布':'🏠 3D 北京书桌 · 护航中的萌萌'
-  $('placeName').textContent=is2D?pageTitles[st.page]:(st.carrying?('正抱着词语积木【'+(st.carrying==='open'?'敞开':'晴空')+'】'):'温暖的橡木大书桌')
+  $('dimLabel').textContent=is2D?'📖 2D 魔法航海图 · 太平洋上的布布':'🏠 3D 小人国书房 · 护航中的萌萌'
+  $('placeName').textContent=is2D?pageTitles[st.page]:detectDeskZone()
   $('goalText').textContent=g.goal
   $('switchLabel').textContent=is2D?'切到 🐻 3D 北京书桌':'切入 📖 2D 航海图'
   $('pagePill').textContent='第 '+(st.page+1)+' / 3 页'+(st.bookTilt?(st.bookTilt<0?' ◀向左倾':' ▶向右倾'):'')
@@ -456,14 +467,21 @@ function verifyAndExtractBridge(){
   }
   if(!reachedRight)return null
 
+  // Extract walkable bridge deck strictly from the BFS-connected bridge component (ignores stray ink above!)
   const fullData=mCtx.getImageData(0,0,480,270).data
   const samples=90,profile=[]
   let lastValidY=458
   for(let i=0;i<samples;i++){
     const px=Math.round(52+(i/(samples-1))*376)
-    let foundY=-1
-    for(let py=20;py<262;py++){
-      if(fullData[(py*480+px)*4+3]>40){foundY=py;break}
+    const gx=clamp(Math.floor(px*(W/480)),0,W-1)
+    let botY=-1
+    for(let py=261;py>=20;py--){
+      const gy=clamp(Math.floor(py*(H/270)),0,H-1)
+      if(vis[gy*W+gx]&&fullData[(py*480+px)*4+3]>40){botY=py;break}
+    }
+    let foundY=botY
+    if(botY>=0){
+      while(foundY>20&&fullData[((foundY-1)*480+px)*4+3]>40)foundY--
     }
     if(foundY>=0){
       const pageY=clamp(458-(185-foundY)*2.05,165,525)
@@ -512,8 +530,11 @@ $('journalBtn').onclick=()=>{
     {label:'📖 2D 当前页起点',go:()=>{
       mode='2d';bubu2D.x=125;bubu2D.y=st.page===2?458:495;bubu2D.vx=bubu2D.vy=0;updateHud()
     }},
-    {label:'🏠 3D 书桌前缘',go:()=>{
-      mode='3d';meng3D.pos.set(0,0,6.6);meng3D.vel.set(0,0,0);meng3D.ballMode=false;updateHud()
+    {label:'🏠 3D 小人国书桌前缘',go:()=>{
+      mode='3d';meng3D.pos.set(0,0,7.6);meng3D.vel.set(0,0,0);meng3D.ballMode=false
+      world.shadowFollower.update(meng3D.pos,.016,true)
+      snapDeskCamera()
+      updateHud()
     }}
   ]
   for(let i=0;i<=st.maxPage;i++){
@@ -537,9 +558,11 @@ $('journalBtn').onclick=()=>{
   })
 }
 
+sound.setMuted(getMuted());bgm.setMuted(sound.muted);$('mute').textContent=sound.muted?'🔇':'🔊'
 $('mute').onclick=()=>{
   sound.setMuted(!sound.muted)
   bgm.setMuted(sound.muted)
+  setMuted(sound.muted)
   $('mute').textContent=sound.muted?'🔇':'🔊'
 }
 
@@ -559,17 +582,17 @@ function pingObjective(){
   let target=null,tip=''
   if(st.page===0){
     if(!st.inkErased){target=V(0,1.2,-1.2);tip='红丝带指向：第 1 页打翻的黑墨（靠近按 E 擦掉！）'}
-    else if(!st.wordOpenPlaced&&!st.carrying){target=V(-12.0,4.6,-4.5);tip='红丝带指向：西侧铅笔森林顶的【敞开】积木！'}
-    else if(st.carrying==='open'){target=V(0,1.2,-4.6);tip='红丝带指向：绘本北侧的发光词语槽！'}
+    else if(!st.wordOpenPlaced&&!st.carrying){target=V(-16.5,5.1,-5.2);tip='红丝带指向：西侧铅笔森林顶的【敞开】积木！'}
+    else if(st.carrying==='open'){target=V(0,1.2,-5.0);tip='红丝带指向：绘本北侧的发光词语槽！'}
     else{tip='第 1 页海门已敞开！按 Tab 切回 2D 护送布布驶向赤道！'}
   }else if(st.page===1){
-    if(!st.crateSwitchPressed){target=V(-7.8,1.0,-1.2);tip='红丝带指向：绘本左边缘（按 E 垫木楔向右倾滑箱！）'}
+    if(!st.crateSwitchPressed){target=V(-8.2,1.0,-1.2);tip='红丝带指向：绘本左边缘（按 E 垫木楔向右倾滑箱！）'}
     else{tip='赤道开关已压下！按 Tab 回 2D 踩彩虹云梯进入第 3 页！'}
   }else{
-    if(!st.globeSpun){target=V(12.0,2.5,-5.2);tip='红丝带指向：右侧复古地球仪（按 E 点亮北京航线！）'}
-    else if(!st.wordClearPlaced&&!st.carrying){target=V(13.2,5.5,1.6);tip='红丝带指向：精装大辞典山顶的【晴空】积木！'}
-    else if(st.carrying==='clear'){target=V(0,1.2,-4.6);tip='红丝带指向：绘本北侧的发光词语槽！'}
-    else if(!st.bridgeProfile){target=V(10.2,1.2,-.8);tip='红丝带指向：五彩水彩颜料盒（按 E 手绘跨海桥！）'}
+    if(!st.globeSpun){target=V(18.5,3.2,-7.8);tip='红丝带指向：东侧复古地球仪天文台（按 E 点亮北京航线！）'}
+    else if(!st.wordClearPlaced&&!st.carrying){target=V(19.2,5.9,2.2);tip='红丝带指向：精装大辞典山顶的【晴空】积木！'}
+    else if(st.carrying==='clear'){target=V(0,1.2,-5.0);tip='红丝带指向：绘本北侧的发光词语槽！'}
+    else if(!st.bridgeProfile){target=V(12.4,1.2,-1.0);tip='红丝带指向：五彩水彩颜料盒（按 E 手绘跨海桥！）'}
     else{tip='彩虹纸桥已就位！按 Tab 回 2D 护送布布登机飞往北京！'}
   }
   if(target)guide.ping(from,target)
@@ -1039,7 +1062,7 @@ function updateGrapple(dt){
   const t=clamp((time-grapple.start)/grapple.dur,0,1)
   cords[0].join(meng3D.pos.clone().add(V(-.15,1.0,0)),grapple.hook.pos)
   cords[1].join(meng3D.pos.clone().add(V(.15,1.0,0)),grapple.hook.pos)
-  const dest=grapple.hook.id==='pencil-swing'?V(-12.0,4.5,-4.5):V(13.2,5.1,1.6)
+  const dest=grapple.hook.id==='pencil-swing'?V(-16.5,4.7,-5.2):V(19.2,5.4,2.2)
   meng3D.pos.lerpVectors(grapple.origin,dest,smoothstep(t,0,1))
   meng3D.pos.y+=sin(t*PI)*2.2
   meng3D.vel.set(0,0,0)
@@ -1056,11 +1079,11 @@ function checkInteractions(){
   const near=(x,z,r)=>hypot(p.x-x,p.z-z)<r
 
   // 1) Place Carried Word Block ONLY on its matching page!
-  if(st.carrying&&near(0,-4.8,4.2)){
+  if(st.carrying&&near(0,-5.0,4.6)){
     if(st.carrying==='open'&&st.page===0){
       return offer('把词语积木【敞开】放进第一页海图！',()=>{
         st.wordOpenPlaced=true;st.carrying=null
-        persist();sound.wordSnap();burst3D(V(0,1.2,-4.6),28,7)
+        persist();sound.wordSnap();burst3D(V(0,1.2,-5.0),28,7)
         story.celebrate('海图文字改写成功！','南太平洋北上石门大大【敞开】啦！按 Tab 回 2D 驶向赤道！','✨')
         updateHud()
       })
@@ -1068,7 +1091,7 @@ function checkInteractions(){
     if(st.carrying==='clear'&&st.page===2){
       return offer('把词语积木【晴空】放进第三页海图！',()=>{
         st.wordClearPlaced=true;st.carrying=null
-        persist();sound.wordSnap();burst3D(V(0,1.2,-4.6),28,7)
+        persist();sound.wordSnap();burst3D(V(0,1.2,-5.0),28,7)
         story.celebrate('北太平洋风暴散成【金色晴空】！','右边的水彩颜料盒解锁啦！去亲手画一座跨海登机桥吧！','☀️')
         updateHud()
       })
@@ -1079,7 +1102,7 @@ function checkInteractions(){
   }
 
   // 2) Pick up Word Block #1 【敞开】
-  if(!st.wordOpenPlaced&&!st.carrying&&near(-12.0,-4.5,3.2)&&p.y>=3.5){
+  if(!st.wordOpenPlaced&&!st.carrying&&near(-16.5,-5.2,3.6)&&p.y>=3.6){
     return offer('抱起金色词语积木【敞开】',()=>{
       st.carrying='open';sound.discover()
       say('抱起【敞开】啦！抱到第一页绘本北边的发光圆环放进去吧！',3.2)
@@ -1088,7 +1111,7 @@ function checkInteractions(){
   }
 
   // 3) Pick up Word Block #2 【晴空】
-  if(st.globeSpun&&!st.wordClearPlaced&&!st.carrying&&near(13.2,1.6,3.4)&&p.y>=4.0){
+  if(st.globeSpun&&!st.wordClearPlaced&&!st.carrying&&near(19.2,2.2,3.8)&&p.y>=4.2){
     return offer('抱起蓝色词语积木【晴空】',()=>{
       st.carrying='clear';sound.discover()
       say('抱起【晴空】啦！到第三页绘本北边发光圆环把风暴改写成晴空吧！',3.2)
@@ -1097,7 +1120,7 @@ function checkInteractions(){
   }
 
   // 4) Erase Spilled Ink on Page 1
-  if(st.page===0&&!st.inkErased&&abs(p.x)<6.8&&abs(p.z+1.2)<4.4){
+  if(st.page===0&&!st.inkErased&&abs(p.x)<7.2&&abs(p.z+1.2)<4.6){
     return offer('挥动粉红橡皮擦 · 擦掉海图上的黑墨！',()=>{
       st.inkErased=true;meng3D.eraseTimer=.75
       persist();sound.erase();burst3D(V(0,1.1,-1.2),24,6)
@@ -1107,9 +1130,9 @@ function checkInteractions(){
   }
 
   // 5) INTUITIVE 3D Book Tilting on Page 2 (Stand on LEFT edge -> prop Left up -> Book tilts RIGHT!)
-  if(st.page===1&&abs(p.z+1.2)<4.8&&(abs(p.x+7.8)<2.4||abs(p.x-7.8)<2.4)){
+  if(st.page===1&&abs(p.z+1.2)<5.0&&(abs(p.x+8.1)<2.8||abs(p.x-8.1)<2.8)){
     const onLeftEdge=p.x<0
-    const targetDir=onLeftEdge?1:-1 // Prop LEFT edge up => slides RIGHT (+1); Prop RIGHT edge up => slides LEFT (-1)!
+    const targetDir=onLeftEdge?1:-1
     const next=st.bookTilt===targetDir?0:targetDir
     const label=next===0
       ?'抽出木楔，把绘本放平'
@@ -1122,8 +1145,8 @@ function checkInteractions(){
     })
   }
 
-  // 6) Spin Rotating Brass World Globe (+12.0, -5.2) -> Strictly unlocks 【晴空】 when reached Page 3 (or previews route earlier!)
-  if(near(12.0,-5.2,3.8)){
+  // 6) Spin Rotating Brass World Globe Observatory (+18.5, -7.8)
+  if(near(18.5,-7.8,4.6)){
     return offer(st.globeSpun?'再转转地球仪看悉尼→北京航线':'转动复古地球仪寻找北京航线',()=>{
       sound.globe()
       if(st.maxPage<2){
@@ -1131,8 +1154,8 @@ function checkInteractions(){
         return
       }
       if(!st.globeSpun){
-        st.globeSpun=true;persist();burst3D(V(13.2,5.6,1.6),24,6)
-        story.watchReveal(V(6.5,8.2,7.2),V(13.2,5.2,1.6),1.65)
+        st.globeSpun=true;persist();burst3D(V(19.2,5.9,2.2),24,6)
+        story.watchReveal(V(8.5,9.8,9.5),V(19.2,5.5,2.2),1.65)
         story.celebrate('地球仪点亮北京航线！','旁边精装大辞典山顶出现了蓝色词语积木【晴空】！','🌍')
         updateHud()
       }else{
@@ -1141,8 +1164,8 @@ function checkInteractions(){
     })
   }
 
-  // 7) STRICT-ORDER Watercolor Paintbox (+10.2, -0.8) -> ONLY opens Draw-a-Bridge on Page 3 AFTER storm cleared!
-  if(near(10.2,-.8,3.2)){
+  // 7) STRICT-ORDER Watercolor Paintbox (+12.4, -1.0)
+  if(near(12.4,-1.0,3.6)){
     if(st.page<2){
       return offer('查看五彩水彩颜料盒',()=>{
         say('一盒亮晶晶的水彩颜料！等布布跨越赤道翻到第三页遇到断崖时，就能派上大用场啦！',3.2)
@@ -1159,19 +1182,19 @@ function checkInteractions(){
     })
   }
 
-  // 8) Banker's Desk Lamp (-12.5, 5.4)
-  if(near(-12.5,5.4,3.2)){
-    return offer('轻按黄铜台灯切换书桌光色',()=>{
+  // 8) Banker's Desk Lamp (-20.0, 7.6)
+  if(near(-20.0,7.6,3.8)){
+    return offer('轻按黄铜台灯切换书房光色',()=>{
       const m=world.cycleLampMood();sound.switchClick()
-      say('书桌灯光切成了「'+m+'」~',2.2)
+      say('小人国书房灯光切成了「'+m+'」~',2.2)
     })
   }
 
-  // 9) Polaroid #1 behind Globe (+14.8, -7.8)
-  if(!st.photoDesk&&near(14.8,-7.8,3.0)){
+  // 9) Polaroid #1 behind Globe (+22.8, -10.5)
+  if(!st.photoDesk&&near(22.8,-10.5,3.4)){
     return offer('拾起地球仪后的珍藏拍立得',()=>{
       st.photoDesk=true;persist();sound.discover()
-      burst3D(V(14.8,1.2,-7.8),24,6)
+      burst3D(V(22.8,1.2,-10.5),24,6)
       story.celebrate('珍藏拍立得已收入手账！','温暖的居家重逢约定照片已贴进《布布回家手账》','📷')
     })
   }
@@ -1232,7 +1255,7 @@ function showEndingCard(){
   addB('打开 📖 布布回家手账',()=>{
     phase='play';$('hud').hidden=false;world.paperPlane.root.visible=false;updateHud();$('journalBtn').click()
   })
-  addB('回萌萌的家',()=>location.href='./home.html')
+  addB('回萌萌的家',()=>location.href='./index.html')
   $('endModal').showModal()
 }
 
@@ -1261,7 +1284,7 @@ function handleKey(code){
   }
   if(code==='ShiftLeft'||code==='ShiftRight'){
     if(mode==='3d'&&!grapple){
-      if(meng3D.ballMode&&abs(meng3D.pos.x)<4.2&&meng3D.pos.z>8.4&&meng3D.pos.y<1.2){
+      if(meng3D.ballMode&&abs(meng3D.pos.x)<4.8&&meng3D.pos.z>12.6&&meng3D.pos.z<16.6&&meng3D.pos.y<1.2){
         say('抽屉缝太矮啦，先滚出来再站起来吧~',2.0);return
       }
       meng3D.ballMode=!meng3D.ballMode
@@ -1331,7 +1354,7 @@ function step3D(dt){
   const inX=stickX+ax('KeyD','KeyA')+ax('ArrowRight','ArrowLeft')
   const inZ=stickY+ax('KeyS','KeyW')+ax('ArrowDown','ArrowUp')
   const len=hypot(inX,inZ),moving=len>.12
-  const speed=ballOn?7.0:6.0
+  const speed=ballOn?7.8:6.8
   let tvx=0,tvz=0
   if(moving){
     const ang=meng3D.yaw+Math.atan2(inX,inZ)
@@ -1358,22 +1381,30 @@ function step3D(dt){
     p.z+radius>b.min.z&&p.z-radius<b.max.z&&
     p.y<b.max.y-.04&&p.y+height>b.min.y+.04
 
-  const ox=p.x;p.x=clamp(p.x+meng3D.vel.x*dt,-16.2,16.2)
-  if(world.solids.some(hits)){p.x=ox;meng3D.vel.x=0}
-  const oz=p.z;p.z=clamp(p.z+meng3D.vel.z*dt,-11.0,11.2)
-  if(world.solids.some(hits)){p.z=oz;meng3D.vel.z=0}
+  const ox=p.x;p.x=clamp(p.x+meng3D.vel.x*dt,-32.5,32.5)
+  if(world.solids.some(hits)){
+    const sb=world.solids.find(b=>hits(b)&&(b.max.y-p.y)>0&&(b.max.y-p.y)<=.52)
+    if(sb)p.y=sb.max.y
+    else{p.x=ox;meng3D.vel.x=0}
+  }
+  const oz=p.z;p.z=clamp(p.z+meng3D.vel.z*dt,-18.5,22.5)
+  if(world.solids.some(hits)){
+    const sb=world.solids.find(b=>hits(b)&&(b.max.y-p.y)>0&&(b.max.y-p.y)<=.52)
+    if(sb)p.y=sb.max.y
+    else{p.z=oz;meng3D.vel.z=0}
+  }
 
   // Floor detection including TRUE sloped book surface height!
   let floorY=0,hitStapler=false
   for(const b of world.solids){
     if(p.x+radius>b.min.x&&p.x-radius<b.max.x&&p.z+radius>b.min.z&&p.z-radius<b.max.z){
-      if(p.y>=b.max.y-.42&&b.max.y>floorY){
+      if(p.y>=b.max.y-.45&&b.max.y>floorY){
         floorY=b.max.y;hitStapler=b.tag==='stapler'
       }
     }
   }
   const bookSurf=world.bookSurfaceAt(p.x,p.z)
-  if(bookSurf&&p.y>=bookSurf.y-.85){
+  if(bookSurf&&p.y>=bookSurf.y-1.15){
     floorY=max(floorY,bookSurf.y)
   }
 
@@ -1382,10 +1413,10 @@ function step3D(dt){
     const impact=-meng3D.vel.y
     p.y=floorY;meng3D.vel.y=0;meng3D.ground=true
     if(hitStapler&&(impact>3||meng3D.jumpBuf>0||keys.has('Space'))){
-      meng3D.vel.y=ballOn?19.2:16.8
+      meng3D.vel.y=ballOn?20.2:17.8
       meng3D.ground=false;meng3D.jumpBuf=0
       world.triggerStaplerBounce();sound.bounce()
-      burst3D(V(10.2,1.1,5.4),14,5)
+      burst3D(V(14.6,1.2,7.2),14,5)
     }
   }else{
     meng3D.ground=false
@@ -1430,39 +1461,62 @@ function step3D(dt){
   checkInteractions()
 }
 
-// ===== Seamless 2D ⇄ 3D Camera + Starlight Origami Airliner Takeoff Finale =====
-const camPos=V(0,11.6,-1.6)
+// ===== Seamless 2D ⇄ 3D Grand Study Diorama Camera + Origami Jetliner Takeoff Finale =====
+const camPos=V(0,12.2,-1.6)
 const camLook=V(0,.68,-1.8)
+
+function snapDeskCamera(){
+  const p=meng3D.pos
+  const focus=p.clone().add(V(0,1.4,0))
+  const dir=V(sin(meng3D.yaw)*cos(meng3D.pitch),sin(meng3D.pitch),cos(meng3D.yaw)*cos(meng3D.pitch)).normalize()
+  camPos.copy(focus).addScaledVector(dir,9.8)
+  camPos.x=clamp(camPos.x,-32.0,32.0)
+  camPos.z=clamp(camPos.z,-18.0,26.5)
+  camPos.y=clamp(camPos.y,1.0,22.0)
+  camLook.copy(focus)
+  camera.position.copy(camPos)
+  camera.lookAt(camLook)
+}
+
+function setFov(targetFov,dt){
+  const next=damp(camera.fov,targetFov,5.5,dt)
+  if(abs(next-camera.fov)>.03){
+    camera.fov=next
+    camera.updateProjectionMatrix()
+  }
+}
+
 function updateCamera(dt){
   if(phase==='title'){
-    camera.position.set(sin(time*.25)*6,10.5,11.2)
-    camera.lookAt(0,1.2,-1.6)
+    // Majestic miniature study diorama sweep showing the giant glowing pop-up atlas, bookshelf cathedral, planet mobile & Beijing night window!
+    setFov(58,dt)
+    camera.position.set(sin(time*.2)*12,13.5,18.5)
+    camera.lookAt(0,3.2,-4.0)
     meng.animate(time,dt,false,false,false,'wave')
     return
   }
   if(phase==='ending'){
+    setFov(58,dt)
     endingTime+=dt
-    // Animate the 3D Starlight Origami Jetliner taking off from Page 3, circling the Globe, and flying out the window!
     const pl=world.paperPlane.root
     const t=endingTime
-    const px=sin(t*.85)*9.2+cos(t*.4)*2.2
-    const py=1.6+min(7.5,t*1.25)+sin(t*2)*.4
-    const pz=-2.2-cos(t*.85)*6.0
-    const nextPx=sin((t+.05)*.85)*9.2+cos((t+.05)*.4)*2.2
-    const nextPy=1.6+min(7.5,(t+.05)*1.25)+sin((t+.05)*2)*.4
-    const nextPz=-2.2-cos((t+.05)*.85)*6.0
+    const px=sin(t*.82)*14.5+cos(t*.4)*3.0
+    const py=1.8+min(11.5,t*1.65)+sin(t*2)*.55
+    const pz=-3.0-cos(t*.82)*9.5
+    const nextPx=sin((t+.05)*.82)*14.5+cos((t+.05)*.4)*3.0
+    const nextPy=1.8+min(11.5,(t+.05)*1.65)+sin((t+.05)*2)*.55
+    const nextPz=-3.0-cos((t+.05)*.82)*9.5
     pl.position.set(px,py,pz)
     pl.lookAt(nextPx,nextPy,nextPz)
-    // Flutter the boarding pass gently down onto Mengmeng's desk!
     if(t>1.4){
       world.boardingPass.visible=true
       const bt=clamp((t-1.4)/2.2,0,1)
-      world.boardingPass.position.set(sin(bt*PI*2)*.9,5.5-bt*5.38,4.2)
+      world.boardingPass.position.set(sin(bt*PI*2)*1.1,6.5-bt*6.38,5.2)
       world.boardingPass.rotation.set(sin(bt*PI*3)*.3,bt*1.6,cos(bt*PI*2)*.2)
     }
     meng.animate(time,dt,false,sin(time*8)>.4,false,'wave')
-    camera.position.lerp(V(sin(t*.3)*6,8.2,13.5),1-Math.exp(-3.5*dt))
-    camera.lookAt(px*.45,py*.65,-2.5)
+    camera.position.lerp(V(sin(t*.28)*9,10.5,19.0),1-Math.exp(-3.2*dt))
+    camera.lookAt(px*.42,py*.65,-3.5)
     if(endingTime>2.2&&!endingShotTaken){
       endingShotTaken=true
       renderer.render(world.scene,camera)
@@ -1473,10 +1527,10 @@ function updateCamera(dt){
   if(story.applyRevealCamera(camera,dt))return
 
   if(mode==='2d'){
-    // Overhead camera aligned smoothly above the open book (clears top HUD bar cleanly!)
-    const dist=camera.aspect<1.25?(13.8/camera.aspect):11.6
-    const desired=V(0,dist+abs(world.curTilt)*2.8,-1.65)
-    const look=V(0,.68+abs(world.curTilt)*2.8,-1.8)
+    setFov(50,dt)
+    const dist=camera.aspect<1.25?(15.2/camera.aspect):12.8
+    const desired=V(0,dist+abs(world.curTilt)*2.9,-1.7)
+    const look=V(0,.68+abs(world.curTilt)*2.9,-1.85)
     camPos.lerp(desired,1-Math.exp(-8*dt))
     camLook.lerp(look,1-Math.exp(-9*dt))
     camera.position.copy(camPos)
@@ -1484,16 +1538,17 @@ function updateCamera(dt){
     return
   }
 
+  setFov(BASE_FOV,dt)
   const p=meng3D.pos
-  const inDrawer=p.z>8.4&&p.y<1.2
-  const dist=inDrawer?3.8:8.2
+  const inDrawer=p.z>12.6&&p.z<16.6&&p.y<1.2
+  const dist=inDrawer?4.0:10.6
   const effPitch=inDrawer?clamp(meng3D.pitch,.02,.24):meng3D.pitch
-  const focus=p.clone().add(V(0,inDrawer?.65:1.25,0))
+  const focus=p.clone().add(V(0,inDrawer?.65:2.25,0))
   const dir=V(sin(meng3D.yaw)*cos(effPitch),sin(effPitch),cos(meng3D.yaw)*cos(effPitch)).normalize()
   const desired=focus.clone().addScaledVector(dir,dist)
-  desired.x=clamp(desired.x,-16.0,16.0)
-  desired.z=clamp(desired.z,-10.8,14.5)
-  desired.y=clamp(desired.y,.7,14.5)
+  desired.x=clamp(desired.x,-32.0,32.0)
+  desired.z=clamp(desired.z,-18.0,26.5)
+  desired.y=clamp(desired.y,.8,22.0)
   camPos.lerp(desired,1-Math.exp(-9*dt))
   camLook.lerp(focus,1-Math.exp(-11*dt))
   camera.position.copy(camPos)
@@ -1514,6 +1569,8 @@ function updateReticle(){
 
 // ===== Main Loop =====
 let prev=performance.now()
+let lastBookUpload=-1
+let lastBookSig=''
 function frame(now){
   const dt=min(.05,(now-prev)/1000)
   prev=now
@@ -1524,14 +1581,21 @@ function frame(now){
   if(time>noticeUntil)$('line').hidden=true
 
   step2D(dt)
-  draw2DStorybook()
-  st.in3D=(mode==='3d')
-  world.update(time,dt,st)
+  const bookSig=`${st.page}|${st.wordOpenPlaced?1:0}|${st.wordClearPlaced?1:0}|${st.inkErased?1:0}|${st.bookTilt}|${Math.round(st.crateX)}|${st.crateSwitchPressed?1:0}|${st.crossedEquator?1:0}|${st.bridgeProfile?1:0}|${bridgeImgObj?1:0}|${st.buttons.length}|${mode}`
+  const needBookDraw=(lastBookUpload<0)||(bookSig!==lastBookSig)||(mode==='2d'&&phase==='play'&&!pausedByUI&&(now-lastBookUpload>=33))
+  if(needBookDraw){
+    draw2DStorybook()
+    lastBookUpload=now
+    lastBookSig=bookSig
+  }
+  st.in3D=(mode==='3d'||phase==='title'||phase==='ending')
+  const focusPos=(phase==='title'||mode==='2d')?V(0,1,-1.2):meng3D.pos
+  world.update(time,dt,st,focusPos)
   step3D(dt)
   updateFx(dt)
   updateCamera(dt)
   updateReticle()
-  if(phase==='play')updateHud()
+  if(phase==='play'&&!pausedByUI)updateHud()
 
   renderer.render(world.scene,camera)
   requestAnimationFrame(frame)

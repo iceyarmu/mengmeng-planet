@@ -1,60 +1,11 @@
 <!doctype html>
 <html lang="zh-CN">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#fff1cf">
-<link rel="icon" href="data:,">
-<title>萌萌的家</title>
-<link rel="stylesheet" href="./home.css">
-<link rel="stylesheet" href="./home-stories.css">
-<link rel="stylesheet" href="./home-life.css">
-<body>
-<header>
-  <button id="map" title="打开房间地图"><span class="house"></span><span>萌萌的家<strong id="room">客厅</strong></span><em>⌄</em></button>
-  <button id="clock" title="调整时段与天气"></button>
-  <div id="tools">
-    <button id="wishes" title="打开心愿手册 (J)"><i aria-hidden="true">♥</i> 心愿 <span id="wishCount"></span></button>
-    <button id="bag" title="打开背包与星星商店 (B)"><span class="satchel"></span>背包 <span id="wallet"></span></button>
-    <button id="invite" title="选择同行伙伴">邀伙伴</button>
-  </div>
-</header>
-<aside id="homeTools">
-  <button id="daily" title="一起吃饭，睡觉休息"><strong>日常</strong><span><i id="foodBar"></i><i id="energyBar"></i></span></button>
-  <button id="design">装修</button>
-  <button id="album">相册</button>
-  <button id="cinema" title="查看随冒险与心愿收集解锁的动画短片、绘本与家人档案">🎬 影院典藏 <span data-mm-collection-count></span></button>
-</aside>
-<nav id="family" aria-label="切换角色"></nav>
-<div id="thoughts"></div>
-<div id="notice" role="status"></div>
-<div id="actions"></div>
-<div id="stick"><i></i></div>
-<footer>
-  <button id="watch">观察模式</button>
-  <span id="help"><kbd>W A S D</kbd> 移动　点家具互动　拖动旋转　滚轮缩放</span>
-  <button id="reset" title="恢复初始视角">视角复位</button>
-</footer>
-<dialog>
-  <button id="close" aria-label="关闭">×</button>
-  <h2></h2>
-  <div id="choices"></div>
-  <div id="collection"></div>
-  <p id="tips"></p>
-</dialog>
-<dialog id="story" aria-labelledby="storyTitle">
-  <button id="exitStory" aria-label="关闭故事">×</button>
-  <h2 id="storyTitle"></h2>
-  <section id="pages"></section>
-  <div id="answers"></div>
-  <p id="wishStatus" role="status"></p>
-</dialog>
-<div id="inspect" hidden>
-  <strong id="exhibit"></strong>
-  <div><button id="backToBag">返回背包</button><button id="backHome">继续活动</button></div>
-</div>
-<div id="occasion" hidden>
-  <strong id="occasionTitle"></strong>
-  <button id="occasionExit">跳过动画</button>
-</div>
-<script type="module" src="./home.js"></script>
-</body></html>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<title>正在进入萌萌的家…</title>
+<script>location.replace('./index.html'+location.search+location.hash)</script>
+<body style="margin:0;min-height:100dvh;display:grid;place-items:center;background:#fff1cf;color:#59341e;font:700 16px 'Microsoft YaHei',sans-serif">
+  <a href="./index.html" style="color:#147c78">正在进入萌萌的家，如果没有自动跳转请点这里 →</a>
+</body>
+</html>

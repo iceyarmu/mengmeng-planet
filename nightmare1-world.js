@@ -402,10 +402,10 @@ export function buildNightmareGarageWorld(){
     return b
   }
 
-  // ===== Moody Cold-Teal Underground Garage Lighting (Little Nightmares Depth) =====
-  const hemi=new T.HemisphereLight(0x4c82ab,0x172233,1.12)
+  // ===== High-Contrast Little Nightmares Underground Garage Lighting (Deep Shadows + Crisp Warm Accents!) =====
+  const hemi=new T.HemisphereLight(0x3a6a92,0x0c1320,.42)
   scene.add(hemi)
-  const rimDir=new T.DirectionalLight(0x74b8d8,.52)
+  const rimDir=new T.DirectionalLight(0x64a8cc,.30)
   rimDir.position.set(10,18,16)
   scene.add(rimDir)
   const lightningLight=new T.DirectionalLight(0xc2e6ff,0)
@@ -418,7 +418,7 @@ export function buildNightmareGarageWorld(){
   tubeCoords.forEach(([tx,tz],i)=>{
     const mat=new T.MeshBasicMaterial({color:0xaee6f2})
     B(scene,mat,tx,11.6,tz,4.4,.18,.35,0).castShadow=false
-    const pt=new T.PointLight(0x82cce0,30,20,1.5)
+    const pt=new T.PointLight(0x78c4dc,18,18,1.5)
     pt.position.set(tx,10.8,tz);scene.add(pt)
     tubes.push({mat,pt,ph:i*1.9,flicker:i%2===0})
   })
@@ -679,8 +679,8 @@ export function buildNightmareGarageWorld(){
     update(t,dt,st,onThunder,onShutterGrind){
       // Flickering fluorescent tubes
       tubes.forEach(tb=>{
-        const fl=tb.flicker?(sin(t*19+tb.ph)*sin(t*7.3+tb.ph)>.78?.25:1):1
-        tb.pt.intensity=28*fl
+        const fl=tb.flicker?(sin(t*19+tb.ph)*sin(t*7.3+tb.ph)>.78?.22:1):1
+        tb.pt.intensity=18*fl
         tb.mat.color.setHex(fl<.5?0x3a5263:0xaee6f2)
       })
 

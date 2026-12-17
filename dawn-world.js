@@ -297,7 +297,7 @@ export function buildDawnWorld(scene){
     gravCrystals.push({id,x,y,z,toInverted,node})
   }
   addGravCrystal('grav-up',-16.0,1.5,9.2,true)
-  addGravCrystal('grav-down',-16.0,9.8,-3.6,false)
+  addGravCrystal('grav-down',-16.0,9.8,-6.0,false)
 
   // Step-down landing platform on North end of Upside-Down Wing (-16.0, 4.6, -6.8) connecting to Central Bridge!
   B(scene,0x7c68b8,-16.0,2.3,-6.8,6.8,4.6,4.8,.18)

@@ -55,6 +55,25 @@ function cake(plate){
   }
 }
 
+function bearCurry(plate){
+  // Golden amber curry pool filling the plate
+  disc(plate,0xd98722,0,.068,0,.315,.046)
+  // Cute veggies nestled in the curry
+  for(const [x,z,c] of [[-.17,.14,0xee6c2e],[.18,.13,0xee6c2e],[-.21,-.03,0x4ea854],[.21,-.05,0x4ea854],[0,.21,0xffcf5a]]){
+    ball(plate,c,x,.105,z,.055,.042,.055)
+  }
+  // Fluffy white rice sleeping teddy bear head & ears tucked in the curry!
+  const bear=group(plate,0,.115,-.06)
+  ball(bear,0xfffbf0,0,.045,0,.155,.115,.135)
+  for(const s of [-1,1]){
+    ball(bear,0xfffbf0,s*.12,.11,-.07,.055,.045,.055)
+    ball(bear,0x2f1f1c,s*.055,.12,.065,.018,.014,.014)
+  }
+  ball(bear,0x2f1f1c,0,.105,.105,.022,.016,.016)
+  // Cozy curry blanket over bear's tummy
+  ball(plate,0xe39428,0,.105,.12,.22,.075,.14)
+}
+
 function dinnerTable(root){
   const table=group(root,3.4,0,3.1)
   const check=paint(c=>{
@@ -94,7 +113,7 @@ function dinnerTable(root){
     if(!dishes[id]){
       const food=group(service,0,.075,0)
       const portion=group(food)
-      const prepare=[pancakes,noodles,cake][id]
+      const prepare=[pancakes,noodles,cake,bearCurry][id]??pancakes
       prepare(portion)
       places.forEach(([x,z],i)=>{
         const dish=i===0?portion:portion.clone()
@@ -127,19 +146,20 @@ function dinnerTable(root){
 }
 
 function setPlaces(table,actors){
-  const seats=[[-.68,-1.37,.28],[.68,-1.37,-.28],[-2.02,.23,1.12],[2.02,.23,-1.12]]
+  const seats=[[-.96,-1.37,.24],[.96,-1.37,-.24],[-2.02,.23,1.12],[2.02,.23,-1.12],[0,-1.45,0]]
   return actors.map((actor,id)=>{
-    const [x,z,yaw]=seats[id]
+    const [x,z,yaw]=seats[id]??seats[0]
     const cushion=.645+(2.05-actor.height)*.46
-    disc(table,oak,x,cushion*.5,z,.202,cushion)
-    disc(table,mint,x,cushion-.078,z,.415,.16)
+    const stool=group(table,x,0,z)
+    disc(stool,oak,0,cushion*.5,0,.202,cushion)
+    disc(stool,mint,0,cushion-.078,0,.415,.16)
     const spoon=group(actor.arms[1],0,-.54,0)
     box(spoon,oak,0,-.066,0,.046,.273,.046)
     ball(spoon,cream,0,-.254,0,.096,.1,.04)
     const bite=ball(spoon,gold,0,-.253,-.045,.081,.081,.063)
     spoon.visible=false
     const position=new T.Vector3(x+3.4,cushion,z+13.1)
-    return {actor,position,yaw,spoon,bite}
+    return {actor,stool,position,yaw,spoon,bite}
   })
 }
 
@@ -170,11 +190,11 @@ export function createFamilyTime(world,actors){
     player=actors[playerIndex]
     elapsed=0
     original=actors.map(({root})=>({position:root.position.clone(),yaw:root.rotation.y,visible:root.visible}))
-    for(const actor of actors)actor.root.visible=kind==='meal'||actor===player
+    for(const actor of actors)actor.root.visible=(kind==='meal'&&!actor.locked)||actor===player
     if(kind==='meal'){
-      // Put the breakfast table and its two stools away to make space for four diners.
+      // Put the breakfast table, stools, and placed kitchen items away to make space for diners.
       for(const obj of kitchen.children){
-        if(obj.visible&&obj.position.x>0&&obj.position.z>1&&obj!==dining?.table){
+        if(obj.visible&&obj.position.z>.2&&obj!==dining?.table){
           hidden.push(obj)
           obj.visible=false
         }
@@ -183,11 +203,14 @@ export function createFamilyTime(world,actors){
       seats??=setPlaces(dining.table,actors)
       dining.table.visible=true
       dining.setRecipe(recipe)
-      for(const {actor,position,yaw,spoon,bite} of seats){
+      for(const {actor,stool,position,yaw,spoon,bite} of seats){
+        const present=!actor.locked
+        stool.visible=present
+        spoon.visible=present
+        if(!present)continue
         actor.root.position.copy(position)
         actor.root.rotation.y=yaw
-        spoon.visible=true
-        bite.material=recipe===0?goldBite:redBite
+        bite.material=(recipe===0||recipe===3)?goldBite:redBite
       }
     }
     tick(0)
@@ -197,6 +220,7 @@ export function createFamilyTime(world,actors){
   function eat(dt){
     dining.floatSteam(elapsed,recipe===2)
     for(const [i,{actor,bite}] of seats.entries()){
+      if(actor.locked)continue
       const phase=(elapsed+i*.41)%2.3
       const lift=smoothstep(phase,.28,.98)*(1-smoothstep(phase,1.23,1.89))
       actor.animate(elapsed,dt,'sit')
@@ -213,6 +237,7 @@ export function createFamilyTime(world,actors){
     const stand=smoothstep(elapsed,2.17,2.93)
     const stretch=smoothstep(elapsed,2.63,3.42)*(1-smoothstep(elapsed,4.01,4.69))
     player.root.position.set(9.52,.92,-2.66)
+    player.root.rotation.y=0
     player.animate(elapsed,dt,'idle')
     player.rig.rotation.x=-PI/2*(1-rise)
     player.rig.position.set(0,lerp(.45,-.209,rise)+stand*.209,(1-rise)*.94)

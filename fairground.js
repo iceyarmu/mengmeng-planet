@@ -32,48 +32,57 @@ function button(parent,color,x,y,z,r){
 function garden(world){
   const lawn=disc(world,0x91d66e,0,-.25,0,29,.5)
   lawn.castShadow=false
-  disc(world,0x64c6d9,0,-.98,0,85,1)
+  const sea=disc(world,0x64c6d9,0,-.98,0,85,1)
+  sea.castShadow=false
   const path=0xffd797
-  disc(world,path,0,.009,1,4.4,.03)
+  disc(world,path,0,.009,1,4.4,.03).castShadow=false
   for(let i=0;i<8;i++){
     const branch=group(world)
     branch.rotation.y=tau*i/8
-    box(branch,path,0,.007,8,2.7,.024,15,0)
+    box(branch,path,0,.007,8,2.7,.024,15,0).castShadow=false
   }
   for(const r of [10.3,13.6,16.6,17.7]){
     ring(world,r<15?cream:ink,0,.07,0,r,.083).rotation.x=Math.PI/2
   }
   const road=shape(world,new T.RingGeometry(10.3,13.6,100),0x7888a4,0,.044,0)
   road.rotation.x=-Math.PI/2
+  road.castShadow=false
   for(let i=0;i<108;i++){
     const a=tau*i/108
     const rail=group(world)
     rail.rotation.y=a
-    box(rail,wood,0,.035,17.15,.32,.095,1.7,0)
-    if(i%2===0)box(rail,cream,0,.065,12,.72,.025,.12,0)
+    box(rail,wood,0,.035,17.15,.32,.095,1.7,0).castShadow=false
+    if(i%2===0)box(rail,cream,0,.065,12,.72,.025,.12,0).castShadow=false
   }
+  const trees=[]
   for(let i=0;i<50;i++){
     const a=tau*i/50
     const x=Math.cos(a),z=Math.sin(a)
     const hill=0x67b88b
-    puff(world,i%2?hill:0x90d99a,x*40,-1,z*40,6,5+3*Math.sin(i*8),6)
+    puff(world,i%2?hill:0x90d99a,x*40,-1,z*40,6,5+3*Math.sin(i*8),6).castShadow=false
     if(i%3===0){
-      for(let k=-1;k<=1;k++)puff(world,0xfff9ed,x*44+k*2,10+4*Math.cos(i*3),z*44,3,k===0?2:1,2)
+      for(let k=-1;k<=1;k++)puff(world,0xfff9ed,x*44+k*2,10+4*Math.cos(i*3),z*44,3,k===0?2:1,2).castShadow=false
     }
-    const tree=group(world,x*(23+i%3),0,z*(23+i%3))
-    tree.scale.setScalar(.8+.38*Math.cos(i*4))
+    const tx=x*(23+i%3),tz=z*(23+i%3)
+    const s=.8+.38*Math.cos(i*4)
+    trees.push([tx,tz,.58*s+.22])
+    const tree=group(world,tx,0,tz)
+    tree.scale.setScalar(s)
     disc(tree,wood,0,1,0,.28,2)
     puff(tree,i%2?0x33ac77:0x67c348,0,2.8,0,1.44,2.1,1.44)
     for(let j=0;j<3;j++)puff(tree,gold,Math.cos(j*2)*1.22,2.8+j*.29,Math.sin(j*2)*1.22,.19)
   }
+  const flowerSpots=[]
   for(let i=0;i<80;i++){
     const a=i*2.4, r=i%3===0?14.8:5.7+i%5
     const x=r*Math.sin(a),z=r*Math.cos(a)
     if(Math.min(Math.abs(x),Math.abs(z),Math.abs(Math.abs(x)-Math.abs(z))*.7)<1.65)continue
+    flowerSpots.push([x,z])
     const flowers=group(world,x,.09,z)
-    for(let j=0;j<5;j++)puff(flowers,i%2?cream:pink,.14*Math.sin(j*tau/5),.08,.14*Math.cos(j*tau/5),.107)
-    puff(flowers,gold,0,.135,0,.115)
+    for(let j=0;j<5;j++)puff(flowers,i%2?cream:pink,.14*Math.sin(j*tau/5),.08,.14*Math.cos(j*tau/5),.107).castShadow=false
+    puff(flowers,gold,0,.135,0,.115).castShadow=false
   }
+  return {trees,flowerSpots}
 }
 
 // Group repeated tree, flower and track pieces into shared GPU draws.
@@ -85,7 +94,7 @@ function batchScenery(root){
     const geo=mesh.geometry
     const key=geo===sphere?'puff':JSON.stringify(geo.parameters)
     if(!key)return
-    const id=geo.type+mesh.material.id+key
+    const id=geo.type+mesh.material.id+(mesh.castShadow?'c':'n')+key
     if(!batches.has(id))batches.set(id,[])
     batches.get(id).push(mesh)
   })
@@ -93,7 +102,8 @@ function batchScenery(root){
     if(parts.length<5)continue
     const first=parts[0]
     const batch=new T.InstancedMesh(first.geometry,first.material,parts.length)
-    batch.castShadow=batch.receiveShadow=true
+    batch.castShadow=first.castShadow
+    batch.receiveShadow=first.receiveShadow
     parts.forEach((part,i)=>{
       batch.setMatrixAt(i,part.matrixWorld)
       part.removeFromParent()
@@ -126,12 +136,27 @@ function wheel(world){
     button(seat,gold,0,-.35,.64,.16)
     cabins.push(seat)
   }
+  const wheelLights=[]
+  for(let i=0;i<20;i++){
+    const a=tau*i/20
+    const bulbMat=new T.MeshStandardMaterial({color:0xfff4bd,emissive:palette[i%5],emissiveIntensity:.45})
+    const bulb=new T.Mesh(sphere,bulbMat)
+    bulb.position.set(Math.cos(a)*4.5,Math.sin(a)*4.5,.18)
+    bulb.scale.setScalar(.13)
+    spin.add(bulb)
+    wheelLights.push(bulbMat)
+  }
+  let wheelSparkle=0
   button(spin,teal,0,0,.23,1.03)
   button(spin,cream,0,0,.33,.78)
   button(spin,gold,0,0,.43,.57)
-  return {cabins,update(t){
+  return {cabins,sparkle(){wheelSparkle=1.5},update(t){
     spin.rotation.z=t*.48
     cabins.forEach((seat,i)=>seat.rotation.z=-spin.rotation.z-tau*i/10)
+    if(wheelSparkle>0)wheelSparkle=Math.max(0,wheelSparkle-.015)
+    wheelLights.forEach((m,i)=>{
+      m.emissiveIntensity=.35+wheelSparkle*(1.1+.7*Math.sin(t*14+i))+.25*Math.sin(t*3+i)
+    })
   }}
 }
 function carousel(world){
@@ -165,9 +190,14 @@ function carousel(world){
     }
     ponies.push(pony)
   }
-  return {ponies,update(t){
-    spin.rotation.y=t*.85
-    ponies.forEach((p,i)=>p.position.y=1.18+.23*Math.sin(t*3+i))
+  let carouselBoost=0,carouselAngle=0,lastCarouselT=0
+  return {ponies,boost(){carouselBoost=1.5},update(t){
+    const dt=lastCarouselT?Math.min(.05,Math.max(0,t-lastCarouselT)):0
+    lastCarouselT=t
+    if(carouselBoost>0)carouselBoost=Math.max(0,carouselBoost-dt*.45)
+    carouselAngle+=dt*(.85+carouselBoost*1.15)
+    spin.rotation.y=carouselAngle
+    ponies.forEach((p,i)=>p.position.y=1.18+(.23+carouselBoost*.12)*Math.sin(t*(3+carouselBoost*2)+i))
   }}
 }
 function wheels(node){
@@ -192,8 +222,14 @@ function playground(world){
   block(0,-9,3.1,1.67,4.25,red)
   for(let i=-1;i<=1;i++)box(world,cream,i,4.45,-9,.51,.46,1.64)
   disc(world,cream,0,5.5,-9,.05,2.8)
-  box(world,gold,.59,6.55,-9,1.19,.66,.1)
-  for(let i=1;i<=4;i++)block((i%2-.5)*1.6,-3.55-i,2,1,.85*i,palette[i])
+  const castleFlag=box(world,gold,.59,6.55,-9,1.19,.66,.1)
+  const stepBlocks=[]
+  for(let i=1;i<=4;i++){
+    const bx=(i%2-.5)*1.6,bz=-3.55-i,bh=.85*i
+    const mesh=box(world,palette[i],bx,bh/2,bz,2,bh,1,.15)
+    platforms.push({x:bx,z:bz,w:2,d:1,h:bh})
+    stepBlocks.push({mesh,x:bx,z:bz,baseY:bh/2,h:bh,bounce:0,idx:i-1})
+  }
 
   const slide=group(world,-7,0,2.4)
   block(-7,2.4,2,1.9,3.8,teal)
@@ -215,6 +251,11 @@ function playground(world){
     const a=i*tau/10
     puff(balloon,i%2?cream:red,.86*Math.sin(a),4.93,.86*Math.cos(a),.67,1.87,.67)
   }
+  const flameMat=new T.MeshBasicMaterial({color:0xffad33,transparent:true,opacity:.95})
+  const balloonFlame=new T.Mesh(new T.ConeGeometry(.38,.95,12),flameMat)
+  balloonFlame.position.set(0,2.85,0)
+  balloonFlame.visible=false
+  balloon.add(balloonFlame)
   box(balloon,wood,0,.49,0,1.62,.89,1.53,.14)
   box(balloon,gold,0,.96,0,1.72,.18,1.63)
   for(const s of [-1,1])disc(balloon,cream,s*.71,2.3,0,.044,2.8)
@@ -226,7 +267,7 @@ function playground(world){
   puff(boat,cream,.74,.65,0,.47)
   puff(boat,red,1.14,.62,0,.28,.1,.29)
   for(const s of [-1,1])puff(boat,ink,.88,.77,.41*s,.073)
-  return {platforms,balloon,boat}
+  return {platforms,balloon,balloonFlame,boat,lake,trampolineMat:mat,stepBlocks,castleFlag}
 }
 export function pawMarker(world,x,z){
   const badge=group(world,x,0,z)
@@ -240,19 +281,28 @@ export function pawMarker(world,x,z){
   return badge
 }
 export function fairground(world){
-  garden(world)
+  const {trees,flowerSpots}=garden(world)
   batchScenery(world)
   const ferris=wheel(world)
   const roundabout=carousel(world)
   const toys=playground(world)
   const transport=vehicles(world)
-  return {...toys,...transport,cabins:ferris.cabins,ponies:roundabout.ponies,
+  let boatManual=false
+  return {...toys,...transport,trees,flowerSpots,cabins:ferris.cabins,ponies:roundabout.ponies,
+    sparkleWheel:ferris.sparkle,
+    boostCarousel:roundabout.boost,
+    setBoatManual(on){boatManual=!!on},
     update(t){
       ferris.update(t)
       roundabout.update(t)
       transport.update(t)
-      toys.boat.position.set(2.25*Math.sin(t),.23+.09*Math.cos(4*t),2.25*Math.cos(t))
-      toys.boat.rotation.y=t
+      toys.castleFlag.rotation.y=Math.sin(t*3.2)*.14
+      if(!boatManual){
+        toys.boat.position.set(2.25*Math.sin(t),.23+.09*Math.cos(4*t),2.25*Math.cos(t))
+        toys.boat.rotation.y=t
+      }else{
+        toys.boat.position.y=.23+.08*Math.cos(5*t)
+      }
     }
   }
 }

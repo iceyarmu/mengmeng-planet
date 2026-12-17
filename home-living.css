@@ -1,0 +1,101 @@
+#livingLayer{
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  z-index:2;
+  overflow:hidden;
+}
+body:is(.telling,.viewing,.editing,.family-time,.photo-mode) #livingLayer{
+  display:none;
+}
+.mm-bubble{
+  position:fixed;
+  left:0;
+  top:0;
+  transform:translate(-50%,-100%) scale(.82);
+  opacity:0;
+  max-width:min(240px,62vw);
+  padding:7px 12px 8px;
+  border-radius:18px;
+  background:rgba(255,250,235,.95);
+  color:#52301d;
+  border:2px solid #fffdf5;
+  box-shadow:0 3px 0 rgba(168,101,56,.26),0 8px 20px rgba(74,39,24,.18);
+  font:600 12.5px/1.45 "Microsoft YaHei",sans-serif;
+  text-align:left;
+  white-space:normal;
+  word-break:break-word;
+  transition:opacity .26s ease,transform .28s cubic-bezier(.22,1.35,.36,1);
+  will-change:left,top,transform,opacity;
+}
+.mm-bubble.show{
+  opacity:1;
+  transform:translate(-50%,-100%) scale(1);
+}
+.mm-bubble:after{
+  content:"";
+  position:absolute;
+  left:50%;
+  bottom:-7px;
+  translate:-50% 0;
+  border:6px solid transparent;
+  border-top:7px solid rgba(255,250,235,.96);
+  border-bottom:none;
+}
+.mm-bubble.thought{
+  background:rgba(255,253,246,.88);
+  border-style:dashed;
+  border-color:#ebd6b5;
+  color:#6c4c3a;
+  font-size:12px;
+  padding:6px 11px;
+}
+.mm-bubble.thought:after{
+  width:7px;
+  height:7px;
+  border:none;
+  border-radius:50%;
+  background:rgba(255,253,246,.92);
+  bottom:-10px;
+  box-shadow:0 6px 0 -1.5px rgba(255,253,246,.85);
+}
+.mm-bubble-head{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  margin-right:4px;
+  font-weight:800;
+  font-size:11.5px;
+  color:#8f4d28;
+}
+.mm-bubble-dot{
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  display:inline-block;
+  flex-shrink:0;
+}
+.mm-fx{
+  position:fixed;
+  left:0;
+  top:0;
+  transform:translate(-50%,-50%);
+  font-size:20px;
+  font-weight:900;
+  line-height:1;
+  color:#e84b60;
+  text-shadow:0 2px 0 #fffdf5,0 3px 8px rgba(84,38,18,.28);
+  pointer-events:none;
+  will-change:left,top,transform,opacity;
+}
+.mm-fx.music{color:#15948d}
+.mm-fx.spark{color:#e69b18}
+.mm-fx.sleep{color:#6a7fd4}
+@media(max-width:760px),(pointer:coarse){
+  .mm-bubble{
+    max-width:min(200px,58vw);
+    font-size:11.5px;
+    padding:6px 10px;
+  }
+  .mm-fx{font-size:16px}
+}

@@ -4,6 +4,7 @@ import {travelActor} from './travel-actors.js'
 import {buildBlanketWorld} from './blanket-world.js'
 import {createBlanketSound} from './blanket-sound.js'
 import {rememberMoment} from './memories.js'
+import {getMuted,setMuted} from './world-save.js'
 import plushUrl from './plush.jpg'
 import {upgradeScene,enhanceChapterIntro,createStoryCard,MEDIA} from './cinema.js'
 
@@ -16,7 +17,7 @@ const {clamp,lerp,damp,smoothstep}=T.MathUtils
 // ===== Renderer & Scene =====
 const scene=new T.Scene()
 const camera=new T.PerspectiveCamera(54,1,.08,130)
-const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
+const renderer=new T.WebGLRenderer({antialias:true})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 upgradeScene(renderer,scene,{exposure:1.06,envIntensity:.34})
@@ -296,8 +297,10 @@ function openMap(){
 }
 $('help').onclick=openMap
 
+sound.setMuted(getMuted());$('mute').textContent=sound.muted?'🔇':'🔊'
 $('mute').onclick=()=>{
   sound.setMuted(!sound.muted)
+  setMuted(sound.muted)
   $('mute').textContent=sound.muted?'🔇':'🔊'
 }
 
@@ -529,7 +532,7 @@ function showEndingModal(){
       $('hud').hidden=false
       updateHud()
     }],
-    ['回萌萌的家',()=>location.href='./home.html'],
+    ['回萌萌的家',()=>location.href='./index.html'],
     ['重玩第一章',()=>location.href='./adventure.html'],
     ['再玩一次',resetChapter]
   ],{img:MEDIA.chapters[1].img,caption:MEDIA.chapters[1].caption})
@@ -557,6 +560,7 @@ function checkInteractions(){
       persist()
       sound.fanfare()
       burst(V(-3.2,3.6,-18.2),24,6)
+      renderer.render(scene,camera)
       rememberMoment('blanket-photo','被窝里的枕头大战合影',canvas)
       popup('♥ 遗落的枕头大战合影','照片背面写着：\n「那天晚上棉花飞得满屋都是，\n宝宝熊笑得滚进了被窝里。」\n\n（已收录进萌萌的家 · 成长相册）',[['收好照片',null,true]])
       updateHud()
@@ -897,7 +901,6 @@ function stepPhysics(dt,bedInfo){
   if(wearingSlipper){
     world.slipper.position.set(p.x,p.y,p.z)
     world.slipper.rotation.y=bear.root.rotation.y
-    p.y+=.22
   }
 
   // Electronic Scale Easter Egg check
@@ -974,6 +977,7 @@ function stepPhysics(dt,bedInfo){
     else if(musicPlaying&&near2d(3.8,15.2,3.4)&&horizSpeed<.3)action='wave'
     else if(idleTime>7.5)action='sit'
     bear.animate(time,dt,horizSpeed>.25,!ground,dizzy>0,action,{speed:horizSpeed,idle:idleTime})
+    if(wearingSlipper)bear.pivot.position.y+=.22
     if(wearingSlipper&&horizSpeed>.2){
       bear.pivot.rotation.z=sin(time*10)*.22
     }else if(musicPlaying&&near2d(3.8,15.2,3.4)&&horizSpeed<.3){

@@ -1,5 +1,5 @@
 // Keep the album separate from the small, synchronous world profile.
-export const photoLimit=80
+export const photoLimit=128
 export const personalLimit=48
 const pending=new Map()
 function openDatabase(){
@@ -66,8 +66,11 @@ async function savePhoto(id,title,source,taken){
     keys.onsuccess=()=>{
       const list=keys.result
       if(list.includes(id))return done('duplicate')
-      if(list.length>=photoLimit)return done('full')
-      if(id.startsWith('snap-')&&list.filter(key=>key.startsWith('snap-')).length>=personalLimit)return done('full')
+      if(id.startsWith('snap-')){
+        if(list.filter(key=>key.startsWith('snap-')).length>=personalLimit)return done('full')
+      }else if(list.length>=photoLimit){
+        return done('full')
+      }
       store.add({id,title,taken,image,thumb,favorite:false})
       done('saved')
     }

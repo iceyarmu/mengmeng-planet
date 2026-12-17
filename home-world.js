@@ -171,9 +171,17 @@ export function buildHome(scene){
     function register(id,target,label,pose){
       const [ax,az]=target.approach
       const item=solid.find(b=>Math.abs(b.x-x-target.x)<b.hw&&Math.abs(b.z-z-target.z)<b.hd)
+      const slots=target.slots?target.slots.map(s=>({
+        x:x+s.x,y:s.y||0,z:z+s.z,yaw:s.yaw||0,
+        approach:new T.Vector3(x+s.approach[0],0,z+s.approach[1])
+      })):null
+      const lounge=target.lounge?{
+        x:x+target.lounge.x,y:target.lounge.y||0,z:z+target.lounge.z,yaw:target.lounge.yaw||0,
+        approach:new T.Vector3(x+target.lounge.approach[0],0,z+target.lounge.approach[1])
+      }:null
       places[id]={id,label,pose,room,x:x+target.x,z:z+target.z,y:target.y||0,
         bounds:item??{x:x+target.x,z:z+target.z,hw:1.25,hd:.5},
-        yaw:target.yaw||0,approach:new T.Vector3(x+ax,0,z+az)}
+        yaw:target.yaw||0,approach:new T.Vector3(x+ax,0,z+az),slots,lounge}
     }
     function block(dx,dz,w,d){
       solid.push({x:x+dx,z:z+dz,hw:w/2,hd:d/2})
@@ -189,8 +197,16 @@ export function buildHome(scene){
       const {bed}=furnishBedroom(root,block)
       register('bed',bed,'上床睡觉','sleep')
     }
-    if(i===2)register('stove',furnishKitchen(root,block),'做饭','cook')
-    if(i===3)register('desk',furnishStudy(root,block),'读书','read')
+    if(i===2){
+      const {stove,dining}=furnishKitchen(root,block)
+      register('stove',stove,'掌勺做饭','cook')
+      register('dining',dining,'坐早餐桌','sit')
+    }
+    if(i===3){
+      const {desk,nook}=furnishStudy(root,block)
+      register('desk',desk,'读书','read')
+      register('nook',nook,'躺阅读角','lounge')
+    }
     function addWall(axis,fixed,opening){
       const across=axis==='z'
       const side=fixed<room[axis]?1:-1

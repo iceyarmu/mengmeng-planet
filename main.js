@@ -2,9 +2,10 @@ import * as T from 'three'
 import {cookie,disc,box,ball,group,paint} from './art.js'
 import {room} from './room.js'
 import {travelActor,travelParty} from './travel-actors.js'
-import {balance,readSave,saveStars} from './world-save.js'
+import {balance,readSave,saveStars,recordTrip,getMuted,setMuted} from './world-save.js'
+import {createStoryBgm} from './story-bgm.js'
 import {rememberMoment} from './memories.js'
-import {upgradeScene,mountFloatingCinemaBar,MEDIA,createStoryCard,syncCollectionBadges} from './cinema.js'
+import {upgradeScene,mountFloatingCinemaBar,MEDIA,createStoryCard,syncCollectionBadges,isCinemaOverlayOpen} from './cinema.js'
 
 const renderer=new T.WebGLRenderer({antialias:true})
 renderer.shadowMap.enabled=true
@@ -257,7 +258,8 @@ function start(n){
   ui('#total').textContent=level.cookies.length
   ui('#bonus').textContent='☆'
   ui('#hint').textContent=level.hint+' · '+challenge()
-  ui('#attempt').hidden=!(stage||level.lava)
+  ui('#attempt').hidden=false
+  ui('#lives').hidden=!(stage||level.lava)
   updateAttempt()
   dialog.close()
   keys.clear()
@@ -288,7 +290,7 @@ function modal(title,description,label,action){
   ui('#resume').textContent=label
   ui('#resume').onclick=action
   const lamp=readSave().wishes.lamp==='active'
-  ui('#shop').href=lamp?'./home.html#lamp':'./home.html#shop'
+  ui('#shop').href=lamp?'./index.html#lamp':'./index.html#shop'
   ui('#shop').textContent=lamp?'回家陪宝宝熊点夜灯':'回家用星星买家具'
   if(!dialog.open)dialog.showModal()
   ui('#resume').focus()
@@ -307,6 +309,7 @@ function finish(){
   const firstClear=!best[index]
   best[index]=Math.max(best[index],stars)
   if(saveStars(best)){
+    recordTrip('room',level.name+'过关')
     summary+='\n'+(gained?'新得 '+gained+' ★':'已保留最高星数')+' · 可用 '+balance(readSave())+' ★'
     syncCollectionBadges()
   }else summary+='\n当前浏览器仅能临时保存进度'
@@ -367,13 +370,28 @@ ui('#map').onclick=showMap
 ui('#again').onclick=ui('#reset').onclick=()=>start(index)
 ui('#pause').onclick=pause
 dialog.oncancel=e=>{if(won||falls>=3)e.preventDefault()}
+const roomBgm=createStoryBgm('room',{volume:.26})
+function syncMute(){
+  const m=getMuted()
+  roomBgm.setMuted(m)
+  const b=ui('#mute')
+  if(b)b.textContent=m?'🔇':'🔊'
+}
+syncMute()
+ui('#mute')?.addEventListener('click',()=>{
+  const next=!getMuted()
+  setMuted(next)
+  syncMute()
+  if(!next)roomBgm.start()
+})
 let audio
 function unlock(){
-  audio??=new AudioContext()
-  if(audio.state==='suspended')audio.resume()
+  const AC=window.AudioContext||window.webkitAudioContext
+  if(AC){audio??=new AC();if(audio.state==='suspended')audio.resume().catch(()=>{})}
+  if(!getMuted())roomBgm.start()
 }
 function chime(freq,ratio=1.5){
-  if(!audio)return
+  if(!audio||getMuted())return
   const osc=audio.createOscillator()
   const amp=audio.createGain()
   osc.connect(amp).connect(audio.destination)
@@ -385,7 +403,7 @@ function chime(freq,ratio=1.5){
   osc.stop(audio.currentTime+.3)
 }
 addEventListener('keydown',e=>{
-  if(dialog.open)return
+  if(dialog.open||isCinemaOverlayOpen())return
   if(e.code==='Space')e.preventDefault()
   if(e.repeat)return
   unlock()
@@ -396,11 +414,20 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>keys.delete(e.code))
 addEventListener('blur',()=>{keys.clear();stopStick()})
 addEventListener('pointerdown',unlock)
-canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId)
+let camId=null,camX=0,camY=0
+canvas.onpointerdown=e=>{
+  if(camId!==null)return
+  camId=e.pointerId;camX=e.clientX;camY=e.clientY
+  canvas.setPointerCapture(e.pointerId)
+}
 canvas.onpointermove=e=>{
-  if(!canvas.hasPointerCapture(e.pointerId))return
-  yaw=clamp(yaw-e.movementX*.006,-.85,.85)
-  pitch=clamp(pitch+e.movementY*.005,.29,1.23)
+  if(e.pointerId!==camId)return
+  yaw=clamp(yaw-(e.clientX-camX)*.006,-.85,.85)
+  pitch=clamp(pitch+(e.clientY-camY)*.005,.29,1.23)
+  camX=e.clientX;camY=e.clientY
+}
+canvas.onpointerup=canvas.onpointercancel=e=>{
+  if(e.pointerId===camId)camId=null
 }
 canvas.onwheel=e=>zoom=clamp(zoom+e.deltaY*.006,5,14)
 ui('#jump').onpointerdown=()=>buffer=.16
@@ -466,7 +493,7 @@ function step(dt){
   shield=Math.max(0,shield-dt)
   if(buffer>0 && (grace>0||airJump)){
     const second=grace<=0
-    const spring=!second && platforms.some(p=>p.type==='spring'&&covers(p,pos.x,pos.z)&&pos.y===p.h)
+    const spring=!second && platforms.some(p=>p.type==='spring'&&covers(p,pos.x,pos.z)&&Math.abs(pos.y-p.h)<=.25)
     vy=spring?12.6:7.65
     airJump=!!stage?.goal&&!second
     if(second||spring)burst(pos)
@@ -572,13 +599,17 @@ function step(dt){
 const latest=best.findLastIndex(Boolean)
 const next=latest>=0&&latest+1<levels.length?latest+1:best.findIndex(value=>!value)
 start(next<0 ? levels.length-1 : next)
+if(location.hash==='#lamp'){
+  ui('#hint').textContent='★ 为宝宝熊赢 1 颗星星，就能回萌萌的家点亮星星夜灯啦 ♥'
+  history.replaceState(null,'',location.pathname+location.search)
+}
 const target=new T.Vector3()
 let last=performance.now()
 function frame(now){
   let dt=Math.min(.1,(now-last)/1000)
   last=now
-  if(!dialog.open){
-    while(dt>0 && !dialog.open){
+  if(!dialog.open&&!isCinemaOverlayOpen()){
+    while(dt>0 && !dialog.open && !isCinemaOverlayOpen()){
       const slice=Math.min(dt,1/100)
       step(slice)
       dt-=slice

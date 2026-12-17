@@ -3,15 +3,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>？？？ · 未知梦境</title>
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <style>
-*{box-sizing:border-box;touch-action:none;user-select:none}
+*{box-sizing:border-box;user-select:none}
 body{margin:0;background:#03060c;color:#eef4ff;font:600 15px/1.6 system-ui,"Microsoft YaHei",sans-serif;overflow:hidden}
 canvas{display:block;cursor:crosshair}
 button,a,.pill,#line,#stealthPill{
-  color:inherit;background:#0b1322e0;border:1px solid #96c8e03d;
+  color:inherit;background:#09111fee;border:1px solid #96c8e044;
   border-radius:22px;padding:7px 14px;font:inherit;text-decoration:none;
-  cursor:pointer;backdrop-filter:blur(10px);box-shadow:0 4px 18px #02040ab8;
+  cursor:pointer;box-shadow:0 4px 18px #02040ab8;
 }
 button:hover,a:hover,.gold,#use{background:#ffd782;color:#1b1526;border-color:#fff2cc}
 header,footer,#intro,#cinemaOverlay,#line,#use,#pad,#moves,#stealthPill,#staminaBar,#dangerFx,#caughtFx,#roomBanner{position:fixed}
@@ -175,7 +175,7 @@ dialog.end-modal p{margin:6px 0 12px;font-size:14px;color:#ddeaff;font-weight:50
       <div class="intro-copy">
         <p>逃出梦中车库后，外面根本不是北京，而是白天路过悉尼港时在车窗外瞥见过的月亮公园。梦境把它扭曲成了<strong>遗忘玩具屋</strong>——黑暗里扑来的旧木偶，正是布布心底最深的恐惧：<strong>「如果家人再也不回来，我也会变成被遗忘在异乡的发条木偶吗？」</strong></p>
         <div class="mech-row">
-          <div class="mech-box"><strong>🔦 360° 手电定格木偶（鼠标瞄准 + F/左键）</strong>木偶在黑暗中会咔哒逼近！<strong>用暖光手电照住它们就会瞬间僵直</strong>，倒退照光边解机关！</div>
+          <div class="mech-box"><strong>🔦 360° 手电定格木偶（鼠标指/点照光 · F 开关）</strong>木偶在黑暗中会咔哒逼近！<strong>把鼠标指在它们身上即可瞬间定格（亮金光）</strong>，倒退照光边解机关！</div>
           <div class="mech-box"><strong>📦 2.5D 立体攀爬 &amp; 物理陷阱（5 间递进屋）</strong>推箱爬售票亭、二楼铁笼抓木偶、转盘旋转木马躲红光、终章连续滑铲逃生！</div>
           <div class="mech-box"><strong>🕯️ 真实原子化存档（死后重置本房间）</strong>跨过每扇大门自动存档；房间内失手则本屋全部机关与木偶重置，绝不靠送命混关！</div>
         </div>
@@ -185,14 +185,14 @@ dialog.end-modal p{margin:6px 0 12px;font-size:14px;color:#ddeaff;font-weight:50
       <button class="gold" id="start">🎬 播放序幕短片并进入月亮公园</button>
       <button id="startDirect">直接踏上雾夜码头</button>
       <a href="./nightmare1.html">回前传第一章</a>
-      <a href="./home.html">回萌萌的家</a>
+      <a href="./index.html">回萌萌的家</a>
     </div>
   </div>
 </div>
 
 <!-- Full-Screen ComfyUI MiniMax H3 FL2VA Opening Cutscene Video -->
 <div hidden id="cinemaOverlay">
-  <video id="cinemaVideo" playsinline preload="auto" src="./nightmare2-intro.mp4"></video>
+  <video id="cinemaVideo" playsinline preload="none" src="./nightmare2-intro.mp4"></video>
   <div class="cinema-bar">
     <div class="cinema-sub">🎬 悉尼月亮公园 · 序幕短片播放中（承接第一章结局 · 原生配音与木偶咔哒声）</div>
     <button class="gold" id="skipVideo">跳过影片 ⏭</button>
@@ -210,12 +210,12 @@ dialog.end-modal p{margin:6px 0 12px;font-size:14px;color:#ddeaff;font-weight:50
     <button id="voiceBtn" title="开关中文语音朗读">🗣️ 语音开</button>
     <button id="mute" title="开关音效与配乐">🔊</button>
     <button id="resetRoom" title="重置当前房间">↻ 重试本屋</button>
-    <a href="./home.html">回家</a>
+    <a href="./index.html">回家</a>
   </header>
-  <div hidden id="stealthPill">🔦 移动鼠标 360° 瞄准手电 · 按 F 或左键开关</div>
+  <div hidden id="stealthPill">🔦 移动或点击鼠标 360° 瞄准手电 · 按 F 开关</div>
   <div hidden id="staminaBar"><i></i></div>
   <footer>
-    <kbd>W A S D</kbd> 移动 · <strong>鼠标</strong> 360° 瞄准手电 · <kbd>F</kbd> / <strong>左键</strong> 暖光手电（照住木偶定格！）· <kbd>Shift</kbd> 冲刺 · <kbd>C</kbd>/<kbd>Ctrl</kbd> 蹲伏/滑铲 · <kbd>空格</kbd> 跳 · <kbd>E</kbd> 互动
+    <kbd>W A S D</kbd> 移动 · <strong>鼠标</strong> 360° 瞄准手电（指住木偶立刻定格！）· <kbd>F</kbd> 开关手电 · <kbd>Shift</kbd> 冲刺 · <kbd>C</kbd>/<kbd>Ctrl</kbd> 蹲伏/滑铲 · <kbd>空格</kbd> 跳 · <kbd>E</kbd> 互动
   </footer>
   <div id="pad"><i></i></div>
   <div id="moves">
