@@ -56,7 +56,9 @@ const VENDING_DRINKS = [
 export function createParkInteract({
   scene, world, park, bear, friends, floor, blockedWalk,
   sound, parkSound, say, travelLiving, playerIndex, triggerConfetti,
-  onOpenGuide, registerNeon, onRideSpecial
+  onOpenGuide, registerNeon, onRideSpecial,
+  fireworks = null, beach = null, buggy = null, aquarium = null,
+  onEnterAquarium = null, onSitBeachSpot = null, onMountBuggy = null
 }) {
   const root = group(scene)
   const solidCircles = [] // [x, z, r] exported for clean walk/car blocking
@@ -527,8 +529,26 @@ export function createParkInteract({
     { id: 'balloonCart', x: spBal.x, z: spBal.z, y: 0, r: 3.2, prompt: '牵一只七彩悬浮气球 🎈' },
     { id: 'flowerBench', x: spFlower.x, z: spFlower.z, y: 0, r: 2.8, prompt: '编戴游乐场鲜花环 🌸' },
     { id: 'musicBox', x: spMusic.x, z: spMusic.z, y: 0, r: 2.8, prompt: '摇响游乐场八音盒 🎵' },
-    { id: 'cannon', x: spCan.x, z: spCan.z, y: spCan.y, r: 3.0, prompt: '发射糖果城堡礼花大炮 🎆' },
-    { id: 'guideKiosk', x: PLAZA_SPOTS.guideKiosk.x, z: PLAZA_SPOTS.guideKiosk.z, y: 0, r: 3.0, prompt: '打开全园导览与快捷传送 🗺️' },
+    { id: 'cannon', x: spCan.x, z: spCan.z, y: spCan.y, r: 3.0, prompt: '启动糖果城堡迪士尼烟花大秀 🎆' },
+    { id: 'guideKiosk', x: PLAZA_SPOTS.guideKiosk.x, z: PLAZA_SPOTS.guideKiosk.z, y: 0, r: 3.0, prompt: '打开全园导览与路线导航 🗺️' },
+    ...(fireworks ? [{
+      id: 'fireworkConsole',
+      x: fireworks.consolePos.x,
+      z: fireworks.consolePos.z,
+      y: fireworks.consolePos.y,
+      r: 3.4,
+      prompt: '点亮迪士尼级城堡烟花秀 🎆'
+    }] : []),
+    ...(beach?.beachSpots ? beach.beachSpots.map(bs => ({
+      id: bs.id,
+      isBeach: true,
+      x: bs.x,
+      z: bs.z,
+      y: bs.y ?? 0,
+      r: bs.r ?? 3.6,
+      prompt: bs.prompt,
+      hitNode: bs.hitNode
+    })) : []),
     ...VENDING_MACHINES.map(vm => ({
       id: vm.id, isVending: true, x: vm.x, z: vm.z, y: 0, r: 3.0, prompt: `投币购买饮品（${vm.name}）🥤`
     }))
@@ -536,7 +556,7 @@ export function createParkInteract({
 
   // Floating subtle golden indicator gems above interactive stalls
   const gemGeo = new T.OctahedronGeometry(0.22, 0)
-  const spotGems = spots.map(s => {
+  const spotGems = spots.filter(s => !s.isBeach && s.id !== 'fireworkConsole').map(s => {
     const m = new T.Mesh(gemGeo, new T.MeshBasicMaterial({ color: s.isVending ? 0x6ef6ff : 0xffe066 }))
     const gh = s.id === 'cannon' ? 1.65 : s.id === 'flowerBench' ? 1.85 : s.isVending ? 3.15 : 4.25
     m.position.set(s.x, s.y + gh, s.z)
@@ -753,18 +773,46 @@ export function createParkInteract({
       travelLiving.cheer(pal, '哇掉金橘子啦！分我一颗嘛 🍊', { mood: 'happy', voice: 'giggle', fx: '✨', duration: 3.0 })
       return true
     }
-    if (spot.id === 'cannon') {
-      barrel.scale.set(1.25, 0.8, 1.25)
-      releaseBalloons(new T.Vector3(spCan.x, spCan.y + 1.0, spCan.z), 10)
-      spawnSparks(new T.Vector3(spCan.x, spCan.y + 1.2, spCan.z), colors, 22, { speed: 5.5, up: 7.5 })
+    if (spot.id === 'cannon' || spot.id === 'fireworkConsole') {
+      if (spot.id === 'cannon') {
+        barrel.scale.set(1.25, 0.8, 1.25)
+        releaseBalloons(new T.Vector3(spCan.x, spCan.y + 1.0, spCan.z), 10)
+        spawnSparks(new T.Vector3(spCan.x, spCan.y + 1.2, spCan.z), colors, 22, { speed: 5.5, up: 7.5 })
+      } else if (fireworks) {
+        spawnSparks(fireworks.consolePos, [0xffd858, 0xff6ea8, 0x6ef6ff], 18, { speed: 4.0, up: 5.2 })
+      }
+      const started = fireworks?.startShow?.({ auto: false })
+      if (!started) fireworks?.launchShell?.(0, 'heart')
       triggerConfetti?.()
       sound(523); setTimeout(() => sound(784), 110); setTimeout(() => sound(1046), 220)
       const isNew = recordParkFun('cannon')
-      if (isNew) addDiaryEntry({ icon: '🎆', actorId: playerIndex, text: '爬上糖果梦幻城堡最高露台，打响了五彩礼花大炮！' })
-      recordTrip('park', '城堡礼花大炮')
-      say('砰——！糖果城堡礼花大炮全园绽放，伙伴们都在欢呼 🎆', 3.8)
+      if (isNew) addDiaryEntry({ icon: '🎆', actorId: playerIndex, text: '在糖果梦幻城堡前点亮了迪士尼级盛大高空烟花秀，漫天星火照亮整座乐园！' })
+      recordTrip('park', '糖果城堡烟花大秀')
+      say(started ? '🎆 糖果城堡迪士尼级烟花大秀璀璨启幕！抬头欣赏漫天心形与黄金垂柳礼花 ✨' : '🎆 加放一枚璀璨心形城堡礼花弹！✨', 4.2)
       const pal = friends.find(f => f.following)?.actor ?? bear
-      travelLiving.cheer(pal, '砰砰砰！城堡礼花照亮整座乐园啦 🎆', { mood: 'happy', voice: 'cheer', fx: '✨', duration: 3.2 })
+      travelLiving.cheer(pal, '哇啊！！城堡上空绽放出漫天大烟花啦，太浪漫咯 🎆✨', { mood: 'happy', voice: 'cheer', fx: '✨', duration: 3.6 })
+      return true
+    }
+    if (spot.isBeach && beach) {
+      const res = beach.triggerBeachSpot(spot.id, bear.root.position, time)
+      if (!res) return false
+      if (res.sparksAt) spawnSparks(res.sparksAt, [0xffe066, 0x62f2ff, 0xff82a8, 0xffffff], 14, { speed: 3.2, up: 4.2 })
+      if (spot.id === 'beachTiki') {
+        eatUntil = time + 2.2
+        showTreat('can', time, 6.5, 0x45d8b8)
+        parkSound?.vendingDispense?.()
+      } else {
+        sound(620); setTimeout(() => sound(840), 100)
+      }
+      if (res.funKey) {
+        const isNew = recordParkFun(res.funKey)
+        if (isNew) addDiaryEntry({ icon: '🏖️', actorId: playerIndex, text: `在黄金日光海滩体验了「${spot.prompt.replace(/[^\u4e00-\u9fa5]/g, '')}」，海风暖洋洋的！` })
+      }
+      recordTrip('park', '黄金日光海滩游玩')
+      say(res.banner, 3.6)
+      const pal = friends.find(f => f.following)?.actor ?? bear
+      travelLiving.cheer(pal, res.palLine, { mood: 'happy', voice: 'happy', fx: '✨', duration: 3.2 })
+      if (res.sitNode) onSitBeachSpot?.(spot.id, res.sitNode)
       return true
     }
     if (spot.id === 'musicBox') {
@@ -797,6 +845,29 @@ export function createParkInteract({
       say('🎢 举起双手欢呼——！！星际过山车释放彩虹星焰加速 ✨⚡', 3.0)
       travelLiving.cheer(bear, '哇啊啊——太爽啦！！ 🎢⚡', { mood: 'happy', voice: 'cheer', fx: '✨', duration: 2.8 })
       return onRideSpecial?.('coasterBoost') ?? {}
+    }
+    if (ride?.id === 15) {
+      parkSound?.yachtHorn?.()
+      spawnSparks(pos, [0x7ceeff, 0xffffff, 0xffe46b], 18, { speed: 4.8, up: 4.8 })
+      recordParkFun('yachtHorn')
+      say('🚤 呜——！游艇汽笛拉响，乘风破浪涡轮加速冲浪啦 🌊✨', 2.8)
+      travelLiving.cheer(bear, '乘风破浪冲鸭！海上白浪花太爽啦 🚤🌊', { mood: 'happy', voice: 'cheer', fx: '✨', duration: 2.6 })
+      return onRideSpecial?.('yachtBoost') ?? {}
+    }
+    if (ride?.id === 16) {
+      sound(740); setTimeout(() => sound(988), 100)
+      spawnSparks(pos, [0xff7da8, 0xffe066, 0x5cecff, 0xc37cff], 20, { speed: 4.2, up: 3.6, grav: 3 })
+      recordParkFun('parasailSmoke')
+      say('🪂 释放 32 米高空彩虹拉烟！整片蓝湾都成了画布 ✨🌈', 2.8)
+      travelLiving.cheer(bear, '哇塞！我在大海天空中画出彩虹啦 🪂🌈', { mood: 'happy', voice: 'cheer', fx: '✨', duration: 2.8 })
+      return onRideSpecial?.('parasailSmoke') ?? {}
+    }
+    if (ride?.id === 'buggy') {
+      parkSound?.buggyBell?.()
+      spawnSparks(pos, [0x45f0c5, 0xffe066, 0xff7da8], 12, { speed: 3.4, up: 3.2 })
+      recordParkFun('buggyBell')
+      say('🛺 叮叮——！电动观光车彩虹跑马灯亮起，轻快巡航加速 ✨', 2.4)
+      return onRideSpecial?.('buggyHorn') ?? {}
     }
     if (ride?.id === 13) {
       parkSound?.splash?.(false)
@@ -881,6 +952,8 @@ export function createParkInteract({
     [flowerBench, 'flowerBench'],
     [musicBox, 'musicBox'],
     [cannon, 'cannon'],
+    ...(fireworks?.consoleNode ? [[fireworks.consoleNode, 'fireworkConsole']] : []),
+    ...(beach?.beachSpots ? beach.beachSpots.filter(bs => bs.hitNode).map(bs => [bs.hitNode, bs.id]) : []),
     ...vendingNodes.map(v => [v.node, v.spec.id])
   ]
 
@@ -888,6 +961,26 @@ export function createParkInteract({
     if (time - lastPet < 0.42) return false
     ndc.set((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1)
     ray.setFromCamera(ndc, camera)
+    // 1. Direct click on Oceanarium building / glowing entrance portal -> smooth transition to ./aquarium.html!
+    if (aquarium?.portalHitTargets?.length && onEnterAquarium) {
+      const hits = ray.intersectObjects(aquarium.portalHitTargets, true)
+      if (hits.length && hits[0].distance < 72) {
+        lastPet = time
+        onEnterAquarium()
+        return true
+      }
+    }
+    // 2. Direct click on Buggy Rental Stations -> board nearby buggy!
+    if (buggy?.stations?.length && onMountBuggy) {
+      for (const st of buggy.stations) {
+        if (!st.hitNode) continue
+        const hits = ray.intersectObject(st.hitNode, true)
+        if (!hits.length || hits[0].distance > 28) continue
+        lastPet = time
+        onMountBuggy(st)
+        return true
+      }
+    }
     for (const f of friends) {
       const hits = ray.intersectObject(f.actor.root, true)
       if (!hits.length || hits[0].distance > 24) continue

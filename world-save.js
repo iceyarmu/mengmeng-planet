@@ -3,12 +3,14 @@ export const saveKey='mengmeng.world.v1'
 const wheelPhotoKey='mengmeng.wheel.photo.v1'
 export const names=['萌萌','熊哥哥','小笨笨','宝宝熊','布布']
 export const parkNames=['摩天轮','旋转木马','小火车','赛车道','滑梯','蹦床','热气球','城堡','小黄鸭']
-export const megaParkNames={12:'高空过山车',13:'水上漂流',14:'奇幻海洋馆'}
+export const megaParkNames={12:'高空过山车',13:'水上漂流',14:'奇幻海洋馆',15:'水上游艇',16:'水上滑翔伞'}
 export const parkStampEntries=[
   ...parkNames.map((name,id)=>({id,name})),
   {id:12,name:'高空过山车'},
   {id:13,name:'水上漂流'},
-  {id:14,name:'奇幻海洋馆'}
+  {id:14,name:'奇幻海洋馆'},
+  {id:15,name:'水上游艇'},
+  {id:16,name:'水上滑翔伞'}
 ]
 export const parkStampIds=new Set(parkStampEntries.map(e=>e.id))
 export const parkStampName=id=>parkNames[id]??megaParkNames[id]??''
@@ -173,7 +175,7 @@ function normalize(data){
   const save={
     player,guests:ids(data.guests,maxChars).filter(i=>i!==player),
     stars:starsFor(data.stars),
-    park:ids(data.park,15),
+    park:ids(data.park,17),
     met:ids(data.met,12),
     shells:ids(data.shells,20),
     bayWonders:[...new Set(Array.isArray(data.bayWonders)?data.bayWonders:[])].filter(s=>typeof s==='string'&&s.length<32).slice(0,24),
@@ -240,7 +242,7 @@ export function saveLife(life){
 }
 export function savePark(found){
   const save=readSave()
-  save.park=ids([...save.park,...found],15)
+  save.park=ids([...save.park,...found],17)
   return persist(save)
 }
 export function saveBay(met,shells,muted){

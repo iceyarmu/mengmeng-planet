@@ -154,6 +154,40 @@ function aquarium(root){
   return time=>{fish.rotation.y=time*1.5}
 }
 
+function yacht(root){
+  disc(root,0x2bc4e8,0,.028,0,.23,.056)
+  const hull=group(root,0,.08,0)
+  box(hull,0xfffdf6,0,.03,0,.38,.09,.17,.035)
+  box(hull,0x2787e5,0,.045,0,.39,.028,.175,.01)
+  box(hull,0x9beaff,-.02,.105,0,.17,.07,.13,.025)
+  box(hull,gold,-.02,.15,0,.14,.022,.11,.01)
+  ball(hull,0xffffff,-.21,.01,.05,.035)
+  ball(hull,0xffffff,-.21,.01,-.05,.035)
+  return time=>{
+    hull.position.y=.085+.016*Math.sin(time*3.1)
+    hull.rotation.z=.07*Math.sin(time*2.6)
+  }
+}
+
+function parasail(root){
+  disc(root,0x2bc4e8,0,.028,0,.23,.056)
+  box(root,coral,-.09,.075,0,.18,.06,.1,.02)
+  const chute=group(root,.06,.34,0)
+  const dome=new T.Mesh(
+    new T.SphereGeometry(.17,14,10,0,Math.PI*2,0,Math.PI*.5),
+    new T.MeshStandardMaterial({color:gold,roughness:.35,side:T.DoubleSide})
+  )
+  chute.add(dome)
+  for(const s of [-1,1]){
+    box(chute,0xfff6dc,0,-.09,s*.07,.012,.18,.012,0).rotation.x=s*.32
+  }
+  ball(chute,0xff7ea8,0,-.18,0,.045)
+  return time=>{
+    chute.position.y=.34+.035*Math.sin(time*2.4)
+    chute.rotation.z=.11*Math.sin(time*1.9)
+  }
+}
+
 function shellMesh(parent,capacity){
   const ribs=new T.InstancedMesh(new T.SphereGeometry(1,12,8),
     new T.MeshStandardMaterial({emissive:0x612500}),capacity*8)
@@ -230,11 +264,11 @@ function makeStoryKeepsake(parent,id){
   }
 }
 
-// Keep the park's stamp IDs (0..8 classic + 12..14 mega, preserving 9..11 pawprints).
+// Keep the park's stamp IDs (0..8 classic + 12..16 mega & water sports, preserving 9..11 pawprints).
 const souvenirs=[
   [0,wheel],[1,carousel],[2,train],[3,car],[4,slide],
   [5,trampoline],[6,balloon],[7,castle],[8,duck],
-  [12,coaster],[13,rafting],[14,aquarium]
+  [12,coaster],[13,rafting],[14,aquarium],[15,yacht],[16,parasail]
 ]
 function cabinet(room){
   const shelf=group(room,-5.84,2.29,1.1)
@@ -456,8 +490,8 @@ export function createDecor(interiors,world){
     slots.set(id,{node,parent,build})
   }
   souvenirs.forEach(([stampId,build],i)=>{
-    slot('park-'+stampId,shelf,(i-5.5)*.525,1.231,.314,build)
-    slots.get('park-'+stampId).node.scale.setScalar(.88)
+    slot('park-'+stampId,shelf,(i-6.5)*.445,1.231,.314,build)
+    slots.get('park-'+stampId).node.scale.setScalar(.8)
   })
   slot('lamp',bedroom,1.7,1.16,-4,starLamp)
   slots.get('lamp').node.userData.keepsake='lamp'

@@ -182,6 +182,55 @@ export function createParkSound() {
     tone(125 + Math.random() * 25, 0.055, 0.02, 'triangle', 75)
   }
 
+  function fireworkLaunch() {
+    tone(420 + Math.random() * 140, 0.42, 0.036, 'sine', 1280 + Math.random() * 320)
+    noiseBurst(2200, 0.36, 0.032, 2.2)
+  }
+
+  function fireworkBurst(isFinale = false) {
+    noiseBurst(isFinale ? 260 : 340, isFinale ? 0.95 : 0.62, isFinale ? 0.22 : 0.14, 0.65)
+    noiseBurst(1700 + Math.random() * 600, isFinale ? 0.72 : 0.46, isFinale ? 0.11 : 0.065, 1.4, 0.04)
+    tone(isFinale ? 118 : 155, isFinale ? 0.42 : 0.24, isFinale ? 0.11 : 0.065, 'triangle', 48)
+    if (isFinale) {
+      ;[1318, 1568, 2093].forEach((hz, i) => tone(hz, 0.22, 0.024, 'sine', hz * 0.92, 0.08 + i * 0.06))
+    }
+  }
+
+  function buggyBell() {
+    tone(1174.66, 0.26, 0.065, 'sine', 1170, 0)
+    tone(1567.98, 0.32, 0.065, 'sine', 1562, 0.13)
+  }
+
+  function raceBeep(isGo = false) {
+    if (isGo) {
+      tone(880, 0.38, 0.095, 'triangle', 1046.5, 0)
+      tone(1318.5, 0.36, 0.075, 'sine', 1318.5, 0.04)
+    } else {
+      tone(523.25, 0.18, 0.075, 'triangle', 520, 0)
+    }
+  }
+
+  function yachtHorn() {
+    tone(220, 0.52, 0.08, 'sawtooth', 216, 0)
+    tone(277.18, 0.52, 0.06, 'triangle', 274, 0.02)
+  }
+
+  function bump() {
+    tone(145, 0.12, 0.055, 'triangle', 74)
+    noiseBurst(520, 0.08, 0.045, 1.1)
+  }
+
+  function balloonVent() {
+    noiseBurst(1400, 0.45, 0.065, 0.85)
+    tone(480, 0.34, 0.04, 'sine', 290)
+  }
+
+  function rideFanfare() {
+    ;[523.25, 659.25, 783.99, 1046.5].forEach((hz, i) => {
+      tone(hz, 0.34, 0.065, 'triangle', hz * 1.01, i * 0.085)
+    })
+  }
+
   function update(dt, {
     coasterSpeed = 0,
     coasterLift = false,
@@ -237,6 +286,14 @@ export function createParkSound() {
     stationBell,
     eatWarm,
     footstep,
+    fireworkLaunch,
+    fireworkBurst,
+    buggyBell,
+    raceBeep,
+    yachtHorn,
+    bump,
+    balloonVent,
+    rideFanfare,
     update
   }
 }

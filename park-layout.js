@@ -8,10 +8,11 @@ export const ZONES = {
   plaza: { id: 'plaza', name: '星光庆典广场', x: 0, z: 0, r: 16 },
   coaster: { id: 'coaster', name: '星际云霄过山车', x: -68, z: -24, r: 34 },
   rafting: { id: 'rafting', name: '翡翠峡谷漂流', x: 58, z: -62, r: 36 },
-  aquarium: { id: 'aquarium', name: '蔚蓝奇幻海洋馆', x: 67, z: 16, r: 23 }
+  aquarium: { id: 'aquarium', name: '蔚蓝奇幻海洋馆', x: 67, z: 16, r: 23 },
+  beach: { id: 'beach', name: '黄金日光海滩', x: 0, z: 92, r: 34 }
 }
 
-// All 12 park attractions: 0..8 classic (legacy-compatible) + 12..14 new mega zones.
+// All 14 park attractions: 0..8 classic (legacy-compatible) + 12..16 mega zones & water sports.
 export const ATTRACTIONS = [
   {
     id: 0, key: 'wheel', name: '巨型摩天轮', short: '摩天轮', icon: '🎡',
@@ -92,10 +93,24 @@ export const ATTRACTIONS = [
   },
   {
     id: 14, key: 'aquarium', name: '奇幻海洋馆', short: '海洋馆', icon: '🐋',
-    x: 67, z: 16, boardX: 73, boardZ: 16, boardR: 6,
-    tpX: 41.5, tpZ: 16, tpYaw: -Math.PI / 2,
-    hint: '步入海浪玻璃穹顶，漫步 180° 海底玻璃隧道，在深海展缸与水母圣殿投喂鱼群、点亮极光秀！',
-    cheer: '哇！鲸鲨和发光水母从头顶游过去啦 🐋✨'
+    x: 67, z: 16, boardX: 45.8, boardZ: 16, boardR: 5.6,
+    tpX: 41.2, tpZ: 16, tpYaw: -Math.PI / 2,
+    hint: '点击或靠近正门进入独立室内奇幻海洋馆，漫步 180° 海底隧道、水母圣殿、海豚剧场与企鹅礁！',
+    cheer: '哇！快进海洋馆看大鲸鲨、发光水母和海豚跃水表演呀 🐋✨'
+  },
+  {
+    id: 15, key: 'yacht', name: '蓝湾水上游艇', short: '水上游艇', icon: '🚤',
+    x: 55.0, z: 106.5, boardX: 55.0, boardZ: 106.5, boardR: 5.5,
+    tpX: 49.0, tpZ: 94.0, tpYaw: -0.45,
+    hint: '从黄金沙滩东南木码头乘上豪华游艇，乘风破浪穿越 6 个金色星环浮标环海一周！',
+    cheer: '拉响游艇汽笛出发！海风和白浪花太爽啦 🚤🌊'
+  },
+  {
+    id: 16, key: 'parasail', name: '云海冲浪滑翔伞', short: '水上滑翔伞', icon: '🪂',
+    x: -55.0, z: 106.5, boardX: -55.0, boardZ: 106.5, boardR: 5.5,
+    tpX: -49.0, tpZ: 94.0, tpYaw: 0.45,
+    hint: '在西南海上浮台由快艇牵引起飞，升至 32 米海景高空俯瞰整座沙滩与乐园！',
+    cheer: '飞上 32 米海上云端啦！下面整个黄金海滩和城堡都一览无余 🪂✨'
   }
 ]
 
@@ -169,27 +184,52 @@ export const VENDING_MACHINES = [
   { id: 'vending-aquarium', x: 39.2, z: 21.8, ry: -1.15, color: 0x16b8b0, name: '海洋馆海盐售卖机' }
 ]
 
-// Oceanarium interior walkable bounds (seamless indoor transition)
+// Outdoor Oceanarium Landmark & Seamless Portal Transition to ./aquarium.html
+export const AQUARIUM_PORTAL = {
+  x: 45.8,
+  z: 16.0,
+  r: 5.6,
+  domeCenterX: 67,
+  domeCenterZ: 16,
+  domeOuterR: 21.5,
+  fountainX: 43.0,
+  fountainZ: 4.5,
+  fountainR: 3.6
+}
+
+export const AQUARIUM_RETURN_SPAWN = {
+  x: 41.2,
+  y: 0.08,
+  z: 16.0,
+  yaw: Math.PI / 2
+}
+
+// 5 Electric Sightseeing Buggy Rental Hubs (beside 4 train stations + Golden Beach main entrance)
+export const BUGGY_STATIONS = [
+  { id: 'buggy-plaza', name: '星光广场代步车点', nearStation: '广场站', x: -11.8, z: 18.2, rotY: 0.15 },
+  { id: 'buggy-coaster', name: '过山车站代步车点', nearStation: '过山车站', x: -30.5, z: -26.5, rotY: 0.85 },
+  { id: 'buggy-rafting', name: '漂流站代步车点', nearStation: '漂流站', x: 16.2, z: -35.8, rotY: -2.45 },
+  { id: 'buggy-aquarium', name: '海洋馆站代步车点', nearStation: '海洋馆站', x: 30.8, z: 18.0, rotY: -1.57 },
+  { id: 'buggy-beach', name: '黄金沙滩代步车点', nearStation: '沙滩拱门', x: 15.5, z: 78.5, rotY: -0.35 }
+]
+
+// Golden Beach Southern Coastal Sector (theta = atan2(z, x) in [38deg, 142deg])
+export const BEACH_ZONE = {
+  thetaMin: (38 * Math.PI) / 180,
+  thetaMax: (142 * Math.PI) / 180,
+  rIn: 76.5,
+  rOut: 114.5
+}
+
+// Kept for backward compatibility; outdoor park no longer renders walk-in interior dome
 export const AQUARIUM_BOUNDS = {
-  entranceX: 46.5,
+  entranceX: 45.8,
   centerZ: 16,
-  tunnelMinX: 46.5,
-  tunnelMaxX: 65.5,
-  tunnelHalfW: 3.1,
-  rotundaX: 73,
-  rotundaZ: 16,
-  rotundaR: 8.6,
   domeCenterX: 67,
   domeCenterZ: 16,
   domeOuterR: 21.5
 }
 
-export function isInsideAquarium(x, z) {
-  if (x >= AQUARIUM_BOUNDS.tunnelMinX && x <= AQUARIUM_BOUNDS.tunnelMaxX && Math.abs(z - AQUARIUM_BOUNDS.centerZ) <= AQUARIUM_BOUNDS.tunnelHalfW + 0.8) {
-    return true
-  }
-  if (Math.hypot(x - AQUARIUM_BOUNDS.rotundaX, z - AQUARIUM_BOUNDS.rotundaZ) <= AQUARIUM_BOUNDS.rotundaR + 0.8) {
-    return true
-  }
+export function isInsideAquarium() {
   return false
 }

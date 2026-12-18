@@ -59,7 +59,7 @@ export function mergeStaticParkMeshes(root) {
   }
 }
 
-const { sin, cos, PI, hypot, atan2, max, min } = Math
+const { sin, cos, PI, hypot, atan2, max, min, abs } = Math
 const tau = PI * 2
 
 export const TIME_MODES = [
@@ -81,10 +81,10 @@ export const TIME_MODES = [
   },
   {
     id: 'night', label: '星夜', icon: '🌙',
-    horizon: 0x16224c, zenith: 0x05081a, fog: 0x0d1636, fogDensity: 0.0046,
-    sun: 0x7ca6ff, sunIntensity: 0.52, sunPos: [38, 56, 30],
-    hemiSky: 0x3b549c, hemiGround: 0x1a1434, hemiIntensity: 0.44,
-    glint: 0xe6f0ff, night: 1.0, neon: 3.4,
+    horizon: 0x16224c, zenith: 0x05081a, fog: 0x0d1636, fogDensity: 0.0042,
+    sun: 0x8db4ff, sunIntensity: 0.56, sunPos: [34, 60, -48],
+    hemiSky: 0x3b549c, hemiGround: 0x1a1434, hemiIntensity: 0.46,
+    glint: 0xe6f2ff, night: 1.0, neon: 3.4,
     seaShallow: 0x104464, seaDeep: 0x07102c, seaFoam: 0x6cb8e6
   }
 ]
@@ -102,27 +102,156 @@ const SKY_FRAG = `
   varying vec3 vWorld;
   uniform vec3 uHorizon, uZenith, uGlint, uSunDir;
   uniform float uTime, uNight;
+
+  float hash2(vec2 p){
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+  }
+  float vnoise(vec2 p){
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash2(i);
+    float b = hash2(i + vec2(1.0, 0.0));
+    float c = hash2(i + vec2(0.0, 1.0));
+    float d = hash2(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  }
+  float fbm(vec2 p){
+    float v = 0.0, amp = 0.5;
+    mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+    for(int i = 0; i < 4; i++){
+      v += amp * vnoise(p);
+      p = rot * p * 2.03 + vec2(13.7, 7.3);
+      amp *= 0.5;
+    }
+    return v;
+  }
+
   void main(){
     vec3 dir = normalize(vWorld - cameraPosition);
-    vec3 col = mix(uHorizon, uZenith, smoothstep(-0.08, 0.48, dir.y));
-    float d = distance(normalize(uSunDir), dir);
-    col += uGlint * ((1.0 - smoothstep(0.042, 0.052, d)) + 0.28 * exp(-8.5 * d));
-    if(uNight > 0.12 && dir.y > 0.03){
-      vec2 tile = dir.xz * 96.0 / (dir.y + 0.85);
-      vec2 cell = floor(tile);
-      float id = fract(52.982 * fract(dot(cell, vec2(0.06711, 0.00584))));
-      float dotSize = length(fract(tile) - 0.5);
-      float star = 1.0 - smoothstep(0.02, 0.24, dotSize);
-      float twinkle = 0.65 + 0.35 * sin(2.6 * uTime + id * 390.0);
-      vec3 starCol = mix(vec3(0.85, 0.92, 1.0), vec3(1.0, 0.93, 0.72), fract(id * 17.3));
-      col += starCol * star * step(0.915, id) * twinkle * 1.65 * smoothstep(0.03, 0.22, dir.y) * uNight;
-      // Subtle aurora shimmer band high in the starry night sky
-      float aurora = sin(dir.x * 7.5 + uTime * 0.45) * cos(dir.z * 5.2 - uTime * 0.3);
-      float band = smoothstep(0.18, 0.42, dir.y) * smoothstep(0.68, 0.35, dir.y) * smoothstep(0.1, 0.9, aurora);
-      col += vec3(0.12, 0.38, 0.55) * band * 0.28 * uNight;
+    vec3 sunDir = normalize(uSunDir);
+    vec3 col = mix(uHorizon, uZenith, smoothstep(-0.08, 0.50, dir.y));
+
+    float d = distance(sunDir, dir);
+
+    // Day / Sunset solar disc & warm scatter (fades gracefully out at night)
+    float dayWeight = 1.0 - smoothstep(0.35, 0.78, uNight);
+    col += uGlint * ((1.0 - smoothstep(0.036, 0.048, d)) * 1.15 + 0.30 * exp(-7.5 * d)) * dayWeight;
+
+    // Night sky: Diagonal Milky Way Nebula Band + Textured Luminous Full Moon + Subtle Aurora
+    if(uNight > 0.05){
+      float skyMask = smoothstep(-0.02, 0.16, dir.y);
+
+      // 1. Diagonal Milky Way Galactic Band (tilted ~38 deg across zenith)
+      vec3 gUp = normalize(vec3(0.42, 0.72, 0.55));
+      vec3 gRight = normalize(cross(vec3(0.0, 1.0, 0.0), gUp));
+      vec3 gFwd = cross(gUp, gRight);
+      float gLat = dot(dir, gUp);
+      float gLon = atan(dot(dir, gFwd), dot(dir, gRight));
+
+      float bandCore = exp(-gLat * gLat * 14.5);
+      float bandWide = exp(-gLat * gLat * 4.2);
+      vec2 mwUv = vec2(gLon * 2.4, gLat * 5.2);
+      float dustA = fbm(mwUv + vec2(1.4, -0.8));
+      float dustB = fbm(mwUv * 2.35 + vec2(4.2, 2.9));
+      float rift = smoothstep(0.38, 0.74, fbm(mwUv * 1.85 + vec2(-2.5, 1.1)));
+      float mwDensity = (bandWide * 0.42 * dustA + bandCore * 0.95 * dustB * (1.0 - rift * 0.55)) * skyMask;
+      vec3 mwCol = mix(vec3(0.24, 0.34, 0.64), vec3(0.72, 0.78, 0.98), clamp(dustB * 1.15, 0.0, 1.0));
+      mwCol += vec3(0.20, 0.12, 0.32) * bandCore * (1.0 - dustA);
+      col += mwCol * mwDensity * 0.52 * uNight;
+
+      // 2. Realistic Luminous Full Moon with Lunar Maria & Dual Rayleigh Halos
+      vec3 moonDir = normalize(vec3(0.36, 0.62, -0.69));
+      float mCos = dot(dir, moonDir);
+      float mAng = acos(clamp(mCos, -1.0, 1.0));
+      float moonR = 0.044;
+      // Soft wide outer moonlit atmosphere glow + crisp inner lunar corona
+      col += vec3(0.28, 0.44, 0.76) * exp(-mAng * 5.2) * 0.38 * uNight;
+      col += vec3(0.72, 0.84, 1.00) * exp(-mAng * 22.0) * 0.55 * uNight;
+      if(mAng < moonR * 1.25){
+        vec3 mRight = normalize(cross(vec3(0.0, 1.0, 0.0), moonDir));
+        vec3 mUp = cross(moonDir, mRight);
+        vec2 mUv = vec2(dot(dir, mRight), dot(dir, mUp)) / moonR;
+        float r2 = dot(mUv, mUv);
+        float discMask = 1.0 - smoothstep(0.86, 1.04, sqrt(r2));
+        float maria = fbm(mUv * 2.8 + vec2(2.3, 4.1));
+        float crater = vnoise(mUv * 8.5 + vec2(-1.4, 3.2));
+        float limb = sqrt(max(0.0, 1.0 - r2 * 0.72));
+        vec3 moonSurf = mix(vec3(0.76, 0.80, 0.88), vec3(1.0, 0.98, 0.90), smoothstep(0.28, 0.72, maria * 0.8 + crater * 0.2));
+        moonSurf *= (0.76 + 0.28 * limb);
+        col = mix(col, moonSurf * 1.25, discMask * uNight);
+      }
+
+      // 3. Delicate high-sky emerald-violet aurora shimmer
+      float aur = sin(dir.x * 6.2 + uTime * 0.32 + fbm(dir.xz * 2.5) * 2.2) * cos(dir.z * 4.5 - uTime * 0.24);
+      float aurBand = smoothstep(0.20, 0.44, dir.y) * smoothstep(0.70, 0.34, dir.y) * smoothstep(0.22, 0.92, aur);
+      col += vec3(0.10, 0.38, 0.56) * aurBand * 0.18 * uNight;
     }
+
+    // 4. Soft Drifting Layered Sky Clouds (white by day, rose-gold sunset, moonlit silver-blue at night)
+    if(dir.y > 0.02){
+      vec2 cUv = dir.xz / (dir.y + 0.26);
+      vec2 drift = vec2(uTime * 0.0085, uTime * 0.0042);
+      float c1 = fbm(cUv * 1.15 + drift);
+      float c2 = fbm(cUv * 2.45 - drift * 1.3 + vec2(3.1, 1.7));
+      float cloud = smoothstep(0.46, 0.78, c1 * 0.68 + c2 * 0.32);
+      float horizonFade = smoothstep(0.02, 0.22, dir.y) * smoothstep(0.95, 0.45, dir.y);
+      float cloudAlpha = cloud * horizonFade;
+      vec3 dayCloud = mix(vec3(0.96, 0.98, 1.0), uHorizon * 1.08, 0.22);
+      vec3 nightCloud = mix(vec3(0.14, 0.22, 0.42), vec3(0.42, 0.54, 0.78), smoothstep(0.4, 0.9, c2));
+      // Subtle moonlit silver rim on night clouds near the moon
+      float moonNear = exp(-distance(normalize(vec3(0.36, 0.62, -0.69)), dir) * 3.8);
+      nightCloud += vec3(0.36, 0.48, 0.72) * moonNear * 0.55;
+      vec3 cloudCol = mix(dayCloud, nightCloud, uNight);
+      col = mix(col, cloudCol, cloudAlpha * mix(0.48, 0.30, uNight));
+    }
+
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
+  }
+`
+
+const STAR_VERT = `
+  attribute float aSize;
+  attribute float aPhase;
+  attribute float aBright;
+  attribute vec3 aColor;
+  varying vec3 vColor;
+  varying float vAlpha;
+  varying float vBright;
+  uniform float uTime;
+  uniform float uNight;
+  uniform float uPixelRatio;
+  void main(){
+    vColor = aColor;
+    vBright = aBright;
+    float twinkle = 0.72 + 0.28 * sin(uTime * (1.35 + aPhase * 0.45) + aPhase * 62.83);
+    vAlpha = uNight * twinkle * (0.35 + 0.65 * aBright);
+    vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * mvPos;
+    gl_PointSize = aSize * uPixelRatio * (0.75 + 0.35 * twinkle);
+  }
+`
+
+const STAR_FRAG = `
+  varying vec3 vColor;
+  varying float vAlpha;
+  varying float vBright;
+  void main(){
+    if(vAlpha < 0.01) discard;
+    vec2 uv = gl_PointCoord - 0.5;
+    float d = length(uv);
+    if(d > 0.5) discard;
+    // Soft luminous core + delicate airglow halo
+    float core = exp(-d * d * 42.0);
+    float halo = exp(-d * 6.5) * 0.42;
+    // Delicate 4-point star diffraction cross spikes ONLY on top-magnitude bright stars
+    float spikeH = exp(-abs(uv.y) * 30.0) * exp(-abs(uv.x) * 5.2);
+    float spikeV = exp(-abs(uv.x) * 30.0) * exp(-abs(uv.y) * 5.2);
+    float spikes = (spikeH + spikeV) * smoothstep(0.76, 1.0, vBright) * 0.52;
+    float lum = (core + halo + spikes) * vAlpha;
+    gl_FragColor = vec4(vColor * (1.0 + core * 0.55), clamp(lum, 0.0, 1.0));
   }
 `
 
@@ -266,6 +395,91 @@ export function buildParkWorld(scene, world, sun, hemi) {
   skyDome.renderOrder = -200
   scene.add(skyDome)
 
+  // ===== 1B. Natural Organic Multi-Magnitude Starfield (2200 Stars, Zero Grid Pattern!) =====
+  const STAR_COUNT = 2200
+  const starPos = new Float32Array(STAR_COUNT * 3)
+  const starSize = new Float32Array(STAR_COUNT)
+  const starPhase = new Float32Array(STAR_COUNT)
+  const starBright = new Float32Array(STAR_COUNT)
+  const starColor = new Float32Array(STAR_COUNT * 3)
+  let sSeed = 20261219
+  const sRand = () => {
+    sSeed = (sSeed * 1664525 + 1013904223) >>> 0
+    return sSeed / 4294967296
+  }
+  const starPalette = [
+    new T.Color(0xc8dcff), // O/B blue-white
+    new T.Color(0xeef4ff), // A pure white
+    new T.Color(0xfffaf0), // F warm white
+    new T.Color(0xffe9be), // G soft gold
+    new T.Color(0xffcfa0)  // K warm amber
+  ]
+  for (let i = 0; i < STAR_COUNT; i++) {
+    // Uniform spherical distribution above horizon (y in [0.04, 1.0]) + mild Milky Way cluster density
+    let sx, sy, sz
+    if (i < 550) {
+      // Extra fine stars loosely concentrated along the diagonal Milky Way band
+      const lon = sRand() * tau
+      const lat = (sRand() + sRand() + sRand() - 1.5) * 0.22
+      const gUp = new T.Vector3(0.42, 0.72, 0.55).normalize()
+      const gRight = new T.Vector3().crossVectors(new T.Vector3(0, 1, 0), gUp).normalize()
+      const gFwd = new T.Vector3().crossVectors(gUp, gRight)
+      const cLat = cos(lat)
+      const v = gRight.multiplyScalar(cos(lon) * cLat).addScaledVector(gFwd, sin(lon) * cLat).addScaledVector(gUp, sin(lat))
+      if (v.y < 0.05) v.y = abs(v.y) + 0.08
+      v.normalize()
+      sx = v.x; sy = v.y; sz = v.z
+    } else {
+      const u = sRand()
+      const theta = sRand() * tau
+      sy = 0.045 + u * 0.955
+      const horiz = Math.sqrt(max(0, 1 - sy * sy))
+      sx = cos(theta) * horiz
+      sz = sin(theta) * horiz
+    }
+    const rad = 335
+    starPos[i * 3] = sx * rad
+    starPos[i * 3 + 1] = sy * rad
+    starPos[i * 3 + 2] = sz * rad
+
+    // Astronomical power-law magnitude distribution: many tiny crisp stars, few dazzling 1st-mag stars
+    const mag = Math.pow(sRand(), 3.4)
+    starBright[i] = 0.22 + mag * 0.78
+    starSize[i] = 1.6 + mag * 9.8
+    starPhase[i] = sRand() * 10.0
+
+    const col = starPalette[Math.floor(sRand() * starPalette.length)]
+    starColor[i * 3] = col.r
+    starColor[i * 3 + 1] = col.g
+    starColor[i * 3 + 2] = col.b
+  }
+  const starGeo = new T.BufferGeometry()
+  starGeo.setAttribute('position', new T.BufferAttribute(starPos, 3))
+  starGeo.setAttribute('aSize', new T.BufferAttribute(starSize, 1))
+  starGeo.setAttribute('aPhase', new T.BufferAttribute(starPhase, 1))
+  starGeo.setAttribute('aBright', new T.BufferAttribute(starBright, 1))
+  starGeo.setAttribute('aColor', new T.BufferAttribute(starColor, 3))
+  const starUniforms = {
+    uTime: { value: 0 },
+    uNight: { value: 0 },
+    uPixelRatio: { value: Math.min(2, window.devicePixelRatio || 1) }
+  }
+  const starPoints = new T.Points(
+    starGeo,
+    new T.ShaderMaterial({
+      vertexShader: STAR_VERT,
+      fragmentShader: STAR_FRAG,
+      uniforms: starUniforms,
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      fog: false
+    })
+  )
+  starPoints.renderOrder = -190
+  starPoints.frustumCulled = false
+  scene.add(starPoints)
+
   // ===== 2. Dynamic Ocean Surroundings =====
   const seaUniforms = {
     uTime: { value: 0 },
@@ -304,13 +518,24 @@ export function buildParkWorld(scene, world, sun, hemi) {
   lawn.receiveShadow = true
   world.add(lawn)
 
-  // Subtle decorative stone promenade border around island edge
+  // Decorative stone promenade seawall — cleanly OPEN across the southern Golden Beach arc (37°..143°)!
   const seawallMat = new T.MeshStandardMaterial({ color: 0xfff0d0, roughness: 0.65 })
-  const seawall = new T.Mesh(new T.TorusGeometry(ISLAND_RADIUS - 1.2, 0.42, 8, 96), seawallMat)
+  const beachOpenStart = (37 * PI) / 180
+  const beachOpenEnd = (143 * PI) / 180
+  const wallArcLen = tau - (beachOpenEnd - beachOpenStart)
+  const seawall = new T.Mesh(new T.TorusGeometry(ISLAND_RADIUS - 1.2, 0.42, 8, 84, wallArcLen), seawallMat)
   seawall.rotation.x = PI / 2
+  seawall.rotation.z = beachOpenEnd
   seawall.position.y = 0.22
   seawall.receiveShadow = true
   world.add(seawall)
+  // Crisp stone cap bollards framing both beach-seawall transitions
+  for (const ang of [beachOpenStart, beachOpenEnd]) {
+    const px = cos(ang) * (ISLAND_RADIUS - 1.2)
+    const pz = sin(ang) * (ISLAND_RADIUS - 1.2)
+    disc(world, 0xfff2d6, px, 0.72, pz, 0.72, 1.44)
+    ball(world, 0xffd25a, px, 1.62, pz, 0.34)
+  }
 
   // ===== 4. Central Starlight Plaza & Main Boulevards =====
   const plazaDisc = new T.Mesh(
@@ -339,7 +564,17 @@ export function buildParkWorld(scene, world, sun, hemi) {
     [19, -25, 4.6, 32, -0.68],
     // Classic inner ring paths to Slide & Trampoline
     [-16, 12, 3.8, 16, -0.78],
-    [16, 12, 3.8, 16, 0.78]
+    [16, 12, 3.8, 16, 0.78],
+    // East Beach Boulevard (curving cleanly around East side of Kart Track straight to Golden Beach!)
+    [36.5, 34.0, 4.4, 21.0, -0.58],
+    [44.0, 50.0, 4.4, 20.0, -0.10],
+    [41.5, 65.5, 4.4, 18.0, 0.38],
+    [29.5, 75.0, 4.4, 22.0, 1.15],
+    // West Beach Boulevard (curving cleanly around West side of Kart Track straight to Golden Beach!)
+    [-36.5, 34.0, 4.4, 21.0, 0.58],
+    [-44.0, 50.0, 4.4, 20.0, 0.10],
+    [-41.5, 65.5, 4.4, 18.0, -0.38],
+    [-29.5, 75.0, 4.4, 22.0, -1.15]
   ]
   for (const [ax, az, w, len, ry] of avenues) {
     const p = new T.Mesh(new T.BoxGeometry(w, 0.036, len), pathMat)
@@ -432,7 +667,7 @@ export function buildParkWorld(scene, world, sun, hemi) {
   const kioskBoard = new T.Mesh(
     new T.BoxGeometry(2.2, 1.55, 0.18),
     new T.MeshStandardMaterial({
-      map: makeSignTexture('全园导览传送', ['点我 / 按 E 传送', '🎢 过山车  🌊 漂流', '🐋 海洋馆  🎡 摩天轮'], '#008b83'),
+      map: makeSignTexture('全园导览路线', ['点我 / 按 E 导览', '🚂 小火车 · 🛺 代步车', '🏖️ 黄金沙滩 · 🐋 海洋馆'], '#008b83'),
       roughness: 0.35
     })
   )
@@ -449,13 +684,22 @@ export function buildParkWorld(scene, world, sun, hemi) {
   const crownItemsB = []
   const fruitItems = []
 
-  // Check if a point is clear of zones/avenues/tracks
+  // Check if a point is clear of zones/avenues/tracks/Golden Beach
+  function inBeachClearance(x, z) {
+    const r = hypot(x, z)
+    if (r < 68) return false
+    const ang = atan2(z, x)
+    return ang >= (34 * PI) / 180 && ang <= (146 * PI) / 180
+  }
   function isClearForTree(x, z) {
     const r = hypot(x, z)
     if (r < 42 || r > ISLAND_RADIUS - 4.5) return false
+    if (inBeachClearance(x, z)) return false
     if (hypot(x - ZONES.coaster.x, z - ZONES.coaster.z) < 33) return false
     if (hypot(x - ZONES.rafting.x, z - ZONES.rafting.z) < 35) return false
     if (hypot(x - ZONES.aquarium.x, z - ZONES.aquarium.z) < 25) return false
+    // Clear East & West Beach Boulevards
+    if (z > 24 && z < 80 && Math.abs(Math.abs(x) - 43) < 6.5) return false
     // Clear Go-Kart track
     const kx = (x - KART_TRACK.cx) / (KART_TRACK.rx + 7)
     const kz = (z - KART_TRACK.cz) / (KART_TRACK.rz + 7)
@@ -492,10 +736,10 @@ export function buildParkWorld(scene, world, sun, hemi) {
       })
     }
   }
-  // Inner scenic park groves between zones
+  // Inner scenic park groves between zones (kept cleanly clear of East/West beach boulevards)
   const groveCenters = [
-    [-40, 32], [-56, 36], [-72, 26], [42, 54], [58, 52],
-    [-18, -68], [-40, -68], [14, -74], [-28, -32], [18, -28], [32, 34]
+    [-58, 34], [-72, 26], [60, 48],
+    [-18, -68], [-40, -68], [14, -74], [-28, -32], [18, -28]
   ]
   groveCenters.forEach(([gx, gz], gi) => {
     for (let k = 0; k < 5; k++) {
@@ -535,6 +779,7 @@ export function buildParkWorld(scene, world, sun, hemi) {
     const r = 16.5 + (i % 19) * 3.8
     const fx = cos(a) * r, fz = sin(a) * r
     if (hypot(fx, fz) > 95) continue
+    if (inBeachClearance(fx, fz)) continue
     if (hypot(fx - ZONES.aquarium.x, fz - ZONES.aquarium.z) < 23) continue
     if (hypot(fx - ZONES.rafting.x, fz - ZONES.rafting.z) < 33) continue
     if (hypot(fx, fz + 47) < 12) continue
@@ -601,13 +846,15 @@ export function buildParkWorld(scene, world, sun, hemi) {
   world.add(createInstancedBatch(unitBox, new T.MeshStandardMaterial({ color: 0xd07645, roughness: 0.65 }), benchSeatItems, { castShadow: true, receiveShadow: true }))
   world.add(createInstancedBatch(unitBox, new T.MeshStandardMaterial({ color: 0x453d5c, roughness: 0.5 }), benchLegItems))
 
-  // ===== 10. Distant Scenic Isles & Fluffy Floating Clouds (InstancedMesh) =====
+  // ===== 10. Distant Scenic Isles & Soft Floating Clouds (InstancedMesh) =====
   const hillItems = []
   const cloudItems = []
   for (let i = 0; i < 28; i++) {
     const a = tau * i / 28
-    const dist = 165 + (i % 3) * 28
-    const hx = cos(a) * dist, hz = sin(a) * dist
+    const deg = (a * 180) / PI
+    // Keep southern yacht & parasailing bay horizon completely wide open (dist >= 225m)
+    const baseDist = (deg >= 32 && deg <= 152) ? 225 + (i % 3) * 26 : 165 + (i % 3) * 28
+    const hx = cos(a) * baseDist, hz = sin(a) * baseDist
     hillItems.push({
       x: hx, y: -2.2, z: hz,
       sx: 18 + (i % 4) * 7, sy: 10 + 7 * sin(i * 2.1), sz: 18 + (i % 3) * 6,
@@ -618,18 +865,21 @@ export function buildParkWorld(scene, world, sun, hemi) {
 
   const cloudGroup = group(world)
   cloudGroup.userData.dynamic = true
-  for (let i = 0; i < 26; i++) {
-    const a = tau * i / 26
-    const dist = 95 + (i % 4) * 35
-    const cx = cos(a) * dist, cz = sin(a) * dist, cy = 44 + (i % 5) * 6
+  for (let i = 0; i < 24; i++) {
+    const a = tau * i / 24
+    const dist = 108 + (i % 4) * 36
+    const cx = cos(a) * dist, cz = sin(a) * dist, cy = 48 + (i % 5) * 6
     for (let k = -1; k <= 1; k++) {
       cloudItems.push({
-        x: cx + k * 4.5, y: cy + (k === 0 ? 1.4 : 0), z: cz + (k * 1.2),
-        sx: k === 0 ? 6.5 : 4.4, sy: k === 0 ? 3.5 : 2.3, sz: 4.2
+        x: cx + k * 5.2, y: cy + (k === 0 ? 1.2 : 0), z: cz + (k * 1.3),
+        sx: k === 0 ? 7.6 : 5.2, sy: k === 0 ? 2.8 : 1.9, sz: 4.8
       })
     }
   }
-  const cloudMat = new T.MeshStandardMaterial({ color: 0xfffaf0, roughness: 0.95 })
+  const cloudMat = new T.MeshStandardMaterial({
+    color: 0xfffaf2, emissive: 0x1a2848, emissiveIntensity: 0.0,
+    roughness: 0.96, transparent: true, opacity: 0.88, depthWrite: false
+  })
   const cloudBatch = createInstancedBatch(sphUnit, cloudMat, cloudItems)
   cloudGroup.add(cloudBatch)
 
@@ -709,6 +959,15 @@ export function buildParkWorld(scene, world, sun, hemi) {
     skyUniforms.uGlint.value.copy(curGlint)
     skyUniforms.uSunDir.value.copy(sunOffset).normalize()
     skyUniforms.uNight.value += (m.night - skyUniforms.uNight.value) * rate
+
+    starUniforms.uTime.value = time
+    starUniforms.uNight.value = skyUniforms.uNight.value
+    starPoints.visible = starUniforms.uNight.value > 0.04
+    // Soften 3D cloud tint & translucency cleanly across day / sunset / moonlit night
+    const nAmt = skyUniforms.uNight.value
+    cloudMat.color.setHex(0xfffaf2).lerp(tmpColor.setHex(0x4b6496), nAmt * 0.85)
+    cloudMat.emissiveIntensity = nAmt * 0.35
+    cloudMat.opacity = T.MathUtils.lerp(0.86, 0.24, nAmt)
 
     seaUniforms.uTime.value = time
     seaUniforms.uShallow.value.copy(curShallow)

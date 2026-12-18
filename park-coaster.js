@@ -145,7 +145,8 @@ export function buildRollerCoaster(world, registerNeon) {
     if (abs(bankAngles[i]) > 0.001) {
       n.applyAxisAngle(t, bankAngles[i]).normalize()
     }
-    const b = new T.Vector3().crossVectors(t, n).normalize()
+    // Right-handed X axis: bi = norm × tan so det([bi, norm, tan]) === +1 (valid SO(3) rotation!)
+    const b = new T.Vector3().crossVectors(n, t).normalize()
     normals.push(n)
     binormals.push(b)
   }
@@ -161,8 +162,9 @@ export function buildRollerCoaster(world, registerNeon) {
     outPos.lerpVectors(pts[i0], pts[i1], a)
     outTan.lerpVectors(tangents[i0], tangents[i1], a).normalize()
     outNorm.lerpVectors(normals[i0], normals[i1], a).normalize()
-    outBi.crossVectors(outTan, outNorm).normalize()
-    outNorm.crossVectors(outBi, outTan).normalize()
+    // Right-handed orthonormal triad: [outBi, outNorm, outTan] with det === +1
+    outBi.crossVectors(outNorm, outTan).normalize()
+    outNorm.crossVectors(outTan, outBi).normalize()
     return { pos: outPos, tan: outTan, norm: outNorm, bi: outBi }
   }
 
@@ -395,7 +397,7 @@ export function buildRollerCoaster(world, registerNeon) {
       car.add(shield)
     }
     const seat = new T.Group()
-    seat.position.set(0, 0.48, -0.05)
+    seat.position.set(0, 0.54, -0.05)
     car.add(seat)
     seatAnchors.push(seat)
     root.add(car)
@@ -405,7 +407,9 @@ export function buildRollerCoaster(world, registerNeon) {
   // ===== 7. Physics Simulation (Alive continuous demo loop + On-Demand Ride Start from Station) =====
   let trainU = 0.02
   let speed = 7.5 // m/s
+  let maxSpeed = 7.5
   let rideActive = false
+  let rideElapsed = 0
   let crestPause = 0
   let lapCompleted = false
   let boostTimer = 0
@@ -422,6 +426,8 @@ export function buildRollerCoaster(world, registerNeon) {
     rideActive = true
     trainU = 0.008 // start cleanly at boarding station
     speed = 7.0
+    maxSpeed = 7.0
+    rideElapsed = 0
     crestPause = 0
     lapCompleted = false
   }
@@ -463,18 +469,23 @@ export function buildRollerCoaster(world, registerNeon) {
     }
 
     const prevU = trainU
+    if (rideActive) {
+      rideElapsed += dt
+      maxSpeed = max(maxSpeed, speed)
+    }
     trainU = (trainU + (speed * dt) / trackLen) % 1
-    if (rideActive && prevU > 0.85 && trainU < 0.15) {
+    if (rideActive && rideElapsed > 8 && prevU > 0.85 && trainU < 0.15) {
       lapCompleted = true
     }
 
-    // Update all 4 cars with exact parallel-transport orientation
+    // Update all 4 cars with exact right-handed parallel-transport orientation (det === +1)
     for (let i = 0; i < cars.length; i++) {
       const cu = trainU - i * carSpacingU
       const cf = sampleFrame(cu, _fPos, _fTan, _fNorm, _fBi)
       cars[i].position.copy(cf.pos)
       _m.makeBasis(cf.bi, cf.norm, cf.tan)
       cars[i].quaternion.setFromRotationMatrix(_m)
+      cars[i].updateMatrixWorld(true)
       if (i === 0) {
         leadFrame.pos.copy(cf.pos)
         leadFrame.tan.copy(cf.tan)
@@ -489,6 +500,7 @@ export function buildRollerCoaster(world, registerNeon) {
 
     return {
       speed,
+      maxSpeed,
       isLift: rideActive && isLift,
       lapCompleted,
       boostActive: boostTimer > 0,
@@ -512,15 +524,15 @@ export function buildRollerCoaster(world, registerNeon) {
       camera.up.copy(_camUp)
       camera.lookAt(_camLook)
     } else {
-      // Dynamic cinematic chase camera
+      // Dynamic cinematic chase camera aligned strictly behind the lead car along -tan (yawOffset=0 default)
+      const backDist = 9.4 * cos(yawOffset)
+      const sideDist = 6.2 * sin(yawOffset)
       _camPos.copy(leadFrame.pos)
-        .addScaledVector(leadFrame.tan, -9.2)
-        .addScaledVector(leadFrame.norm, 4.1)
-      if (abs(yawOffset) > 0.01) {
-        _camPos.addScaledVector(leadFrame.bi, sin(yawOffset) * 5.2)
-      }
+        .addScaledVector(leadFrame.tan, -backDist)
+        .addScaledVector(leadFrame.norm, 3.85)
+        .addScaledVector(leadFrame.bi, sideDist)
       _camPos.y = max(1.2, _camPos.y)
-      _camLook.copy(leadFrame.pos).addScaledVector(leadFrame.tan, 3.2).addScaledVector(leadFrame.norm, 0.9)
+      _camLook.copy(leadFrame.pos).addScaledVector(leadFrame.tan, 3.6).addScaledVector(leadFrame.norm, 0.85)
       camera.up.set(0, 1, 0)
       camera.position.copy(_camPos)
       camera.lookAt(_camLook)
@@ -539,6 +551,7 @@ export function buildRollerCoaster(world, registerNeon) {
     triggerBoost,
     applyCamera,
     setProgress: (u) => { trainU = ((u % 1) + 1) % 1 },
+    getSummary: () => ({ maxSpeedKmh: Math.round(maxSpeed * 3.6), duration: Number(max(1, rideElapsed).toFixed(1)) }),
     update,
     get leadFrame() { return leadFrame },
     get speed() { return speed }

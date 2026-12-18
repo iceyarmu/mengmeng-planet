@@ -130,6 +130,7 @@ function buildFerrisWheel(world, registerNeon) {
   return {
     cabins,
     topY: hubY + R,
+    getSpinAngle: () => spin.rotation.z,
     sparkle() { wheelSparkle = 2.2 },
     update(t) {
       spin.rotation.z = t * 0.36
@@ -395,10 +396,12 @@ function buildTransport(world, registerNeon) {
   roadMesh.receiveShadow = true
   world.add(roadMesh)
 
-  // Red & white striped racing kerbs + dashed center line + outer tire barriers (InstancedMesh)
+  // Red & white striped racing kerbs + dashed center line + continuous inner & outer guardrails & tire walls
   const kerbItems = []
   const dashItems = []
   const tireItems = []
+  const railPostItems = []
+  const railBarItems = []
   for (let i = 0; i < 96; i++) {
     const a = tau * i / 96
     const nx = cos(a), nz = sin(a)
@@ -409,23 +412,35 @@ function buildTransport(world, registerNeon) {
       const ex = cx + nx * (rx + edge * (halfWidth + 0.35))
       const ez = cz + nz * (rz + edge * (halfWidth + 0.35))
       kerbItems.push({ x: ex, y: 0.09, z: ez, ry, sx: 0.75, sy: 0.14, sz: 1.55, color: col })
+      // Continuous red/white safety guardrail barrier on BOTH inner and outer edges!
+      const gx = cx + nx * (rx + edge * (halfWidth + 0.95))
+      const gz = cz + nz * (rz + edge * (halfWidth + 0.95))
+      const segLen = edge > 0 ? 2.45 : 1.95
+      railBarItems.push({ x: gx, y: 0.62, z: gz, ry, sx: 0.18, sy: 0.36, sz: segLen, color: col })
+      if (i % 2 === 0) {
+        railPostItems.push({ x: gx, y: 0.42, z: gz, sx: 0.12, sy: 0.84, sz: 0.12 })
+      }
     }
     if (i % 2 === 0) {
       dashItems.push({ x: cx + nx * rx, y: 0.075, z: cz + nz * rz, ry, sx: 0.24, sy: 0.02, sz: 1.15 })
     }
     if (i % 3 === 0) {
-      const bx = cx + nx * (rx + halfWidth + 1.55)
-      const bz = cz + nz * (rz + halfWidth + 1.55)
-      tireItems.push({ x: bx, y: 0.35, z: bz, sx: 0.55, sy: 0.65, sz: 0.55, color: i % 6 === 0 ? 0x2f3042 : red })
+      for (const edge of [-1, 1]) {
+        const bx = cx + nx * (rx + edge * (halfWidth + 1.55))
+        const bz = cz + nz * (rz + edge * (halfWidth + 1.55))
+        tireItems.push({ x: bx, y: 0.35, z: bz, sx: 0.52, sy: 0.62, sz: 0.52, color: i % 6 === 0 ? 0x2f3042 : red })
+      }
     }
   }
   const unitBox = new T.BoxGeometry(1, 1, 1)
   const unitCyl = new T.CylinderGeometry(1, 1, 1, 12)
-  world.add(createInstancedBatch(unitBox, new T.MeshStandardMaterial({ roughness: 0.6 }), kerbItems, { receiveShadow: true }))
+  world.add(createInstancedBatch(unitBox, new T.MeshStandardMaterial({ roughness: 0.55 }), kerbItems, { receiveShadow: true }))
+  world.add(createInstancedBatch(unitBox, new T.MeshStandardMaterial({ roughness: 0.45 }), railBarItems, { castShadow: true, receiveShadow: true }))
+  world.add(createInstancedBatch(unitCyl, new T.MeshStandardMaterial({ color: 0x3b4259, roughness: 0.5 }), railPostItems))
   world.add(createInstancedBatch(unitBox, new T.MeshStandardMaterial({ color: 0xfff8dc, roughness: 0.6 }), dashItems))
   world.add(createInstancedBatch(unitCyl, new T.MeshStandardMaterial({ roughness: 0.7 }), tireItems, { castShadow: true }))
 
-  // Start / Finish Checkered Gantry Arch at (0, 37.5)
+  // Start / Finish Checkered Gantry Arch at (0, 37.5) with 3 Racing Start Lights!
   const gantry = group(world, 0, 0, cz - rz)
   gantry.rotation.y = PI / 2
   for (const s of [-1, 1]) {
@@ -447,6 +462,30 @@ function buildTransport(world, registerNeon) {
   gantryBanner.position.set(0, 5.2, 0)
   gantry.add(gantryBanner)
 
+  // 3 Racing Start Lights mounted on gantry
+  const startLightMats = [0xff3b4e, 0xffbe2e, 0x32f58c].map(hex => new T.MeshStandardMaterial({
+    color: 0x2a2d3d, emissive: hex, emissiveIntensity: 0.08, roughness: 0.25
+  }))
+  const startLightsGroup = group(gantry, 0, 4.18, 0)
+  startLightsGroup.userData.dynamic = true
+  box(startLightsGroup, 0x222638, 0, 0, 0, 2.5, 0.62, 0.46, 0.08)
+  for (let i = 0; i < 3; i++) {
+    const bulb = new T.Mesh(sphere, startLightMats[i])
+    bulb.scale.setScalar(0.22)
+    bulb.position.set((i - 1) * 0.74, 0, 0.24)
+    startLightsGroup.add(bulb)
+    const bulbBack = new T.Mesh(sphere, startLightMats[i])
+    bulbBack.scale.setScalar(0.22)
+    bulbBack.position.set((i - 1) * 0.74, 0, -0.24)
+    startLightsGroup.add(bulbBack)
+  }
+  function setStartLight(stage) {
+    // 0=idle, 1=red(3), 2=red+amber(2..1), 3=green(GO!)
+    startLightMats[0].emissiveIntensity = stage === 1 || stage === 2 ? 2.4 : 0.1
+    startLightMats[1].emissiveIntensity = stage === 2 ? 2.4 : 0.1
+    startLightMats[2].emissiveIntensity = stage === 3 ? 2.6 : 0.1
+  }
+
   // 3 Rainbow Boost Strips on the Track
   const boostPads = [
     { x: rx, z: cz, ry: 0 },
@@ -464,21 +503,159 @@ function buildTransport(world, registerNeon) {
     world.add(pad)
   }
 
-  // Deluxe Sporty Go-Kart parked at Start Line
-  const car = group(world, 0, 0.06, cz - rz)
-  car.userData.dynamic = true
-  car.rotation.y = PI / 2
-  box(car, red, 0, 0.68, 0, 1.88, 0.58, 2.75, 0.24)
-  box(car, cream, 0, 1.05, -1.04, 1.85, 0.48, 0.36, 0.14)
-  box(car, teal, 0, 0.94, 0.08, 1.38, 0.24, 1.55, 0.06)
-  box(car, gold, 0, 1.35, -1.16, 1.98, 0.12, 0.42, 0.04) // Rear wing
-  for (const s of [-1, 1]) {
-    const hl = new T.Mesh(sphere, headlampMat)
-    hl.position.set(0.54 * s, 0.74, 1.35)
-    hl.scale.set(0.2, 0.2, 0.1)
-    car.add(hl)
+  // Helper to build sporty Go-Karts (1 player + 3 colorful partner AI racers!)
+  function makeKartMesh(bodyColor, accentColor, wingColor) {
+    const k = group(world, 0, 0.06, cz - rz)
+    k.userData.dynamic = true
+    box(k, bodyColor, 0, 0.68, 0, 1.88, 0.58, 2.75, 0.24)
+    box(k, cream, 0, 1.05, -1.04, 1.85, 0.48, 0.36, 0.14)
+    box(k, accentColor, 0, 0.94, 0.08, 1.38, 0.24, 1.55, 0.06)
+    box(k, wingColor, 0, 1.35, -1.16, 1.98, 0.12, 0.42, 0.04)
+    for (const s of [-1, 1]) {
+      const hl = new T.Mesh(sphere, headlampMat)
+      hl.position.set(0.54 * s, 0.74, 1.35)
+      hl.scale.set(0.2, 0.2, 0.1)
+      k.add(hl)
+    }
+    addWheels(k)
+    const seat = new T.Group()
+    seat.position.set(0, 1.0, -0.05)
+    k.add(seat)
+    return { node: k, seat }
   }
-  addWheels(car)
+
+  // Player Deluxe Sporty Go-Kart parked at Start Line
+  const playerKart = makeKartMesh(red, teal, gold)
+  const car = playerKart.node
+  car.rotation.y = PI / 2
+
+  // 3 Colorful Partner AI Karts sharing the Grand Prix grid!
+  const aiSpecs = [
+    { body: 0x3b9eff, accent: 0xffe46b, wing: 0xff6b84, lane: -1.85, baseSpd: 14.3, startAng: -PI / 2 - 0.11 },
+    { body: 0xffc438, accent: 0x35d0ba, wing: 0xf55446, lane: 1.75, baseSpd: 13.7, startAng: -PI / 2 - 0.19 },
+    { body: 0xff78a8, accent: 0x9c7cff, wing: 0xffe46b, lane: -0.35, baseSpd: 13.1, startAng: -PI / 2 - 0.27 }
+  ]
+  const aiKarts = aiSpecs.map((sp, i) => {
+    const built = makeKartMesh(sp.body, sp.accent, sp.wing)
+    return {
+      idx: i,
+      node: built.node,
+      seat: built.seat,
+      lane: sp.lane,
+      baseSpd: sp.baseSpd,
+      startAng: sp.startAng,
+      angle: sp.startAng,
+      progress: 0,
+      speed: 0,
+      finished: false,
+      finishTime: 0,
+      name: '',
+      actor: null
+    }
+  })
+
+  // Exact concentric ellipse guardrail constraint — ZERO escaping track, silky wall-sliding!
+  const DRIVE_HALF_W = 3.55
+  const A_IN = rx - DRIVE_HALF_W
+  const B_IN = rz - DRIVE_HALF_W
+  const A_OUT = rx + DRIVE_HALF_W
+  const B_OUT = rz + DRIVE_HALF_W
+
+  function constrainKartToTrack(vec) {
+    const dx = vec.x - cx
+    const dz = vec.z - cz
+    const normOut = hypot(dx / A_OUT, dz / B_OUT)
+    if (normOut > 1) {
+      vec.x = cx + dx / normOut
+      vec.z = cz + dz / normOut
+      return true
+    }
+    const normIn = hypot(dx / A_IN, dz / B_IN)
+    if (normIn < 1) {
+      if (normIn < 0.0001) {
+        vec.x = cx
+        vec.z = cz - B_IN
+      } else {
+        vec.x = cx + dx / normIn
+        vec.z = cz + dz / normIn
+      }
+      return true
+    }
+    return false
+  }
+
+  function placeAiKartAt(k, ang) {
+    const rX = rx + k.lane
+    const rZ = rz + k.lane * 0.82
+    const x = cx + cos(ang) * rX
+    const z = cz + sin(ang) * rZ
+    const tx = -sin(ang) * rX
+    const tz = cos(ang) * rZ
+    k.node.position.set(x, 0.06, z)
+    k.node.rotation.y = atan2(tx, tz)
+    k.node.updateMatrixWorld(true)
+  }
+
+  function resetKartGrid() {
+    car.position.set(cx + 0.8, 0.06, cz - rz + 1.45)
+    car.rotation.y = PI / 2
+    car.updateMatrixWorld(true)
+    setStartLight(0)
+    aiKarts.forEach(k => {
+      k.angle = k.startAng
+      k.progress = 0
+      k.speed = 0
+      k.finished = false
+      k.finishTime = 0
+      placeAiKartAt(k, k.angle)
+    })
+  }
+  resetKartGrid()
+
+  // Compute player's clockwise lap progress in [0, 1) starting from top gantry (-PI/2) moving +X (increasing angle)
+  function kartProgressFromPos(x, z) {
+    const ang = atan2((z - cz) / rz, (x - cx) / rx)
+    return (((ang - (-PI / 2)) % tau) + tau) % tau / tau
+  }
+
+  function updateAiKarts(dt, time, raceActive, racingGo, playerProg) {
+    for (const k of aiKarts) {
+      if (!raceActive) {
+        // Park cleanly beside start grid when player isn't racing
+        placeAiKartAt(k, k.startAng)
+        continue
+      }
+      if (!racingGo) {
+        // Revving gently on starting grid during 3-2-1 countdown
+        placeAiKartAt(k, k.startAng)
+        k.node.position.y = 0.06 + Math.abs(sin(time * 26 + k.idx * 2)) * 0.03
+        k.node.updateMatrixWorld(true)
+        continue
+      }
+      if (k.finished) {
+        // Decelerate smoothly past finish gantry
+        k.speed = Math.max(0, k.speed - dt * 11)
+      } else {
+        // Competitive yet friendly rubber-banding around player's lap progress
+        const leadErr = k.progress - playerProg
+        const rubber = leadErr > 0.06 ? 0.90 : leadErr < -0.06 ? 1.09 : 1.0
+        const wave = 1 + 0.06 * sin(time * 1.9 + k.idx * 2.1)
+        const targetSpd = k.baseSpd * rubber * wave
+        k.speed += (targetSpd - k.speed) * Math.min(1, dt * 4.2)
+      }
+      // Convert linear speed (m/s) to angular increment along ellipse
+      const rX = rx + k.lane, rZ = rz + k.lane * 0.82
+      const ds = Math.hypot(-sin(k.angle) * rX, cos(k.angle) * rZ)
+      const dAng = (k.speed * dt) / Math.max(8, ds)
+      k.angle += dAng
+      k.progress = Math.max(0, (k.angle - (-PI / 2)) / tau)
+      if (!k.finished && k.progress >= 1.0) {
+        k.finished = true
+        k.finishTime = time
+      }
+      placeAiKartAt(k, k.angle)
+    }
+  }
 
   // Shuttle Express State Machine (smooth decel -> station bell -> 2.8s stop -> accel!)
   let trainU = stationMeta[0]?.u ?? 0
@@ -544,6 +721,12 @@ function buildTransport(world, registerNeon) {
 
   return {
     car,
+    aiKarts,
+    constrainKartToTrack,
+    resetKartGrid,
+    setStartLight,
+    kartProgressFromPos,
+    updateAiKarts,
     train,
     trainCurve,
     stationMeta,
@@ -855,6 +1038,27 @@ function buildPlayground(world, registerNeon) {
     return { node: bd, r: 3.4 + i * 1.4, phase: i * 2.1, spd: 0.48 - i * 0.08 }
   })
 
+  // 5 Glowing Floating Lotus Lanterns for Duck Lake 1-round collection experience!
+  const lotusLampMat = new T.MeshStandardMaterial({
+    color: 0xff9ec8, emissive: 0xffc84e, emissiveIntensity: 1.15, roughness: 0.25
+  })
+  registerNeon(lotusLampMat, 0.7, 2.0)
+  const lotusLamps = [
+    [-5.8, -1.5], [-4.2, -5.8], [0.5, -6.8], [5.4, -4.6], [6.0, 1.2]
+  ].map(([fx, fz], i) => {
+    const g = group(lake, fx, 0.24, fz)
+    g.userData.dynamic = true
+    disc(g, 0x3eb368, 0, -0.06, 0, 0.88, 0.06).castShadow = false
+    const lamp = new T.Mesh(sphere, lotusLampMat)
+    lamp.scale.set(0.42, 0.36, 0.42)
+    lamp.position.y = 0.24
+    g.add(lamp)
+    const core = ball(g, 0xfff8c2, 0, 0.56, 0, 0.18)
+    core.castShadow = false
+    g.visible = false
+    return { node: g, lx: fx, lz: fz, wx: lx + fx, wz: lz + fz, collected: false, phase: i * 1.3 }
+  })
+
   return {
     platforms,
     balloon,
@@ -863,6 +1067,7 @@ function buildPlayground(world, registerNeon) {
     boat,
     lake,
     lakeR,
+    lotusLamps,
     trampolineMat: mat,
     stepBlocks,
     castleFlag,
@@ -872,6 +1077,11 @@ function buildPlayground(world, registerNeon) {
       lakeJet.scale.y = 0.85 + 0.22 * sin(t * 5.6)
       windsock.rotation.y = sin(t * 2.6) * 0.28
       castleFlag.rotation.y = sin(t * 3.1) * 0.18
+      for (const ll of lotusLamps) {
+        if (!ll.node.visible) continue
+        ll.node.position.y = 0.26 + 0.08 * sin(t * 3.4 + ll.phase)
+        ll.node.rotation.y = t * 1.2 + ll.phase
+      }
       if (!boatManual) {
         boat.position.set(5.4 * sin(t * 0.48), 0.26 + 0.08 * cos(t * 3.8), 5.4 * cos(t * 0.48))
         boat.rotation.y = t * 0.48
@@ -910,6 +1120,7 @@ export function buildClassicRides(world, registerNeon) {
     ...transport,
     cabins: ferris.cabins,
     wheelTopY: ferris.topY,
+    getWheelSpinAngle: ferris.getSpinAngle,
     ponies: roundabout.ponies,
     sparkleWheel: ferris.sparkle,
     boostCarousel: roundabout.boost,

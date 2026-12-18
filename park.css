@@ -6,7 +6,7 @@ button,a,footer,dialog{font:inherit;color:inherit;text-decoration:none;border:3p
 button,a{cursor:pointer}
 button:hover,a:hover{filter:brightness(1.06)}
 button:active{transform:translateY(3px)}
-header,nav,footer,#action,#funBtn,#viewToggle,#miniMapBtn,#trainHud,output,#pad,#roll,#jump{position:fixed;z-index:2}
+header,nav,footer,#action,#funBtn,#viewToggle,#miniMapBtn,#trainHud,#rideProgress,#raceHud,#balloonChoice,output,#pad,#roll,#jump{position:fixed;z-index:2}
 header{top:16px;left:18px}
 #book{text-align:left;padding:8px 14px}
 #score{display:block;color:#9e5018;font-size:13px;margin-top:3px}
@@ -16,13 +16,36 @@ nav{display:flex;gap:8px;right:18px;top:16px;flex-wrap:wrap;justify-content:flex
 #miniMapBtn{left:18px;bottom:68px;padding:4px;border-radius:20px;width:136px;height:136px;overflow:hidden;background:#205c84;border:3px solid #fffdf6;box-shadow:0 4px #184366,0 8px 18px #10203a44}
 #miniMap{width:100%;height:100%;border-radius:15px;display:block}
 #zoneTag{position:absolute;left:50%;bottom:4px;translate:-50% 0;background:#271a33d8;color:#fff7da;font-size:11px;padding:2px 8px;border-radius:12px;white-space:nowrap;pointer-events:none}
-footer,#action,output,#trainHud{left:50%;translate:-50% 0;white-space:nowrap}
+footer,#action,output,#trainHud,#rideProgress,#raceHud,#balloonChoice{left:50%;translate:-50% 0;white-space:nowrap}
 footer{bottom:16px;font-size:12.5px;pointer-events:none;padding:7px 14px}
 kbd{font:700 12px Arial;padding:3px 6px;background:#7d5437;border-radius:6px;color:white}
 #action{bottom:74px;font-size:16px}
 #funBtn{right:18px;bottom:74px;background:#ffcf54;color:#4e2c14;font-size:14px;padding:9px 14px}
 #viewToggle{right:18px;bottom:124px;background:#597bff;color:#fff;box-shadow:0 4px #3751b8,0 6px 14px #1d275444;font-size:14px;padding:8px 14px}
 #trainHud{top:74px;background:#203459e6;color:#ffe694;border:2px solid #ffe59c;border-radius:20px;padding:6px 15px;font-size:13px;pointer-events:none;box-shadow:0 4px 12px #0f1b3344}
+#rideProgress{top:72px;background:#241c3be8;color:#fff8e0;border:2px solid #ffe285;border-radius:22px;padding:7px 16px;min-width:250px;max-width:90vw;text-align:center;pointer-events:none;box-shadow:0 6px 18px #0f152e55}
+#rideProgText{display:block;font-size:13px;margin-bottom:5px;white-space:normal}
+.prog-track{height:7px;background:#ffffff2a;border-radius:999px;overflow:hidden}
+#rideProgFill{display:block;height:100%;width:0%;background:linear-gradient(90deg,#3ef0d8,#ffe066,#ff7ca8);border-radius:999px;transition:width .12s linear}
+#raceHud{top:124px;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none}
+#raceBanner{font-size:32px;color:#ffe45c;text-shadow:0 4px 16px #181028cc,0 0 12px #ff5a7e;letter-spacing:2px}
+#raceBanner:empty{display:none}
+#raceStats{background:#1b2848eb;color:#fff8dc;border:2px solid #ffd564;border-radius:20px;padding:6px 16px;font-size:13.5px;box-shadow:0 5px 14px #0e162e55}
+#raceStats:empty{display:none}
+#balloonChoice{bottom:74px;display:flex;gap:12px;flex-wrap:wrap;justify-content:center;max-width:94vw;white-space:normal}
+#balloonLandBtn{background:#008b83;color:#fff;box-shadow:0 4px #075e60,0 6px 16px #1e284444;font-size:15px}
+#balloonJumpBtn{background:#ff6b52;color:#fff;box-shadow:0 4px #b83d2a,0 6px 16px #3a191444;font-size:15px}
+#fadeMask{position:fixed;inset:0;background:radial-gradient(circle at 50% 50%,#146a9c,#071c3a);opacity:0;pointer-events:none;transition:opacity .35s ease;z-index:40}
+#fadeMask.show{opacity:1;pointer-events:auto}
+#rideResult{padding:8px 4px}
+.result-badge{font-size:52px;line-height:1.1;margin-bottom:4px;animation:popIn .42s cubic-bezier(.22,1.3,.36,1)}
+@keyframes popIn{from{transform:scale(.5);opacity:0}to{transform:scale(1);opacity:1}}
+.result-stats{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0 12px}
+.result-pill{background:#fff0c4;border:2px solid #f0be6a;color:#5c3214;border-radius:16px;padding:6px 12px;font-size:13.5px}
+.result-pill.stamp{background:#118f82;border-color:#8cf6e8;color:#fff}
+.result-cheer{margin:6px auto 14px;max-width:480px;line-height:1.6;font-size:14px;background:#eef8ff;color:#23446a;padding:10px 14px;border-radius:16px}
+.btn-replay{background:#ff9f38;color:#fff;box-shadow:0 4px #bd6714,0 6px 14px #3a230a38;font-size:15.5px;padding:10px 22px}
+.btn-leave{background:#008b83;color:#fff;box-shadow:0 4px #075e60,0 6px 14px #102a2e38;font-size:15.5px;padding:10px 22px}
 output{top:max(12%,96px);width:max-content;max-width:92vw;white-space:normal;text-align:center;background:#342339e0;padding:8px 16px;border-radius:28px;color:white;pointer-events:none}
 output:empty,#jump,#pad,#roll{display:none}
 #compass{position:fixed;left:50%;top:22%;translate:-50%;background:#42253de8;color:#ffe48b;border-radius:24px;padding:6px 14px;pointer-events:none;z-index:2}
@@ -72,6 +95,13 @@ body:has(#viewPhoto:not([hidden]),#meetUp:not([hidden])) output{top:max(18%,132p
   #zoneTag{font-size:9px;padding:1px 5px}
   #viewPhoto,#meetUp{top:calc(max(8px,env(safe-area-inset-top)) + 48px);right:max(8px,env(safe-area-inset-right));font-size:11.5px;padding:5px 9px}
   #trainHud{top:calc(max(8px,env(safe-area-inset-top)) + 98px);font-size:11px;padding:4px 10px;max-width:88vw;white-space:normal;text-align:center}
+  #rideProgress{top:calc(max(8px,env(safe-area-inset-top)) + 52px);min-width:200px;padding:5px 12px}
+  #rideProgText{font-size:11px}
+  #raceHud{top:calc(max(8px,env(safe-area-inset-top)) + 104px)}
+  #raceBanner{font-size:24px}
+  #raceStats{font-size:11.5px;padding:4px 11px}
+  #balloonChoice{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 118px);gap:8px}
+  #balloonLandBtn,#balloonJumpBtn{font-size:12.5px;padding:7px 12px}
   #pad,#jump,#roll{display:grid;place-items:center;bottom:max(16px,env(safe-area-inset-bottom));border-radius:50%;opacity:.88}
   #pad{background:#fff8e1aa;border:3px solid white;width:96px;height:96px;left:max(14px,env(safe-area-inset-left))}
   #pad i{width:40px;height:40px;border-radius:50%;background:#b98150}

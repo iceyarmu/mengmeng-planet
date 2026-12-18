@@ -9,20 +9,20 @@
 <link rel="stylesheet" href="./park.css">
 <body>
 <header>
-  <button id="book" title="打开游乐场导览与快捷传送">
+  <button id="book" title="打开全园导览与路线导航">
     <span>萌萌奇幻游乐场</span>
     <strong id="score"></strong>
   </button>
 </header>
 <nav>
   <button id="timeBtn" title="切换晴天 / 晚霞 / 星夜霓虹 (T)">☀ 晴天</button>
-  <button id="map" title="全园导览与快捷传送 (M)">导览传送</button>
+  <button id="map" title="全园导览与路线导航 (M)">全园导览</button>
   <button id="mute" title="开关音乐与音效">🔊</button>
   <a href="./index.html">回家</a>
   <a href="./challenge.html">闯关</a>
   <a href="./bay.html">海湾</a>
 </nav>
-<button id="miniMapBtn" title="点击打开全园导览与快捷传送 (M)">
+<button id="miniMapBtn" title="点击打开全园导览图 (M)">
   <canvas id="miniMap" width="240" height="240"></canvas>
   <span id="zoneTag">星光庆典广场</span>
 </button>
@@ -30,13 +30,26 @@
 <a id="meetUp" href="./index.html#wheel" hidden>回家邀伙伴看夕阳</a>
 <div id="speedLines" hidden></div>
 <div id="trainHud" hidden></div>
+<div id="rideProgress" hidden>
+  <span id="rideProgText">体验中…</span>
+  <div class="prog-track"><i id="rideProgFill"></i></div>
+</div>
+<div id="raceHud" hidden>
+  <strong id="raceBanner"></strong>
+  <span id="raceStats"></span>
+</div>
 <output id="notice"></output>
 <div id="compass" hidden><b>➤</b><span></span></div>
+<div id="balloonChoice" hidden>
+  <button id="balloonLandBtn" type="button">E · 🛬 缓慢降落回地面</button>
+  <button id="balloonJumpBtn" type="button">空格 · 🪂 跳伞滑翔空降</button>
+</div>
 <button id="action" hidden></button>
 <button id="viewToggle" hidden title="切换第一/第三人称视角 (V)">V · 👁️ 切换视角</button>
-<button id="funBtn" title="设施特效 / 放气球 / 极光秀 (F)">F · 🎈 放气球</button>
-<footer><kbd>WASD</kbd> 移动/划船　<kbd>空格</kbd> 二段跳/伞降　<kbd>Shift</kbd> 翻滚　<kbd>E</kbd> 设施/美食/售卖机/站台　<kbd>F</kbd> 特效/极光秀　<kbd>V</kbd> 过山车视角　<kbd>M</kbd> 导览传送　<kbd>T</kbd> 昼夜</footer>
+<button id="funBtn" title="设施特效 / 放气球 / 汽笛彩烟 (F)">F · 🎈 放气球</button>
+<footer><kbd>WASD</kbd> 移动/驾驶　<kbd>空格</kbd> 二段跳/伞降　<kbd>Shift</kbd> 翻滚　<kbd>E</kbd> 设施/代步车/烟花/海洋馆　<kbd>F</kbd> 特效　<kbd>V</kbd> 过山车视角　<kbd>M</kbd> 导览地图　<kbd>T</kbd> 昼夜</footer>
 <div id="pad"><i></i></div><button id="roll">翻滚</button><button id="jump">跳跃</button>
+<div id="fadeMask"></div>
 <dialog>
   <section id="souvenir" hidden>
     <h2>摩天轮的约定</h2>
@@ -45,23 +58,33 @@
     <button id="keepPlaying">继续玩</button>
     <a href="./index.html#wheel" id="framePhoto">回家挂合照</a>
   </section>
+  <section id="rideResult" hidden>
+    <div id="resultBadge" class="result-badge">🎢</div>
+    <h2 id="resultTitle">本轮体验完成！</h2>
+    <div id="resultStats" class="result-stats"></div>
+    <p id="resultCheer" class="result-cheer"></p>
+    <div class="dialog-actions">
+      <button id="resultReplay" type="button" class="btn-replay">🔄 再来一轮</button>
+      <button id="resultLeave" type="button" class="btn-leave">🚶 离开设施</button>
+    </div>
+  </section>
   <section id="parkMap">
-    <h2>巨型游乐场导览 &amp; 快捷传送</h2>
+    <h2>巨型游乐场导览 &amp; 路线导航</h2>
     <div class="atlas-wrap">
       <canvas id="atlasMap" width="760" height="760"></canvas>
       <div class="atlas-side">
         <p id="tip"></p>
         <div id="tpGrid"></div>
         <div class="station-strip">
-          <span>🚂 穿梭小火车站台：</span>
+          <span>🚂 观光小火车站台 &amp; 🛺 站旁电动代步车租赁点（点击设为导航目标）：</span>
           <div id="stationBtns"></div>
         </div>
-        <p class="reward">点击任意项目立即快捷传送！每枚印章送一件纪念品，回家打开背包就能摆上展架。</p>
+        <p class="reward">点击任意项目、站台或地图位置即可开启罗盘路线导航！推荐搭乘环园小火车或租电动观光代步车轻松畅游全园，每枚印章均可回家摆上客厅展架。</p>
       </div>
     </div>
     <div class="dialog-actions">
-      <button id="back">回到星光广场</button>
-      <button id="close">继续游玩</button>
+      <button id="clearNav" type="button">🧭 清除导航</button>
+      <button id="close" type="button">继续游玩</button>
     </div>
   </section>
 </dialog>
