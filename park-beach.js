@@ -502,48 +502,94 @@ export function buildBeachAndWaterSports(world, registerNeon) {
     const frondItems = []
     const coconutItems = []
 
+    // Build graceful arched feathered palm frond geometry (curved leaf blade tapering to soft tip)
+    const frondGeo = (() => {
+      const segL = 7
+      const pos = []
+      const idx = []
+      for (let i = 0; i <= segL; i++) {
+        const f = i / segL
+        const z = f * 3.15
+        // Graceful upward rise then soft tropical droop
+        const y = sin(f * PI * 0.88) * 0.48 - f * f * 0.72
+        // Leaf blade widens quickly then tapers to a feathered point
+        const halfW = sin(Math.pow(f, 0.65) * PI) * 0.54
+        const droopSide = halfW * 0.26
+        pos.push(-halfW, y - droopSide, z, 0, y + 0.04, z, halfW, y - droopSide, z)
+      }
+      for (let i = 0; i < segL; i++) {
+        const r = i * 3
+        idx.push(r, r + 3, r + 1, r + 1, r + 3, r + 4)
+        idx.push(r + 1, r + 4, r + 2, r + 2, r + 4, r + 5)
+      }
+      const g = new T.BufferGeometry()
+      g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+      g.setIndex(idx)
+      g.computeVertexNormals()
+      return g
+    })()
+
     for (let i = 0; i < palmCoords.length; i++) {
       const [px, pz, lean, sc] = palmCoords[i]
       const r = hypot(px, pz)
       const baseY = sandSurfaceY(r)
       const leanDir = atan2(pz, px) + (i % 2 === 0 ? 0.35 : -0.35)
-      const segs = 5
+      // Smooth 7-segment gracefully curved coconut trunk
+      const segs = 7
+      const totalH = 6.2 * sc
       let cx = px, cy = baseY, cz = pz
       for (let s = 0; s < segs; s++) {
-        const frac = (s + 0.5) / segs
-        const segH = 1.25 * sc
-        const bend = lean * (s + 0.8) * 0.45
-        const nx = cx + cos(leanDir) * bend * 0.55
-        const nz = cz + sin(leanDir) * bend * 0.55
-        const radius = (0.31 - frac * 0.13) * sc
+        const f0 = s / segs
+        const f1 = (s + 1) / segs
+        const curve0 = lean * Math.pow(f0, 1.55) * 4.4 * sc
+        const curve1 = lean * Math.pow(f1, 1.55) * 4.4 * sc
+        const x0 = px + cos(leanDir) * curve0
+        const z0 = pz + sin(leanDir) * curve0
+        const y0 = baseY + f0 * totalH
+        const x1 = px + cos(leanDir) * curve1
+        const z1 = pz + sin(leanDir) * curve1
+        const y1 = baseY + f1 * totalH
+        const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0
+        const segLen = sqrt(dx * dx + dy * dy + dz * dz)
+        const radius = (0.30 - ((f0 + f1) * 0.5) * 0.14) * sc
         trunkSegItems.push({
-          x: (cx + nx) * 0.5,
-          y: cy + segH * 0.48,
-          z: (cz + nz) * 0.5,
-          rx: sin(leanDir) * bend * 0.35,
+          x: (x0 + x1) * 0.5,
+          y: (y0 + y1) * 0.5,
+          z: (z0 + z1) * 0.5,
+          rx: dz / max(0.01, dy),
           ry: 0,
-          rz: -cos(leanDir) * bend * 0.35,
-          sx: radius, sy: segH * 1.08, sz: radius,
-          color: s % 2 === 0 ? 0x9b5d36 : 0x894e2c
+          rz: -dx / max(0.01, dy),
+          sx: radius, sy: segLen * 1.12, sz: radius,
+          color: s % 2 === 0 ? 0xa3643c : 0x8e522e
         })
-        cx = nx; cz = nz; cy += segH * 0.95
+        cx = x1; cy = y1; cz = z1
       }
 
-      // Lush arching tropical palm fronds (7 feathered leaves per crown)
-      const frondCount = 7
-      for (let f = 0; f < frondCount; f++) {
-        const a = (f / frondCount) * tau + i * 0.65
-        const droop = 0.38 + (f % 2) * 0.16
-        const reach = 1.85 * sc
+      // Lush 10-frond dual-tier arching tropical palm crown (6 outer graceful drooping + 4 upper buoyant fronds)
+      for (let f = 0; f < 6; f++) {
+        const a = (f / 6) * tau + i * 0.65
         frondItems.push({
-          x: cx + cos(a) * reach * 0.72,
-          y: cy + 0.25 - (f % 2) * 0.12,
-          z: cz + sin(a) * reach * 0.72,
-          rx: droop,
-          ry: atan2(cos(a), sin(a)),
+          x: cx,
+          y: cy + 0.05,
+          z: cz,
+          rx: 0.12 + (f % 2) * 0.08,
+          ry: a,
           rz: 0,
-          sx: 0.78 * sc, sy: 0.11 * sc, sz: 3.15 * sc,
-          color: f % 2 === 0 ? 0x39b85c : 0x52cc69
+          sx: 1.02 * sc, sy: 1.0 * sc, sz: 1.08 * sc,
+          color: f % 2 === 0 ? 0x35b85a : 0x4fd06b
+        })
+      }
+      for (let f = 0; f < 4; f++) {
+        const a = (f / 4) * tau + i * 0.65 + 0.42
+        frondItems.push({
+          x: cx,
+          y: cy + 0.18,
+          z: cz,
+          rx: -0.24,
+          ry: a,
+          rz: 0,
+          sx: 0.88 * sc, sy: 0.95 * sc, sz: 0.88 * sc,
+          color: f % 2 === 0 ? 0x5ad870 : 0x3ec464
         })
       }
 
@@ -551,10 +597,10 @@ export function buildBeachAndWaterSports(world, registerNeon) {
       for (let k = 0; k < 3; k++) {
         const ca = k * (tau / 3) + i
         coconutItems.push({
-          x: cx + cos(ca) * 0.32 * sc,
-          y: cy - 0.12,
-          z: cz + sin(ca) * 0.32 * sc,
-          sx: 0.22 * sc, sy: 0.25 * sc, sz: 0.22 * sc,
+          x: cx + cos(ca) * 0.30 * sc,
+          y: cy - 0.14,
+          z: cz + sin(ca) * 0.30 * sc,
+          sx: 0.21 * sc, sy: 0.24 * sc, sz: 0.21 * sc,
           color: k === 0 ? 0x5e3a1e : 0x724926
         })
       }
@@ -569,8 +615,8 @@ export function buildBeachAndWaterSports(world, registerNeon) {
       { castShadow: true, receiveShadow: true }
     ))
     root.add(createInstancedBatch(
-      new T.SphereGeometry(0.5, 9, 6),
-      new T.MeshStandardMaterial({ roughness: 0.68 }),
+      frondGeo,
+      new T.MeshStandardMaterial({ roughness: 0.62, side: T.DoubleSide }),
       frondItems,
       { castShadow: true }
     ))
@@ -1216,7 +1262,27 @@ export function buildBeachAndWaterSports(world, registerNeon) {
     yachtSeatAnchors.push(anc)
   }
 
-  // 6 Glowing Golden Star-Ring Buoys along cruiseCurve
+  // 6 Charming Red-White Maritime Pontoon Buoys + Hovering Golden 5-Pointed Star & Sea-Blue Glow Halo
+  const starShape = new T.Shape()
+  for (let k = 0; k < 10; k++) {
+    const sa = (k * PI) / 5 - PI / 2
+    const sr = k % 2 === 0 ? 0.76 : 0.34
+    const sx = cos(sa) * sr, sy = sin(sa) * sr
+    if (k === 0) starShape.moveTo(sx, sy); else starShape.lineTo(sx, sy)
+  }
+  starShape.closePath()
+  const buoyStarGeo = new T.ExtrudeGeometry(starShape, {
+    depth: 0.22, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 2
+  })
+  buoyStarGeo.center()
+
+  const buoyRedMat = new T.MeshStandardMaterial({ color: 0xf24646, roughness: 0.38 })
+  const buoyWhiteMat = new T.MeshStandardMaterial({ color: 0xfffaf0, roughness: 0.42 })
+  const buoyHaloMat = new T.MeshStandardMaterial({
+    color: 0x5cf2ff, emissive: 0x18c8ff, emissiveIntensity: 1.05, roughness: 0.18
+  })
+  regNeon(buoyHaloMat, 0.75, 2.2)
+
   const yachtBuoys = []
   const buoyUs = [0.14, 0.27, 0.41, 0.56, 0.71, 0.85]
   const buoyLatOffs = [1.9, -2.1, 2.2, -1.8, 2.0, -1.9]
@@ -1228,28 +1294,48 @@ export function buildBeachAndWaterSports(world, registerNeon) {
     const bx = _bPos.x + _bSide.x * buoyLatOffs[i]
     const bz = _bPos.z + _bSide.z * buoyLatOffs[i]
 
-    const bg = group(root, bx, -1.12, bz)
+    const bg = group(root, bx, -1.16, bz)
     bg.rotation.y = atan2(_bTan.x, _bTan.z)
     bg.userData.dynamic = true
+
+    // Floating red-and-white maritime pontoon base sitting cleanly on the water
+    const floatRing = new T.Mesh(new T.TorusGeometry(0.95, 0.28, 10, 24), buoyRedMat)
+    floatRing.rotation.x = PI / 2
+    floatRing.position.y = 0.16
+    bg.add(floatRing)
+    disc(bg, buoyWhiteMat, 0, 0.26, 0, 0.78, 0.36)
+    disc(bg, buoyRedMat, 0, 0.56, 0, 0.62, 0.24)
+    disc(bg, buoyWhiteMat, 0, 0.86, 0, 0.42, 0.36)
+    // Slim maritime beacon mast
+    disc(bg, buoyRedMat, 0, 1.38, 0, 0.11, 0.75)
+
+    // Hovering rotating 5-pointed golden star + orbiting sea-blue glowing halo ring!
     const ringMat = new T.MeshStandardMaterial({
-      color: 0xffda57, emissive: 0xffb326, emissiveIntensity: 0.95, roughness: 0.22
+      color: 0xffda46, emissive: 0xffae1e, emissiveIntensity: 1.05, roughness: 0.2, metalness: 0.25
     })
-    regNeon(ringMat, 0.65, 2.3)
-    const arch = new T.Mesh(new T.TorusGeometry(2.65, 0.2, 10, 26, PI), ringMat)
-    arch.position.y = 0.25
-    bg.add(arch)
-    // Buoy pontoons on left & right base
-    for (const side of [-1, 1]) {
-      disc(bg, coralMat, side * 2.65, 0.22, 0, 0.42, 0.52)
-      disc(bg, creamMat, side * 2.65, 0.44, 0, 0.36, 0.16)
-    }
-    const star = new T.Mesh(new T.OctahedronGeometry(0.45, 0), ringMat)
-    star.position.set(0, 3.35, 0)
+    regNeon(ringMat, 0.7, 2.4)
+    const star = new T.Mesh(buoyStarGeo, ringMat)
+    star.position.set(0, 2.55, 0)
     bg.add(star)
+
+    const halo = new T.Mesh(new T.TorusGeometry(1.12, 0.085, 8, 28), buoyHaloMat)
+    halo.position.set(0, 2.55, 0)
+    halo.rotation.x = 0.42
+    bg.add(halo)
+
+    // Subtle sea-surface white water-line foam collar around the floating buoy
+    const waterCollar = new T.Mesh(
+      new T.RingGeometry(1.05, 1.55, 24),
+      new T.MeshBasicMaterial({ color: 0xe6fbff, transparent: true, opacity: 0.48, side: T.DoubleSide, depthWrite: false })
+    )
+    waterCollar.rotation.x = -PI / 2
+    waterCollar.position.y = 0.06
+    bg.add(waterCollar)
 
     yachtBuoys.push({
       group: bg,
       star,
+      halo,
       ringMat,
       x: bx,
       z: bz,
@@ -1722,11 +1808,19 @@ export function buildBeachAndWaterSports(world, registerNeon) {
     let yachtBuoyJustHit = false
     const isYachtActive = !!(yachtActive || yachtRiding)
 
-    // Animate golden buoys gently bobbing & spinning star toppers
+    // Animate maritime buoys gently bobbing & swaying on sea waves with spinning 5-point stars & sea-blue halos
     for (let i = 0; i < yachtBuoys.length; i++) {
       const b = yachtBuoys[i]
-      b.group.position.y = -1.12 + sin(time * 2.3 + i * 1.1) * 0.12
-      b.star.rotation.y = time * 2.6 + i
+      b.group.position.y = -1.16 + sin(time * 2.3 + i * 1.1) * 0.12
+      b.group.rotation.x = sin(time * 1.9 + i * 1.4) * 0.08
+      b.group.rotation.z = cos(time * 1.7 + i * 0.9) * 0.08
+      b.star.rotation.y = time * 2.4 + i
+      b.star.position.y = 2.55 + sin(time * 3.0 + i) * 0.14
+      if (b.halo) {
+        b.halo.rotation.z = time * 1.6 + i
+        b.halo.rotation.y = -time * 1.1 + i
+        b.halo.position.y = b.star.position.y
+      }
       if (b.flash > 0) {
         b.flash = max(0, b.flash - safeDt * 1.8)
         b.star.scale.setScalar(1 + b.flash * 0.7)

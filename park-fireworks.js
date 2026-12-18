@@ -5,17 +5,17 @@ const { sin, cos, PI, max, min, abs, sqrt, pow, random } = Math
 const tau = PI * 2
 
 const SHOW_DURATION = 28.0
-const MAX_PARTICLES = 4000
+const MAX_PARTICLES = 6400
 const STYLES = ['chrysanthemum', 'willow', 'heart', 'ring', 'crossette']
 
-// Fairytale Disney color palettes (primary, secondary, accent/glitter)
+// High-saturation Disney jewel-tone palettes (zero pastel washout under additive blending!)
 const PALETTES = [
-  [0xff6ba9, 0xffe07d, 0xfff8e0], // Sakura Pink & Champagne Gold
-  [0x4ae6ff, 0x9b7cff, 0xe8fbff], // Starlight Cyan & Royal Violet
-  [0xffd55a, 0xff9b42, 0xfff6c2], // Imperial Warm Gold Willow
-  [0xff5e7a, 0x4ef5c4, 0xfff2a8], // Coral Rose & Mint Spark
-  [0xc77dff, 0xff7ad9, 0xfff0ff], // Fairy Lavender & Magenta
-  [0x56b8ff, 0xffe566, 0xffffff]  // Cinderella Sky Blue & Gold
+  [0xff2d88, 0xffd23f, 0xff62b0], // Vivid Magenta Rose & Royal Gold
+  [0x18f2ff, 0xb86bff, 0x3da8ff], // Aurora Cyan & Star Violet
+  [0xffd23f, 0xff6a1a, 0xffe46b], // Imperial Gold & Amber Waterfall
+  [0xff3b3b, 0x2eff9c, 0xffd23f], // Ruby Red & Emerald Spark
+  [0xb86bff, 0xff2d88, 0x18f2ff], // Starlight Purple, Magenta & Cyan
+  [0x2eff9c, 0x18f2ff, 0xffd23f]  // Emerald, Aurora Cyan & Gold
 ]
 
 function makeGlowSpriteTexture() {
@@ -23,27 +23,27 @@ function makeGlowSpriteTexture() {
   canvas.width = canvas.height = 128
   const c = canvas.getContext('2d')
   c.clearRect(0, 0, 128, 128)
-  // Soft outer luminous halo
-  const g = c.createRadialGradient(64, 64, 0, 64, 64, 62)
+  // Crisp pinpoint star core + controlled saturated outer halo (prevents white blow-out!)
+  const g = c.createRadialGradient(64, 64, 0, 64, 64, 60)
   g.addColorStop(0.0, 'rgba(255,255,255,1.0)')
-  g.addColorStop(0.18, 'rgba(255,255,255,0.92)')
-  g.addColorStop(0.42, 'rgba(255,255,255,0.42)')
-  g.addColorStop(0.75, 'rgba(255,255,255,0.08)')
+  g.addColorStop(0.14, 'rgba(255,255,255,0.88)')
+  g.addColorStop(0.34, 'rgba(255,255,255,0.44)')
+  g.addColorStop(0.68, 'rgba(255,255,255,0.10)')
   g.addColorStop(1.0, 'rgba(255,255,255,0.0)')
   c.fillStyle = g
   c.fillRect(0, 0, 128, 128)
 
-  // Subtle 4-point star sparkle diffraction cross
+  // Delicate 4-point star sparkle diffraction cross
   c.save()
   c.translate(64, 64)
   for (let i = 0; i < 2; i++) {
     c.rotate(PI / 2)
-    const sg = c.createLinearGradient(-52, 0, 52, 0)
+    const sg = c.createLinearGradient(-48, 0, 48, 0)
     sg.addColorStop(0, 'rgba(255,255,255,0)')
-    sg.addColorStop(0.5, 'rgba(255,255,255,0.45)')
+    sg.addColorStop(0.5, 'rgba(255,255,255,0.42)')
     sg.addColorStop(1, 'rgba(255,255,255,0)')
     c.fillStyle = sg
-    c.fillRect(-52, -2.5, 104, 5)
+    c.fillRect(-48, -2.0, 96, 4)
   }
   c.restore()
 
@@ -101,7 +101,7 @@ const FW_VERT = `
     vAlpha = aAlpha;
     vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
     float dist = max(1.0, -mvPos.z);
-    gl_PointSize = clamp(aSize * uPixelRatio * (340.0 / dist), 1.5, 96.0);
+    gl_PointSize = clamp(aSize * uPixelRatio * (395.0 / dist), 2.0, 108.0);
     gl_Position = projectionMatrix * mvPos;
   }
 `
@@ -115,9 +115,9 @@ const FW_FRAG = `
     vec4 tex = texture2D(uTex, gl_PointCoord);
     float a = tex.a * vAlpha;
     if(a <= 0.006) discard;
-    // White-hot luminous center transitioning to rich firework tint
-    vec3 col = mix(vColor, vec3(1.0, 0.99, 0.96), smoothstep(0.55, 0.98, tex.a) * 0.52);
-    gl_FragColor = vec4(col * 1.35, a);
+    // Preserve rich jewel-like outer firework color; only a crisp tiny pinpoint center warms toward gold-white
+    vec3 col = mix(vColor, vec3(1.0, 0.98, 0.90), smoothstep(0.84, 1.0, tex.a) * 0.28);
+    gl_FragColor = vec4(col * 1.12, clamp(a * 0.78, 0.0, 0.92));
   }
 `
 
@@ -212,15 +212,20 @@ export function buildCastleFireworks(scene, world, castleCenter = { x: 0, z: -26
   consoleNode.add(consoleSign)
 
   // =========================================================================
-  // 3. TWO DYNAMIC CASTLE FACADE ILLUMINATION LIGHTS
+  // 3. DYNAMIC CASTLE FACADE ILLUMINATION LIGHTS + NIGHT UPLIGHT
   // =========================================================================
-  const lightLeft = new T.PointLight(0xffb8d4, 0, 68, 1.45)
-  lightLeft.position.set(cx - 7.5, 23, cz + 6.5)
+  const lightLeft = new T.PointLight(0xff4fa8, 0, 86, 1.3)
+  lightLeft.position.set(cx - 8.5, 22, cz + 7.5)
   root.add(lightLeft)
 
-  const lightRight = new T.PointLight(0x7cd8ff, 0, 68, 1.45)
-  lightRight.position.set(cx + 7.5, 26, cz + 4.5)
+  const lightRight = new T.PointLight(0x2ce8ff, 0, 86, 1.3)
+  lightRight.position.set(cx + 8.5, 24, cz + 6.5)
   root.add(lightRight)
+
+  // Warm fairytale uplight bathing all 5 castle towers at night
+  const castleNightLight = new T.PointLight(0xffc988, 0, 56, 1.25)
+  castleNightLight.position.set(cx, 10.5, cz + 11.0)
+  root.add(castleNightLight)
 
   let lightLIntensity = 0
   let lightRIntensity = 0
@@ -230,12 +235,12 @@ export function buildCastleFireworks(scene, world, castleCenter = { x: 0, z: -26
   function flashCastleLights(hexColor, strength = 1.0, sideX = 0) {
     tmpColor.setHex(hexColor)
     if (sideX <= 0) {
-      lightLeft.color.lerp(tmpColor, 0.72)
-      lightLIntensity = max(lightLIntensity, 34 * strength)
+      lightLeft.color.lerp(tmpColor, 0.8)
+      lightLIntensity = max(lightLIntensity, 56 * strength)
     }
     if (sideX >= 0) {
-      lightRight.color.lerp(tmpColor, 0.72)
-      lightRIntensity = max(lightRIntensity, 34 * strength)
+      lightRight.color.lerp(tmpColor, 0.8)
+      lightRIntensity = max(lightRIntensity, 56 * strength)
     }
   }
 
@@ -352,28 +357,28 @@ export function buildCastleFireworks(scene, world, castleCenter = { x: 0, z: -26
 
   function burstShell(x, y, z, style, palette, scale = 1.0, isFinale = false) {
     const [colA, colB, colC] = palette
-    flashCastleLights(colA, isFinale ? 1.55 : 1.05, x - cx)
+    flashCastleLights(colA, isFinale ? 1.65 : 1.15, x - cx)
 
-    // Bright initial flash core burst
-    for (let i = 0; i < 14; i++) {
+    // Crisp warm-gold ignition spark core (kept compact so outer jewel colors never wash out!)
+    for (let i = 0; i < 6; i++) {
       const a = random() * tau
       const e = (random() - 0.5) * PI
-      const sp = (2.5 + random() * 4.5) * scale
+      const sp = (2.2 + random() * 3.4) * scale
       spawnParticle(x, y, z, cos(e) * cos(a) * sp, sin(e) * sp, cos(e) * sin(a) * sp, {
-        life: 0.45 + random() * 0.25,
-        size: 2.8 * scale,
+        life: 0.34 + random() * 0.18,
+        size: 2.2 * scale,
         drag: 0.9,
-        grav: 1.5,
-        hex0: 0xffffff,
-        hex1: colC,
+        grav: 1.4,
+        hex0: 0xffe48a,
+        hex1: colA,
         twinkle: 0.0
       })
     }
 
     if (style === 'chrysanthemum') {
-      // Uniform 3D Fibonacci spherical bloom with dual-color transition + glittering tips
-      const count = Math.round(145 * min(1.35, scale))
-      const speedBase = 16.5 * scale
+      // Grand 3D Fibonacci spherical bloom with intense pure-hue petals + long colored streamer trails
+      const count = Math.round(172 * min(1.4, scale))
+      const speedBase = 21.5 * scale
       for (let i = 0; i < count; i++) {
         const yUnit = 1 - (i / (count - 1)) * 2
         const rad = sqrt(max(0, 1 - yUnit * yUnit))
@@ -381,156 +386,156 @@ export function buildCastleFireworks(scene, world, castleCenter = { x: 0, z: -26
         const jitter = 0.88 + random() * 0.24
         const sp = speedBase * jitter
         spawnParticle(x, y, z, cos(theta) * rad * sp, yUnit * sp, sin(theta) * rad * sp, {
-          life: 1.75 + random() * 0.55,
-          size: (1.85 + random() * 0.7) * scale,
-          drag: 0.955,
-          grav: 4.4,
+          life: 2.05 + random() * 0.65,
+          size: (2.35 + random() * 0.8) * scale,
+          drag: 0.956,
+          grav: 4.3,
           hex0: i % 3 === 0 ? colB : colA,
           hex1: i % 2 === 0 ? colC : colB,
-          twinkle: 0.55,
-          kind: i % 4 === 0 ? 1 : 0
+          twinkle: 0.52,
+          kind: i % 3 === 0 ? 1 : 0
         })
       }
-      // Inner secondary peony core sphere
-      const innerCount = 46
+      // Contrasting vivid inner peony core
+      const innerCount = 54
       for (let i = 0; i < innerCount; i++) {
         const yUnit = 1 - (i / (innerCount - 1)) * 2
         const rad = sqrt(max(0, 1 - yUnit * yUnit))
         const theta = i * 2.3999632 + 0.5
         const sp = speedBase * 0.48 * (0.9 + random() * 0.2)
         spawnParticle(x, y, z, cos(theta) * rad * sp, yUnit * sp, sin(theta) * rad * sp, {
-          life: 1.35 + random() * 0.4,
-          size: 1.55 * scale,
+          life: 1.55 + random() * 0.45,
+          size: 1.95 * scale,
           drag: 0.948,
-          grav: 3.6,
-          hex0: colC,
-          hex1: colB,
+          grav: 3.4,
+          hex0: colB,
+          hex1: colA,
           twinkle: 0.7
         })
       }
     } else if (style === 'willow') {
-      // Grand cascading golden willow waterfall draping down toward castle spires
-      const count = Math.round(155 * min(1.35, scale))
-      const speedBase = 15.2 * scale
+      // Majestic cascading golden-amber weeping willow waterfall draping toward the castle spires
+      const count = Math.round(182 * min(1.4, scale))
+      const speedBase = 19.2 * scale
       for (let i = 0; i < count; i++) {
         const yUnit = 1 - (i / (count - 1)) * 2
         const rad = sqrt(max(0, 1 - yUnit * yUnit))
         const theta = i * 2.3999632
         const sp = speedBase * (0.78 + random() * 0.36)
-        spawnParticle(x, y, z, cos(theta) * rad * sp, yUnit * sp + 2.2, sin(theta) * rad * sp, {
-          life: 2.75 + random() * 0.85,
-          size: (2.05 + random() * 0.65) * scale,
+        spawnParticle(x, y, z, cos(theta) * rad * sp, yUnit * sp + 3.0, sin(theta) * rad * sp, {
+          life: 3.1 + random() * 0.9,
+          size: (2.45 + random() * 0.75) * scale,
           drag: 0.962,
-          grav: 6.4,
-          hex0: 0xffe99a,
-          hex1: i % 3 === 0 ? 0xffa64d : 0xffd268,
+          grav: 6.2,
+          hex0: 0xffd23f,
+          hex1: i % 3 === 0 ? 0xff6a1a : 0xffaa24,
           twinkle: 0.42,
           kind: 1 // spawns cascading trailing golden ember sparks!
         })
       }
     } else if (style === 'heart') {
-      // Romantic 3D Heart parametric bloom facing South Plaza (+Z)
-      const count = 136
-      const heartScale = 0.92 * scale
+      // Giant unmistakable romantic Magenta-Pink & Royal-Gold 3D Heart facing South Plaza (+Z)
+      const count = 156
+      const heartScale = 1.18 * scale
       for (let i = 0; i < count; i++) {
         const t = (i / count) * tau
         const hx = 16 * pow(sin(t), 3)
         const hy = 13 * cos(t) - 5 * cos(2 * t) - 2 * cos(3 * t) - cos(4 * t)
-        const depthJit = (random() - 0.5) * 3.2
-        spawnParticle(x, y, z, hx * heartScale, hy * heartScale + 1.5, depthJit * scale, {
-          life: 2.15 + random() * 0.55,
-          size: (2.15 + random() * 0.55) * scale,
-          drag: 0.946,
-          grav: 2.4,
-          hex0: 0xff6da8,
-          hex1: i % 3 === 0 ? 0xffe484 : 0xffa8d4,
-          twinkle: 0.65,
-          kind: i % 5 === 0 ? 1 : 0
+        const depthJit = (random() - 0.5) * 2.4
+        spawnParticle(x, y, z, hx * heartScale, hy * heartScale + 1.8, depthJit * scale, {
+          life: 2.5 + random() * 0.65,
+          size: (2.65 + random() * 0.65) * scale,
+          drag: 0.948,
+          grav: 2.2,
+          hex0: 0xff2d88,
+          hex1: i % 3 === 0 ? 0xffd23f : 0xff58b0,
+          twinkle: 0.6,
+          kind: i % 3 === 0 ? 1 : 0
         })
       }
-      // Inner delicate champagne-gold heart outline
-      for (let i = 0; i < 56; i++) {
-        const t = (i / 56) * tau
+      // Crisp inner Royal-Gold heart silhouette
+      for (let i = 0; i < 68; i++) {
+        const t = (i / 68) * tau
         const hx = 16 * pow(sin(t), 3) * 0.58 * heartScale
         const hy = (13 * cos(t) - 5 * cos(2 * t) - 2 * cos(3 * t) - cos(4 * t)) * 0.58 * heartScale
-        spawnParticle(x, y, z, hx, hy + 1.5, (random() - 0.5) * 1.4, {
-          life: 1.8 + random() * 0.45,
-          size: 1.6 * scale,
-          drag: 0.942,
-          grav: 2.1,
-          hex0: 0xfff3b2,
-          hex1: 0xff82bc,
-          twinkle: 0.8
+        spawnParticle(x, y, z, hx, hy + 1.8, (random() - 0.5) * 1.2, {
+          life: 2.1 + random() * 0.5,
+          size: 2.05 * scale,
+          drag: 0.944,
+          grav: 2.0,
+          hex0: 0xffd23f,
+          hex1: 0xff2d88,
+          twinkle: 0.78
         })
       }
     } else if (style === 'ring') {
-      // Twin-ring Saturn / Star-Ring halo + sparkling central starburst
-      const tiltA = 0.42
-      const tiltB = -0.52
-      const outerN = 86
-      const outerSp = 17.5 * scale
+      // Giant Twin-Color Concentric Star-Ring Halo + sparkling central jewel burst
+      const tiltA = 0.28
+      const tiltB = -0.34
+      const outerN = 104
+      const outerSp = 21.8 * scale
       for (let i = 0; i < outerN; i++) {
         const a = (i / outerN) * tau
         const lx = cos(a) * outerSp
-        const ly = sin(a) * outerSp * sin(tiltA)
-        const lz = sin(a) * outerSp * cos(tiltA)
+        const ly = sin(a) * outerSp * cos(tiltA)
+        const lz = sin(a) * outerSp * sin(tiltA)
         spawnParticle(x, y, z, lx, ly, lz, {
-          life: 2.0 + random() * 0.45,
-          size: 2.1 * scale,
+          life: 2.3 + random() * 0.5,
+          size: 2.65 * scale,
           drag: 0.952,
-          grav: 3.1,
+          grav: 2.8,
           hex0: colA,
           hex1: colC,
-          twinkle: 0.6,
-          kind: i % 4 === 0 ? 1 : 0
+          twinkle: 0.58,
+          kind: i % 3 === 0 ? 1 : 0
         })
       }
-      const innerN = 58
-      const innerSp = 11.2 * scale
+      const innerN = 72
+      const innerSp = 13.6 * scale
       for (let i = 0; i < innerN; i++) {
         const a = (i / innerN) * tau
         const lx = cos(a) * innerSp
-        const ly = sin(a) * innerSp * sin(tiltB)
-        const lz = sin(a) * innerSp * cos(tiltB)
+        const ly = sin(a) * innerSp * cos(tiltB)
+        const lz = sin(a) * innerSp * sin(tiltB)
         spawnParticle(x, y, z, lx, ly, lz, {
-          life: 1.8 + random() * 0.4,
-          size: 1.85 * scale,
+          life: 2.05 + random() * 0.45,
+          size: 2.25 * scale,
           drag: 0.95,
-          grav: 3.1,
+          grav: 2.8,
           hex0: colB,
-          hex1: 0xffffff,
-          twinkle: 0.72
+          hex1: colA,
+          twinkle: 0.7
         })
       }
-      // Starburst center diamond
-      for (let i = 0; i < 36; i++) {
+      // Vibrant center starburst
+      for (let i = 0; i < 32; i++) {
         const a = random() * tau
         const e = (random() - 0.5) * PI
-        const sp = (4.5 + random() * 5.0) * scale
+        const sp = (4.8 + random() * 5.2) * scale
         spawnParticle(x, y, z, cos(e) * cos(a) * sp, sin(e) * sp, cos(e) * sin(a) * sp, {
-          life: 1.4 + random() * 0.4,
-          size: 2.0 * scale,
+          life: 1.55 + random() * 0.4,
+          size: 2.2 * scale,
           drag: 0.94,
-          grav: 2.8,
-          hex0: 0xfff8cf,
+          grav: 2.6,
+          hex0: 0xffd23f,
           hex1: colA,
           twinkle: 0.85
         })
       }
     } else {
-      // 'crossette': 16 high-speed comet stars that split mid-air after 0.52s into secondary multicolor bursts!
-      const motherCount = 16
-      const speedBase = 17.0 * scale
+      // 'crossette': 20 high-speed comet stars that split mid-air into dazzling vivid multicolor clusters!
+      const motherCount = 20
+      const speedBase = 20.5 * scale
       for (let i = 0; i < motherCount; i++) {
         const yUnit = 1 - (i / (motherCount - 1)) * 2
         const rad = sqrt(max(0, 1 - yUnit * yUnit))
         const theta = i * 2.3999632
         const sp = speedBase * (0.9 + random() * 0.2)
-        spawnParticle(x, y, z, cos(theta) * rad * sp, yUnit * sp + 1.8, sin(theta) * rad * sp, {
-          life: 0.54 + random() * 0.14,
-          size: 2.75 * scale,
+        spawnParticle(x, y, z, cos(theta) * rad * sp, yUnit * sp + 2.0, sin(theta) * rad * sp, {
+          life: 0.52 + random() * 0.14,
+          size: 3.15 * scale,
           drag: 0.972,
-          grav: 4.0,
+          grav: 3.8,
           hex0: i % 2 === 0 ? colA : colB,
           hex1: colC,
           twinkle: 0.2,
@@ -553,15 +558,15 @@ export function buildCastleFireworks(scene, world, castleCenter = { x: 0, z: -26
     for (const [dx, dy, dz] of dirs) {
       const rx = dx * ca - dz * sa
       const rz = dx * sa + dz * ca
-      const sp = 7.8 + random() * 2.4
-      spawnParticle(x, y, z, rx * sp, dy * sp + 1.2, rz * sp, {
-        life: 1.05 + random() * 0.35,
-        size: 1.95,
+      const sp = 9.2 + random() * 2.8
+      spawnParticle(x, y, z, rx * sp, dy * sp + 1.4, rz * sp, {
+        life: 1.25 + random() * 0.4,
+        size: 2.35,
         drag: 0.945,
-        grav: 4.5,
+        grav: 4.3,
         hex0: baseHex,
-        hex1: 0xfff8dc,
-        twinkle: 0.85,
+        hex1: 0xffd23f,
+        twinkle: 0.82,
         kind: 0
       })
     }
@@ -579,7 +584,7 @@ export function buildCastleFireworks(scene, world, castleCenter = { x: 0, z: -26
       : STYLES[Math.floor(random() * STYLES.length)]
     const palette = opts.palette || PALETTES[Math.floor(random() * PALETTES.length)]
     const targetY = opts.targetY ?? (pad.minBurst + random() * (pad.maxBurst - pad.minBurst))
-    const flightTime = opts.flightTime ?? (1.05 + (targetY - pad.y) / 36)
+    const flightTime = opts.flightTime ?? (0.76 + (targetY - pad.y) / 48)
     const grav = 11.5
     const vy0 = (targetY - pad.y + 0.5 * grav * flightTime * flightTime) / flightTime
     const vx0 = (pad.fanX + (random() - 0.5) * 3.8) / flightTime
@@ -609,17 +614,25 @@ export function buildCastleFireworks(scene, world, castleCenter = { x: 0, z: -26
   // =========================================================================
   // [timeSec, padIndex, style, paletteIdx, scale, isFinale]
   const SHOW_CUE_SHEET = [
-    // --- ACT 1 (0~7s): Overture — Symmetric fan golden willows & pastel chrysanthemums ---
-    [0.0,  0, 'willow',        2, 1.15, false],
-    [0.8,  3, 'chrysanthemum', 0, 0.95, false],
-    [0.8,  4, 'chrysanthemum', 0, 0.95, false],
-    [2.1,  1, 'chrysanthemum', 1, 1.05, false],
-    [2.1,  2, 'chrysanthemum', 1, 1.05, false],
-    [3.5,  0, 'willow',        2, 1.22, false],
-    [4.6,  3, 'ring',          5, 0.95, false],
-    [4.8,  4, 'ring',          5, 0.95, false],
-    [5.9,  1, 'willow',        2, 1.08, false],
-    [5.9,  2, 'willow',        2, 1.08, false],
+    // --- ACT 1 (0~7s): Instant 5-Pad Disney Fan Overture (5~8 vivid multicolored shells blooming within first 3s!) ---
+    [0.0,  0, 'heart',         0, 1.32, false],
+    [0.12, 1, 'ring',          1, 1.15, false],
+    [0.12, 2, 'ring',          4, 1.15, false],
+    [0.30, 3, 'chrysanthemum', 3, 1.12, false],
+    [0.30, 4, 'chrysanthemum', 5, 1.12, false],
+    [0.95, 0, 'willow',        2, 1.35, false],
+    [1.30, 1, 'crossette',     3, 1.16, false],
+    [1.30, 2, 'crossette',     1, 1.16, false],
+    [1.85, 3, 'willow',        2, 1.15, false],
+    [1.85, 4, 'willow',        2, 1.15, false],
+    [2.35, 0, 'ring',          1, 1.30, false],
+    [2.65, 1, 'chrysanthemum', 0, 1.16, false],
+    [2.65, 2, 'chrysanthemum', 5, 1.16, false],
+    [3.50, 0, 'willow',        2, 1.28, false],
+    [4.40, 3, 'ring',          4, 1.10, false],
+    [4.55, 4, 'ring',          3, 1.10, false],
+    [5.60, 1, 'willow',        2, 1.15, false],
+    [5.60, 2, 'willow',        2, 1.15, false],
 
     // --- ACT 2 (7~15s): Fairytale Theme — Giant central Hearts & twin Star Rings ---
     [7.2,  0, 'heart',         0, 1.28, false],
@@ -844,19 +857,23 @@ export function buildCastleFireworks(scene, world, castleCenter = { x: 0, z: -26
       alphaArr[i] = fade * strobe
       sizeArr[i] = pBaseSize[i] * (0.55 + 0.65 * (1 - f * 0.55))
 
-      // Willow / comet streamers drop soft glowing trail sparks
-      if (pKind[i] === 1 && f < 0.78) {
+      // Willow / comet streamers drop vivid color-matched glowing trail sparks!
+      if (pKind[i] === 1 && f < 0.80) {
         pTrailCd[i] -= safeDt
         if (pTrailCd[i] <= 0) {
-          pTrailCd[i] = 0.085 + random() * 0.05
-          spawnParticle(px, py, pz, pVx[i] * 0.15, pVy[i] * 0.15 - 0.6, pVz[i] * 0.15, {
-            life: 0.48 + random() * 0.25,
-            size: pBaseSize[i] * 0.48,
+          pTrailCd[i] = 0.068 + random() * 0.04
+          tmpColor.setRGB(colArr[i * 3], colArr[i * 3 + 1], colArr[i * 3 + 2])
+          const trailHex0 = tmpColor.getHex()
+          tmpColor2.setRGB(pR1[i], pG1[i], pB1[i])
+          const trailHex1 = tmpColor2.getHex()
+          spawnParticle(px, py, pz, pVx[i] * 0.14, pVy[i] * 0.14 - 0.65, pVz[i] * 0.14, {
+            life: 0.56 + random() * 0.28,
+            size: pBaseSize[i] * 0.52,
             drag: 0.93,
-            grav: 2.2,
-            hex0: 0xffe49e,
-            hex1: 0xff9e44,
-            twinkle: 0.4,
+            grav: 2.3,
+            hex0: trailHex0,
+            hex1: trailHex1,
+            twinkle: 0.35,
             kind: 0
           })
         }
@@ -870,14 +887,16 @@ export function buildCastleFireworks(scene, world, castleCenter = { x: 0, z: -26
       pointsGeo.attributes.aAlpha.needsUpdate = true
     }
 
-    // Smooth decay of dynamic castle facade flash lights
-    const decay = Math.exp(-safeDt * 2.8)
+    // Smooth decay of dynamic castle facade flash lights + warm fairytale night uplight
+    const decay = Math.exp(-safeDt * 2.5)
     lightLIntensity *= decay
     lightRIntensity *= decay
     if (lightLIntensity < 0.05) lightLIntensity = 0
     if (lightRIntensity < 0.05) lightRIntensity = 0
     lightLeft.intensity = lightLIntensity
     lightRight.intensity = lightRIntensity
+    const targetNightUplight = isNight ? 24 : 0
+    castleNightLight.intensity += (targetNightUplight - castleNightLight.intensity) * min(1, safeDt * 3.5)
 
     return {
       running: showRunning,

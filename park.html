@@ -29,17 +29,19 @@
 <button id="viewPhoto" hidden>看夕阳合照</button>
 <a id="meetUp" href="./index.html#wheel" hidden>回家邀伙伴看夕阳</a>
 <div id="speedLines" hidden></div>
-<div id="trainHud" hidden></div>
-<div id="rideProgress" hidden>
-  <span id="rideProgText">体验中…</span>
-  <div class="prog-track"><i id="rideProgFill"></i></div>
+<div id="topHudStack">
+  <div id="rideProgress" hidden>
+    <span id="rideProgText">体验中…</span>
+    <div class="prog-track"><i id="rideProgFill"></i></div>
+  </div>
+  <div id="trainHud" hidden></div>
+  <div id="raceHud" hidden>
+    <strong id="raceBanner"></strong>
+    <span id="raceStats"></span>
+  </div>
+  <output id="notice"></output>
+  <div id="compass" hidden><b>➤</b><span></span></div>
 </div>
-<div id="raceHud" hidden>
-  <strong id="raceBanner"></strong>
-  <span id="raceStats"></span>
-</div>
-<output id="notice"></output>
-<div id="compass" hidden><b>➤</b><span></span></div>
 <div id="balloonChoice" hidden>
   <button id="balloonLandBtn" type="button">E · 🛬 缓慢降落回地面</button>
   <button id="balloonJumpBtn" type="button">空格 · 🪂 跳伞滑翔空降</button>

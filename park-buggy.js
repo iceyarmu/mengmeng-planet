@@ -9,7 +9,7 @@ const STATION_SPECS = [
   { id: 'buggy-plaza',    name: '星光广场代步车点',   nearStation: '星光广场美食站', x: -11.8, z: 18.2,  rotY: 0.15 },
   { id: 'buggy-coaster',  name: '云霄过山车代步车点', nearStation: '云霄过山车站',   x: -30.5, z: -26.5, rotY: 0.85 },
   { id: 'buggy-rafting',  name: '翡翠漂流代步车点',   nearStation: '翡翠漂流峡谷站', x: 16.2,  z: -35.8, rotY: -2.45 },
-  { id: 'buggy-aquarium', name: '奇幻海洋馆代步车点', nearStation: '奇幻海洋馆站',   x: 30.8,  z: 18.0,  rotY: -1.57 },
+  { id: 'buggy-aquarium', name: '奇幻海洋馆代步车点', nearStation: '奇幻海洋馆站',   x: 31.5,  z: 29.5,  rotY: 2.35 },
   { id: 'buggy-beach',    name: '黄金沙滩代步车点',   nearStation: '黄金沙滩主入口', x: 15.5,  z: 78.5,  rotY: -0.35 }
 ]
 
@@ -272,27 +272,27 @@ export function buildBuggyRentals(world, registerNeon) {
   steeringWheel.rotation.x = PI / 2
   steerCol.add(steeringWheel)
 
-  // Curved transparent front windshield with rounded frame
-  const windshield = new T.Mesh(new T.BoxGeometry(1.72, 0.88, 0.07), glassMat)
-  windshield.position.set(0, 1.48, 1.04)
-  windshield.rotation.x = -0.16
+  // Curved transparent front windshield with tall roomy frame (+0.55m headroom for all 4 plush companions!)
+  const windshield = new T.Mesh(new T.BoxGeometry(1.78, 0.98, 0.07), glassMat)
+  windshield.position.set(0, 1.56, 1.04)
+  windshield.rotation.x = -0.14
   bodyTilt.add(windshield)
-  for (const sx of [-0.88, 0.88]) {
-    const pillarF = new T.Mesh(new T.CylinderGeometry(0.045, 0.05, 1.38, 8), creamMat)
-    pillarF.position.set(sx, 1.56, 0.96)
-    pillarF.rotation.x = -0.14
+  for (const sx of [-0.93, 0.93]) {
+    const pillarF = new T.Mesh(new T.CylinderGeometry(0.045, 0.05, 1.93, 8), creamMat)
+    pillarF.position.set(sx, 1.835, 0.96)
+    pillarF.rotation.x = -0.10
     bodyTilt.add(pillarF)
-    const pillarR = new T.Mesh(new T.CylinderGeometry(0.045, 0.05, 1.42, 8), creamMat)
-    pillarR.position.set(sx, 1.58, -1.16)
+    const pillarR = new T.Mesh(new T.CylinderGeometry(0.045, 0.05, 1.97, 8), creamMat)
+    pillarR.position.set(sx, 1.855, -1.16)
     bodyTilt.add(pillarR)
   }
 
-  // Open-air striped sightseeing canopy roof
-  const buggyRoof = new T.Mesh(new T.BoxGeometry(1.94, 0.14, 2.52), awningMat)
-  buggyRoof.position.set(0, 2.28, -0.06)
+  // Open-air striped sightseeing canopy roof raised +0.55m (bottom at y = 2.76m, generous headroom above plush ears!)
+  const buggyRoof = new T.Mesh(new T.BoxGeometry(2.04, 0.14, 2.56), awningMat)
+  buggyRoof.position.set(0, 2.83, -0.06)
   buggyRoof.castShadow = true
   bodyTilt.add(buggyRoof)
-  box(bodyTilt, sunGoldMat, 0, 2.36, -0.06, 1.65, 0.07, 2.18, 0.04)
+  box(bodyTilt, sunGoldMat, 0, 2.91, -0.06, 1.72, 0.07, 2.22, 0.04)
 
   // Front LED headlights & Rear LED taillights/hazard blinkers
   const headlightMat = new T.MeshStandardMaterial({
@@ -319,11 +319,11 @@ export function buildBuggyRentals(world, registerNeon) {
   const bulbCoords = []
   for (let k = 0; k < 5; k++) {
     const z = -1.05 + k * 0.52
-    bulbCoords.push([-0.98, 2.22, z], [0.98, 2.22, z])
+    bulbCoords.push([-1.03, 2.77, z], [1.03, 2.77, z])
   }
   for (let k = 0; k < 4; k++) {
-    const x = -0.66 + k * 0.44
-    bulbCoords.push([x, 2.22, 1.22], [x, 2.22, -1.34])
+    const x = -0.68 + k * 0.45
+    bulbCoords.push([x, 2.77, 1.24], [x, 2.77, -1.36])
   }
   for (let i = 0; i < bulbCoords.length; i++) {
     const [bx, by, bz] = bulbCoords[i]
@@ -336,21 +336,21 @@ export function buildBuggyRentals(world, registerNeon) {
     marqueeBulbs.push({ mesh: b, mat, baseHex: col })
   }
 
-  // Two plush cushioned bench seats (Front row + Rear row) + 4 spacious seatAnchors!
+  // Two plush cushioned bench seats (Front row + Rear row) + 4 roomy inset seatAnchors!
   const cushionMat = new T.MeshStandardMaterial({ color: 0xfff0d4, roughness: 0.6 })
   // Front bench
-  box(bodyTilt, cushionMat, 0, 0.72, 0.32, 1.64, 0.2, 0.66, 0.08)
-  box(bodyTilt, coralMat, 0, 1.06, 0.0, 1.62, 0.58, 0.16, 0.07)
+  box(bodyTilt, cushionMat, 0, 0.64, 0.32, 1.64, 0.18, 0.66, 0.08)
+  box(bodyTilt, coralMat, 0, 0.98, 0.0, 1.62, 0.56, 0.16, 0.07)
   // Rear bench
-  box(bodyTilt, cushionMat, 0, 0.78, -0.68, 1.64, 0.22, 0.68, 0.08)
-  box(bodyTilt, coralMat, 0, 1.14, -1.04, 1.62, 0.6, 0.16, 0.07)
+  box(bodyTilt, cushionMat, 0, 0.70, -0.68, 1.64, 0.20, 0.68, 0.08)
+  box(bodyTilt, coralMat, 0, 1.06, -1.04, 1.62, 0.58, 0.16, 0.07)
 
   const seatAnchors = []
   const seatSpecs = [
-    [-0.46, 0.80, 0.36],  // 0: Front-left driver
-    [0.46,  0.80, 0.36],  // 1: Front-right co-pilot
-    [-0.48, 0.86, -0.62], // 2: Rear-left companion
-    [0.48,  0.86, -0.62]  // 3: Rear-right companion
+    [-0.40, 0.70, 0.36],  // 0: Front-left driver
+    [0.40,  0.70, 0.36],  // 1: Front-right co-pilot
+    [-0.42, 0.76, -0.62], // 2: Rear-left companion
+    [0.42,  0.76, -0.62]  // 3: Rear-right companion
   ]
   for (const [sx, sy, sz] of seatSpecs) {
     const anc = new T.Group()

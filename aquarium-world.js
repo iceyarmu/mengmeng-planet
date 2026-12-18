@@ -7,6 +7,7 @@
 //   5. Tide Touch Pool & Penguin Ice Reef (潮汐触摸池 & 企鹅冰礁) + Starfish/Turtles & 5 Sliding Penguins
 
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { group, box, disc, ball, paint } from './art.js'
 import { createInstancedBatch } from './world-stream.js'
 
@@ -66,8 +67,77 @@ const CAUSTIC_FRAG = `
     float b2 = sin(vUv.x * 29.0 - uTime * 1.75 + vUv.y * 2.8) * 0.5 + 0.5;
     float vertFade = smoothstep(0.0, 0.28, vUv.y) * smoothstep(1.0, 0.14, vUv.y);
     float edgeFade = smoothstep(0.0, 0.22, vUv.x) * smoothstep(1.0, 0.78, vUv.x);
-    float a = (b1 * 0.55 + b2 * 0.45) * vertFade * edgeFade * 0.28;
+    float a = (b1 * 0.55 + b2 * 0.45) * vertFade * edgeFade * 0.32;
     gl_FragColor = vec4(uColor, a);
+    #include <colorspace_fragment>
+  }
+`
+
+// Crisp Fresnel-sheen Curved Acrylic Tunnel Glass Shader (icy cyan refraction + overhead specular + panel seams!)
+const ACRYLIC_TUNNEL_VERT = `
+  varying vec3 vWorldPos;
+  varying vec3 vWorldNorm;
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    vWorldPos = wp.xyz;
+    vWorldNorm = normalize(mat3(modelMatrix) * normal);
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }
+`
+
+const ACRYLIC_TUNNEL_FRAG = `
+  varying vec3 vWorldPos;
+  varying vec3 vWorldNorm;
+  varying vec2 vUv;
+  uniform float uTime;
+  uniform vec3 uColor;
+  void main() {
+    vec3 V = normalize(cameraPosition - vWorldPos);
+    vec3 N = normalize(vWorldNorm);
+    float ndv = abs(dot(N, V));
+    // Strong icy-cyan Fresnel rim sheen along the curved acrylic arch edges!
+    float fresnel = pow(1.0 - ndv, 2.2);
+    // Shimmering caustic light bands sliding along the curved glass dome
+    float c1 = sin(vWorldPos.z * 0.95 + vWorldPos.x * 1.1 + uTime * 1.65);
+    float c2 = cos(vWorldPos.z * 1.45 - vWorldPos.y * 1.35 - uTime * 1.25);
+    float glassCaustic = pow(clamp(1.0 - abs(c1 + c2) * 0.48, 0.0, 1.0), 3.6);
+    // Subtle acrylic panel joint glint & overhead water-surface specular reflection
+    float specTop = smoothstep(0.55, 0.98, abs(N.y)) * (0.22 + 0.32 * glassCaustic);
+    vec3 glassTint = mix(vec3(0.45, 0.90, 1.0), uColor, 0.42);
+    vec3 col = glassTint * (0.65 + fresnel * 1.15) + vec3(0.84, 0.99, 1.0) * (glassCaustic * 0.35 + specTop * 0.45);
+    float alpha = clamp(0.08 + fresnel * 0.36 + glassCaustic * 0.14 + specTop * 0.12, 0.08, 0.56);
+    gl_FragColor = vec4(col, alpha);
+    #include <colorspace_fragment>
+  }
+`
+
+// Vivid Dynamic Underwater Caustic Net Shader for Tunnel Walkway & Abyssal Seabed
+const FLOOR_CAUSTIC_FRAG = `
+  varying vec3 vWorldPos;
+  varying vec2 vUv;
+  uniform float uTime;
+  uniform vec3 uColor;
+  uniform float uIntensity;
+  float causticNet(vec2 p, float t) {
+    vec2 q = p + vec2(sin(p.y * 1.4 + t * 1.15), cos(p.x * 1.3 - t * 0.95)) * 0.35;
+    float a = sin(q.x * 2.1 + t * 1.45) + cos(q.y * 2.3 - t * 1.25);
+    float b = sin((q.x + q.y) * 1.75 - t * 1.1) + cos((q.x - q.y) * 1.9 + t * 1.35);
+    float ridgeA = pow(clamp(1.0 - abs(a) * 0.48, 0.0, 1.0), 4.2);
+    float ridgeB = pow(clamp(1.0 - abs(b) * 0.48, 0.0, 1.0), 4.2);
+    return clamp(ridgeA * 0.72 + ridgeB * 0.68, 0.0, 1.0);
+  }
+  void main() {
+    float c1 = causticNet(vWorldPos.xz * 0.55, uTime);
+    float c2 = causticNet(vWorldPos.xz * 0.92 + vec2(3.7, -2.1), -uTime * 0.85);
+    float net = clamp(c1 * 0.72 + c2 * 0.52, 0.0, 1.0);
+    float edgeFade = smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x)
+                   * smoothstep(0.0, 0.08, vUv.y) * smoothstep(1.0, 0.92, vUv.y);
+    vec3 col = mix(uColor, vec3(0.84, 0.99, 1.0), smoothstep(0.35, 0.95, net));
+    float alpha = net * edgeFade * uIntensity;
+    if (alpha < 0.01) discard;
+    gl_FragColor = vec4(col, alpha);
     #include <colorspace_fragment>
   }
 `
@@ -453,23 +523,69 @@ export function buildAquariumInterior(scene, world) {
   const tunnelLen = 24.8
   const tunnelMidZ = -2.8
   const tunnelRad = 4.35
-  const tunnelArchGeo = new T.CylinderGeometry(tunnelRad, tunnelRad, tunnelLen, 28, 1, true, 0, PI)
+  const tunnelArchGeo = new T.CylinderGeometry(tunnelRad, tunnelRad, tunnelLen, 36, 1, true, 0, PI)
   tunnelArchGeo.rotateZ(PI / 2)
   tunnelArchGeo.rotateY(PI / 2)
-  // Verify arch covers +Y hemisphere (x in [-R, +R], y in [0, +R]):
-  // Cylinder default axis is Y, theta in [0, PI] covers x >= 0. RotateZ(+PI/2) puts axis along X, old +X -> +Y!
-  // Then rotateY(+PI/2) puts axis along Z, keeping +Y on top! Perfect 180° arched glass ceiling!
-  const tunnelGlass = new T.Mesh(tunnelArchGeo, acrylicGlassMat)
+  const acrylicTunnelUniforms = {
+    uTime: { value: 0 },
+    uColor: { value: new T.Color(AURORA_THEMES[0].primary) }
+  }
+  const tunnelGlassMat = new T.ShaderMaterial({
+    vertexShader: ACRYLIC_TUNNEL_VERT,
+    fragmentShader: ACRYLIC_TUNNEL_FRAG,
+    uniforms: acrylicTunnelUniforms,
+    transparent: true,
+    side: T.DoubleSide,
+    depthWrite: false
+  })
+  const tunnelGlass = new T.Mesh(tunnelArchGeo, tunnelGlassMat)
   tunnelGlass.position.set(0, 0.08, tunnelMidZ)
   tunnelGlass.renderOrder = 6
   root.add(tunnelGlass)
 
-  // Metallic structural tunnel arch ribs every 3.1m (1 InstancedMesh draw call!)
+  // Metallic structural tunnel arch ribs every 3.1m + sleek acrylic base curbs & longitudinal mullions
   const tRibItems = []
   for (let z = -14.8; z <= 9.6; z += 3.05) {
     tRibItems.push({ x: 0, y: 0.08, z })
   }
   root.add(createInstancedBatch(new T.TorusGeometry(tunnelRad + 0.06, 0.13, 8, 28, PI), trimMat, tRibItems))
+  // Longitudinal steel glazing mullions & acrylic curb ledges framing the curved tunnel glass
+  for (const s of [-1, 1]) {
+    const curb = new T.Mesh(new T.BoxGeometry(0.32, 0.24, tunnelLen), trimMat)
+    curb.position.set(s * (tunnelRad - 0.1), 0.18, tunnelMidZ)
+    root.add(curb)
+    // Mid-height sleek glass panel seam bar at 45° along the curved acrylic shell
+    const ang = PI * 0.25
+    const mullion = new T.Mesh(new T.BoxGeometry(0.08, 0.08, tunnelLen), trimMat)
+    mullion.position.set(s * cos(ang) * tunnelRad, 0.08 + sin(ang) * tunnelRad, tunnelMidZ)
+    root.add(mullion)
+  }
+
+  // Vivid Animated Underwater Caustic Net projected onto Tunnel Walkway & Abyssal Seabed!
+  const floorCausticUniforms = {
+    uTime: { value: 0 },
+    uColor: { value: new T.Color(AURORA_THEMES[0].primary) },
+    uIntensity: { value: 0.62 }
+  }
+  const floorCausticMat = new T.ShaderMaterial({
+    vertexShader: `varying vec3 vWorldPos; varying vec2 vUv; void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vWorldPos = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+    fragmentShader: FLOOR_CAUSTIC_FRAG,
+    uniforms: floorCausticUniforms,
+    transparent: true,
+    blending: T.AdditiveBlending,
+    depthWrite: false
+  })
+  const walkwayCaustic = new T.Mesh(new T.PlaneGeometry(7.2, tunnelLen + 2.0), floorCausticMat)
+  walkwayCaustic.rotation.x = -PI / 2
+  walkwayCaustic.position.set(0, 0.098, tunnelMidZ)
+  walkwayCaustic.renderOrder = 3
+  root.add(walkwayCaustic)
+
+  const seabedCaustic = new T.Mesh(new T.PlaneGeometry(32.5, 25.2), floorCausticMat)
+  seabedCaustic.rotation.x = -PI / 2
+  seabedCaustic.position.set(0, -0.30, tunnelMidZ)
+  seabedCaustic.renderOrder = 3
+  root.add(seabedCaustic)
 
   // Sandy rippled deep-ocean seabed under the Abyssal Tank (strictly below walkway y = 0.08!)
   const seabedTex = paint(c => {
@@ -626,24 +742,35 @@ export function buildAquariumInterior(scene, world) {
   }
 
   // ===== 5. Hero Tunnel Marine Life =====
-  // 5A. Giant Spotted Whale Shark (articulated 4-segment body!)
+  // 5A. Giant Spotted Whale Shark (articulated 4-segment body with luminous spots & top-down skylight!)
   const whaleShark = new T.Group()
-  const wsBodyMat = new T.MeshStandardMaterial({ color: 0x1e669c, roughness: 0.3, emissive: 0x0a2b4a, emissiveIntensity: 0.5 })
-  const wsBellyMat = new T.MeshStandardMaterial({ color: 0xd4f6ff, roughness: 0.45 })
-  const wsSpotMat = new T.MeshBasicMaterial({ color: 0xe8fcff })
-  const wsHead = new T.Mesh(new T.SphereGeometry(1, 16, 12), wsBodyMat)
-  wsHead.scale.set(1.38, 0.86, 2.3)
+  const wsBodyMat = new T.MeshStandardMaterial({ color: 0x2e8ece, roughness: 0.28, emissive: 0x18588c, emissiveIntensity: 0.82 })
+  const wsBellyMat = new T.MeshStandardMaterial({ color: 0xe6fbff, emissive: 0x4ca6d8, emissiveIntensity: 0.42, roughness: 0.4 })
+  const wsSpotMat = new T.MeshBasicMaterial({ color: 0xf4feff })
+  const wsHead = new T.Mesh(new T.SphereGeometry(1, 18, 14), wsBodyMat)
+  wsHead.scale.set(1.42, 0.86, 2.38)
   wsHead.position.set(0, 0, 1.45)
   whaleShark.add(wsHead)
-  const wsBelly = new T.Mesh(new T.SphereGeometry(0.95, 12, 10), wsBellyMat)
-  wsBelly.scale.set(1.28, 0.46, 2.18)
-  wsBelly.position.set(0, -0.32, 1.35)
+  const wsBelly = new T.Mesh(new T.SphereGeometry(0.95, 14, 10), wsBellyMat)
+  wsBelly.scale.set(1.32, 0.46, 2.22)
+  wsBelly.position.set(0, -0.34, 1.35)
   whaleShark.add(wsBelly)
-  // Batched glowing white spots on whale shark back!
+  // 42 crisp luminous white checkerboard spots & flank markings across back & sides!
   const spotItems = []
-  for (let i = 0; i < 16; i++) {
-    const col = (i % 3) - 1
-    spotItems.push({ x: col * 0.56, y: 0.74 - abs(col) * 0.15, z: 2.45 - i * 0.24, sx: 0.12, sy: 0.08, sz: 0.12 })
+  for (let row = 0; row < 8; row++) {
+    const z = 2.95 - row * 0.46
+    for (let col = -2; col <= 2; col++) {
+      if ((row + col) % 2 !== 0 && abs(col) === 2) continue
+      const sx = col * 0.46 * (1 - row * 0.04)
+      const sy = 0.78 - abs(col) * 0.15 - row * 0.025
+      spotItems.push({ x: sx, y: sy, z, sx: 0.115, sy: 0.075, sz: 0.115 })
+    }
+  }
+  // Subtle lower-flank white spots clearly visible when looking UP from inside the glass tunnel!
+  for (let i = 0; i < 10; i++) {
+    const s = i % 2 === 0 ? -1 : 1
+    const k = Math.floor(i / 2)
+    spotItems.push({ x: s * (1.22 - k * 0.07), y: -0.05, z: 2.35 - k * 0.65, sx: 0.11, sy: 0.08, sz: 0.14 })
   }
   whaleShark.add(createInstancedBatch(new T.SphereGeometry(1, 6, 5), wsSpotMat, spotItems))
   for (const s of [-1, 1]) {
@@ -729,11 +856,76 @@ export function buildAquariumInterior(scene, world) {
   const giantTurtle = makeSeaTurtle(1.25)
   root.add(giantTurtle.root)
 
-  // 5D. 180 Instanced Glowing Tropical Fish School (1 Draw Call!)
+  // 5D. 180 Instanced Streamlined Sculpted Tropical Fish (Body + Forked Tail Fin + Dorsal & Pectoral Fins, 1 Draw Call!)
   const FISH_COUNT = 180
-  const fishGeo = new T.OctahedronGeometry(0.23, 0)
-  fishGeo.scale(0.42, 0.85, 1.72)
-  const fishMat = new T.MeshStandardMaterial({ roughness: 0.24, emissive: 0x265884, emissiveIntensity: 0.9 })
+  function buildStreamlinedFishGeo() {
+    const parts = []
+    // 1. Sleek fusiform fish body (lathed along Z: nose +0.34 -> plump mid -> narrow peduncle -0.26)
+    const body = new T.SphereGeometry(1, 12, 8)
+    const bp = body.attributes.position
+    for (let i = 0; i < bp.count; i++) {
+      const x = bp.getX(i), y = bp.getY(i), z = bp.getZ(i)
+      // Taper tail half (-Z) more sharply than rounded snout (+Z)
+      const taper = z < 0 ? 1.0 - (-z) * 0.62 : 1.0 - z * 0.25
+      bp.setXYZ(i, x * 0.115 * taper, y * 0.195 * taper, z * 0.34)
+    }
+    body.computeVertexNormals()
+    parts.push(body.toNonIndexed())
+    body.dispose()
+
+    // 2. Distinct forked V-shaped caudal tail fin (upper & lower lobes extending to -0.58)
+    for (const s of [-1, 1]) {
+      const lobe = new T.ConeGeometry(0.085, 0.32, 4)
+      lobe.scale(0.24, 1.0, 0.9)
+      lobe.rotateX(s > 0 ? -PI * 0.66 : -PI * 0.34)
+      lobe.translate(0, s * 0.095, -0.40)
+      parts.push(lobe.toNonIndexed())
+      lobe.dispose()
+    }
+
+    // 3. Swept-back dorsal fin atop body
+    const dorsal = new T.ConeGeometry(0.09, 0.19, 4)
+    dorsal.scale(0.22, 1.0, 1.25)
+    dorsal.rotateX(-0.42)
+    dorsal.translate(0, 0.20, -0.02)
+    parts.push(dorsal.toNonIndexed())
+    dorsal.dispose()
+
+    // 4. Twin cute side pectoral fins
+    for (const s of [-1, 1]) {
+      const pec = new T.ConeGeometry(0.06, 0.16, 4)
+      pec.scale(0.25, 1.0, 0.75)
+      pec.rotateZ(s * 1.15)
+      pec.rotateY(-s * 0.35)
+      pec.translate(s * 0.12, -0.04, 0.04)
+      parts.push(pec.toNonIndexed())
+      pec.dispose()
+    }
+
+    // Keep only position + normal so mergeGeometries never mismatches UVs
+    for (const g of parts) {
+      for (const attr of Object.keys(g.attributes)) {
+        if (attr !== 'position' && attr !== 'normal') g.deleteAttribute(attr)
+      }
+      if (!g.attributes.normal) g.computeVertexNormals()
+    }
+    const merged = mergeGeometries(parts, false)
+    parts.forEach(g => g.dispose())
+    return merged
+  }
+
+  const fishGeo = buildStreamlinedFishGeo()
+  const fishUniforms = { uTime: { value: 0 } }
+  const fishMat = new T.MeshStandardMaterial({ roughness: 0.24, emissive: 0x265884, emissiveIntensity: 0.88 })
+  fishMat.onBeforeCompile = shader => {
+    shader.uniforms.uTime = fishUniforms.uTime
+    shader.vertexShader = 'uniform float uTime;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+       float tailMask = clamp((-position.z - 0.04) / 0.52, 0.0, 1.0);
+       transformed.x += sin(uTime * 10.5 + instanceMatrix[3][0] * 1.3 + instanceMatrix[3][2] * 0.9) * 0.14 * tailMask * tailMask;`
+    )
+  }
   const fishMesh = new T.InstancedMesh(fishGeo, fishMat, FISH_COUNT)
   fishMesh.frustumCulled = false
   const fishPalette = [0xff8c38, 0x3ee8ff, 0xffe045, 0xff6fa8, 0x7cff75, 0xb87cff]
@@ -799,7 +991,7 @@ export function buildAquariumInterior(scene, world) {
   auroraPrism.position.y = 1.48
   auroraConsole.add(auroraPrism)
 
-  // 20 Bioluminescent Pulsing Jellyfish (4 inside columns + 16 floating overhead canopy!)
+  // 28 Bioluminescent Pulsing Jellyfish (8 columns + 12 Jellyfish Hall canopy + 8 visible directly ahead in the Tunnel Tank!)
   // Ultra-efficient: 1 InstancedMesh for bells + 1 InstancedMesh for sinusoidal tentacles = 2 Draw Calls!
   const JELLY_SPOTS = [
     // Inside the 4 glowing columns
@@ -814,27 +1006,38 @@ export function buildAquariumInterior(scene, world) {
     [23.2, 8.6, 1.4, 1.02], [27.0, 8.9, -4.4, 1.08],
     [22.2, 8.4, -4.2, 0.96], [27.6, 8.2, 1.6, 1.0],
     [25.0, 9.8, 6.8, 1.12], [25.0, 9.4, -10.8, 1.1],
-    [28.5, 7.5, -11.5, 0.94]
+    [28.5, 7.5, -11.5, 0.94],
+    // 8 Luminous Showcase Jellyfish flanking & framing the 180° Underwater Tunnel sightline (outside glass arch!)
+    [-5.6, 4.4, -7.8, 1.08], [5.8, 4.8, -7.2, 1.12],
+    [-6.6, 5.6, -11.6, 1.18], [6.4, 5.4, -11.4, 1.15],
+    [-2.5, 5.6, -13.6, 1.05], [2.6, 5.8, -13.8, 1.08],
+    [-5.8, 3.8, -2.6, 0.92], [5.9, 4.1, -3.2, 0.96]
   ]
   const jellyBellMat = new T.MeshStandardMaterial({
-    color: 0x7cf8ff, emissive: 0x3ce0ff, emissiveIntensity: 1.35,
-    transparent: true, opacity: 0.74, roughness: 0.15, side: T.DoubleSide, depthWrite: false
+    color: 0xffffff, emissive: 0x72d8ff, emissiveIntensity: 1.35,
+    transparent: true, opacity: 0.78, roughness: 0.14, side: T.DoubleSide, depthWrite: false
   })
   const jellyBellMesh = new T.InstancedMesh(
-    new T.SphereGeometry(0.58, 14, 10, 0, tau, 0, PI * 0.62),
+    new T.SphereGeometry(0.62, 16, 12, 0, tau, 0, PI * 0.62),
     jellyBellMat,
     JELLY_SPOTS.length
   )
+  const jellyPalette = [0xff78dc, 0x56f6ff, 0xc87eff, 0xff98c8, 0x62ffea]
+  for (let i = 0; i < JELLY_SPOTS.length; i++) {
+    tmpCol.setHex(jellyPalette[i % jellyPalette.length])
+    jellyBellMesh.setColorAt(i, tmpCol)
+  }
+  if (jellyBellMesh.instanceColor) jellyBellMesh.instanceColor.needsUpdate = true
   jellyBellMesh.renderOrder = 5
   jellyBellMesh.frustumCulled = false
   root.add(jellyBellMesh)
 
-  // Sinusoidal swaying tentacles via custom vertex animation (1 InstancedMesh for 80 tentacles!)
-  const TENT_PER_JELLY = 4
+  // Sinusoidal swaying tentacles via custom vertex animation (1 InstancedMesh!)
+  const TENT_PER_JELLY = 5
   const tentUniforms = { uTime: { value: 0 } }
   const jellyTentMat = new T.MeshStandardMaterial({
-    color: 0x9cfaff, emissive: 0x45e8ff, emissiveIntensity: 1.2,
-    transparent: true, opacity: 0.64, roughness: 0.2, depthWrite: false
+    color: 0xffffff, emissive: 0x9cf0ff, emissiveIntensity: 1.25,
+    transparent: true, opacity: 0.68, roughness: 0.2, depthWrite: false
   })
   jellyTentMat.onBeforeCompile = shader => {
     shader.uniforms.uTime = tentUniforms.uTime
@@ -842,15 +1045,22 @@ export function buildAquariumInterior(scene, world) {
       '#include <begin_vertex>',
       `#include <begin_vertex>
        float swayDepth = clamp(0.5 - position.y, 0.0, 1.0);
-       transformed.x += sin(uTime * 3.1 + position.y * 4.5 + instanceMatrix[3][0] * 1.3) * 0.22 * swayDepth;
-       transformed.z += cos(uTime * 2.7 + position.y * 4.2 + instanceMatrix[3][2] * 1.1) * 0.22 * swayDepth;`
+       transformed.x += sin(uTime * 3.1 + position.y * 4.5 + instanceMatrix[3][0] * 1.3) * 0.24 * swayDepth;
+       transformed.z += cos(uTime * 2.7 + position.y * 4.2 + instanceMatrix[3][2] * 1.1) * 0.24 * swayDepth;`
     )
   }
   const jellyTentMesh = new T.InstancedMesh(
-    new T.CylinderGeometry(0.028, 0.01, 1.55, 5, 6),
+    new T.CylinderGeometry(0.03, 0.01, 1.75, 5, 6),
     jellyTentMat,
     JELLY_SPOTS.length * TENT_PER_JELLY
   )
+  for (let i = 0; i < JELLY_SPOTS.length; i++) {
+    tmpCol.setHex(jellyPalette[i % jellyPalette.length])
+    for (let t = 0; t < TENT_PER_JELLY; t++) {
+      jellyTentMesh.setColorAt(i * TENT_PER_JELLY + t, tmpCol)
+    }
+  }
+  if (jellyTentMesh.instanceColor) jellyTentMesh.instanceColor.needsUpdate = true
   jellyTentMesh.renderOrder = 5
   jellyTentMesh.frustumCulled = false
   root.add(jellyTentMesh)
@@ -1210,18 +1420,20 @@ export function buildAquariumInterior(scene, world) {
   }
   root.add(fxMesh)
 
-  // ===== 10. Deep-Sea Indoor Lighting (4 Strategic PointLights) =====
+  // ===== 10. Deep-Sea Indoor Lighting (Strategic PointLights + Hero Whale Shark Skylight) =====
   const atriumLight = new T.PointLight(0x45e8ff, 20, 38, 1.25)
   atriumLight.position.set(0, 9.5, 17.5)
-  const tunnelLight = new T.PointLight(0x22d8ff, 24, 40, 1.2)
-  tunnelLight.position.set(0, 9.0, -2.5)
+  const tunnelLight = new T.PointLight(0x52ecff, 34, 44, 1.15)
+  tunnelLight.position.set(0, 11.5, -5.5)
+  const whaleSkylight = new T.PointLight(0xccf8ff, 26, 36, 1.15)
+  whaleSkylight.position.set(0, 13.0, -9.0)
   const jellyLight = new T.PointLight(0x8a78ff, 24, 38, 1.2)
   jellyLight.position.set(25.0, 9.2, -1.5)
   const dolphinLight = new T.PointLight(0x5ae8ff, 26, 42, 1.2)
   dolphinLight.position.set(0, 10.5, -26.0)
   const westLight = new T.PointLight(0x88ecff, 22, 38, 1.2)
   westLight.position.set(-25.0, 9.2, -1.5)
-  root.add(atriumLight, tunnelLight, jellyLight, dolphinLight, westLight)
+  root.add(atriumLight, tunnelLight, whaleSkylight, jellyLight, dolphinLight, westLight)
 
   // ===== 11. Interactive State & Actions =====
   let themeIdx = 0
@@ -1430,6 +1642,11 @@ export function buildAquariumInterior(scene, world) {
     domeUniforms.uSec.value.copy(_secCol)
     causticUniforms.uTime.value = time
     causticUniforms.uColor.value.copy(_curCol)
+    acrylicTunnelUniforms.uTime.value = time
+    acrylicTunnelUniforms.uColor.value.copy(_curCol)
+    floorCausticUniforms.uTime.value = time
+    floorCausticUniforms.uColor.value.copy(_curCol)
+    fishUniforms.uTime.value = time
     kelpUniforms.uTime.value = time
     tentUniforms.uTime.value = time
     poolUniforms.uTime.value = time
@@ -1440,7 +1657,6 @@ export function buildAquariumInterior(scene, world) {
     neonStripMat.emissive.copy(_curCol)
     neonSecMat.emissive.copy(_secCol)
     auroraOrbMat.emissive.copy(_curCol)
-    jellyBellMat.color.copy(_jelCol)
     jellyBellMat.emissive.copy(_jelCol)
     jellyTentMat.emissive.copy(_curCol)
     for (let i = 0; i < jellyColMats.length; i++) {
@@ -1456,18 +1672,19 @@ export function buildAquariumInterior(scene, world) {
     dolphinBtn.position.y = 1.15 + sin(time * 3.6) * 0.07
     hoopGroup.rotation.z = sin(time * 0.6) * 0.08
 
-    // 1. Giant Spotted Whale Shark graceful panoramic orbit directly over the 180° glass tunnel!
-    const wsA = time * 0.23
-    const wsX = cos(wsA) * 9.8
-    const wsZ = tunnelMidZ + sin(wsA) * 9.2
-    const wsY = 7.6 + sin(wsA * 2) * 1.25
-    const wsNX = cos(wsA + 0.05) * 9.8
-    const wsNZ = tunnelMidZ + sin(wsA + 0.05) * 9.2
+    // 1. Giant Spotted Whale Shark hero panoramic orbit centered gracefully over the 180° glass tunnel!
+    const wsA = -PI * 0.5 - 0.32 + time * 0.21
+    const wsX = cos(wsA) * 7.6
+    const wsZ = tunnelMidZ + sin(wsA) * 8.2
+    const wsY = 5.85 + sin(wsA * 2) * 0.48
+    const wsNX = cos(wsA + 0.05) * 7.6
+    const wsNZ = tunnelMidZ + sin(wsA + 0.05) * 8.2
     whaleShark.position.set(wsX, wsY, wsZ)
     whaleShark.rotation.y = atan2(wsNX - wsX, wsNZ - wsZ)
-    whaleShark.rotation.z = -0.14
+    whaleShark.rotation.z = -0.10
     wsTail1.rotation.y = sin(time * 2.7) * 0.24
     wsTail2.rotation.y = sin(time * 2.7 - 0.85) * 0.36
+    whaleSkylight.position.set(wsX * 0.55, wsY + 4.8, wsZ * 0.75)
 
     // 2. Pair of Giant Manta Rays gliding over and beside the tunnel
     mantas.forEach((m, i) => {
@@ -1549,8 +1766,8 @@ export function buildAquariumInterior(scene, world) {
       jellyBellMesh.setMatrixAt(i, dummy.matrix)
 
       for (let t = 0; t < TENT_PER_JELLY; t++) {
-        const ta = t * (PI / 2) + time * 0.25 + phase
-        dummy.position.set(jx + cos(ta) * 0.24 * sc, curY - 0.72 * sc, jz + sin(ta) * 0.24 * sc)
+        const ta = t * (tau / TENT_PER_JELLY) + time * 0.25 + phase
+        dummy.position.set(jx + cos(ta) * 0.24 * sc, curY - 0.78 * sc, jz + sin(ta) * 0.24 * sc)
         dummy.rotation.set(0, ta, 0)
         dummy.scale.set(sc, sc, sc)
         dummy.updateMatrix()

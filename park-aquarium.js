@@ -10,15 +10,15 @@ const EXTERIOR_WATER_FRAG = `
   uniform float uTime;
   void main(){
     float h = clamp(vLocal.y / 21.0, 0.0, 1.0);
-    vec3 deep = vec3(0.05, 0.25, 0.48);
-    vec3 mid  = vec3(0.10, 0.56, 0.78);
-    vec3 glow = vec3(0.36, 0.92, 1.00);
+    vec3 deep = vec3(0.03, 0.16, 0.36);
+    vec3 mid  = vec3(0.07, 0.42, 0.66);
+    vec3 glow = vec3(0.24, 0.78, 0.94);
     vec3 col = mix(deep, mid, smoothstep(0.0, 0.55, h));
-    col = mix(col, glow, smoothstep(0.55, 1.0, h) * 0.45);
+    col = mix(col, glow, smoothstep(0.55, 1.0, h) * 0.36);
     float ang = atan(vLocal.z, vLocal.x);
     float wave = sin(ang * 12.0 + uTime * 1.1 + h * 8.0) * 0.5 + 0.5;
-    col += glow * wave * smoothstep(0.25, 0.95, h) * 0.16;
-    gl_FragColor = vec4(col, 0.92);
+    col += glow * wave * smoothstep(0.25, 0.95, h) * 0.13;
+    gl_FragColor = vec4(col, 0.90);
     #include <colorspace_fragment>
   }
 `
@@ -90,16 +90,16 @@ export function buildOceanarium(world, registerNeon) {
   root.add(innerCore)
 
   const domeGlassMat = new T.MeshStandardMaterial({
-    color: 0x62dcff,
-    emissive: 0x1678b8,
-    emissiveIntensity: 0.46,
+    color: 0x52c8f2,
+    emissive: 0x10558c,
+    emissiveIntensity: 0.32,
     transparent: true,
-    opacity: 0.34,
+    opacity: 0.32,
     roughness: 0.1,
     metalness: 0.2,
     depthWrite: false
   })
-  registerNeon(domeGlassMat, 0.35, 1.4)
+  registerNeon(domeGlassMat, 0.22, 0.55)
   const outerDome = new T.Mesh(
     new T.SphereGeometry(21.45, 36, 20, 0, tau, 0, PI * 0.475),
     domeGlassMat
@@ -112,9 +112,9 @@ export function buildOceanarium(world, registerNeon) {
 
   // Sweeping luminous white/aqua architectural wave ribs hugging the dome
   const ribMat = new T.MeshStandardMaterial({
-    color: 0xf4fcff, emissive: 0x42d8ff, emissiveIntensity: 0.5, roughness: 0.22
+    color: 0xf4fcff, emissive: 0x32b8e8, emissiveIntensity: 0.38, roughness: 0.22
   })
-  registerNeon(ribMat, 0.4, 1.8)
+  registerNeon(ribMat, 0.28, 0.85)
   for (let i = 0; i < 12; i++) {
     const a = (i * tau) / 12
     const rib = new T.Mesh(new T.TorusGeometry(21.58, 0.32, 8, 36, PI * 0.94), ribMat)
@@ -137,17 +137,28 @@ export function buildOceanarium(world, registerNeon) {
   topPearl.userData.dynamic = true
   root.add(topPearl)
 
-  // Decorative exterior swimming silhouette ring circling inside the glowing glass dome!
-  const silhouetteRing = group(root, cx, 7.6, cz)
+  // Graceful translucent glowing ocean-wave light rings & grounded coral silhouettes inside the dome (zero floating blocks!)
+  const silhouetteRing = group(root, cx, 0.2, cz)
   silhouetteRing.userData.dynamic = true
-  const silMat = new T.MeshBasicMaterial({ color: 0xbef9ff, transparent: true, opacity: 0.48 })
-  for (let i = 0; i < 10; i++) {
-    const a = (i * tau) / 10
-    const fish = new T.Mesh(new T.SphereGeometry(0.45, 8, 6), silMat)
-    fish.scale.set(0.55, 0.7, 1.9)
-    fish.position.set(cos(a) * 18.8, sin(i * 1.7) * 2.4, sin(a) * 18.8)
-    fish.rotation.y = -a
-    silhouetteRing.add(fish)
+  const waveRingMatA = new T.MeshBasicMaterial({ color: 0x68f0ff, transparent: true, opacity: 0.28, depthWrite: false })
+  const waveRingMatB = new T.MeshBasicMaterial({ color: 0x8ef8ff, transparent: true, opacity: 0.22, depthWrite: false })
+  const innerWaveRingA = new T.Mesh(new T.TorusGeometry(17.4, 0.22, 8, 48), waveRingMatA)
+  innerWaveRingA.rotation.set(PI / 2 + 0.16, 0, 0.12)
+  innerWaveRingA.position.y = 7.4
+  silhouetteRing.add(innerWaveRingA)
+  const innerWaveRingB = new T.Mesh(new T.TorusGeometry(14.8, 0.18, 8, 44), waveRingMatB)
+  innerWaveRingB.rotation.set(PI / 2 - 0.18, 0, -0.15)
+  innerWaveRingB.position.y = 11.2
+  silhouetteRing.add(innerWaveRingB)
+  // Soft grounded coral reef silhouettes along the inner dome floor
+  const coralSilMat = new T.MeshBasicMaterial({ color: 0x3ec8e8, transparent: true, opacity: 0.24, depthWrite: false })
+  for (let i = 0; i < 8; i++) {
+    const a = (i * tau) / 8 + 0.3
+    const h = 2.6 + (i % 3) * 1.15
+    const cone = new T.Mesh(new T.ConeGeometry(1.15 + (i % 2) * 0.45, h, 8), coralSilMat)
+    cone.position.set(cos(a) * 15.8, h * 0.45, sin(a) * 15.8)
+    cone.rotation.z = sin(a) * 0.12
+    silhouetteRing.add(cone)
   }
 
   // ===== 4. Grand Clickable & Walk-Up Entrance Portal at (45.8, 0, 16.0) facing West (-X) =====
@@ -159,58 +170,58 @@ export function buildOceanarium(world, registerNeon) {
   const portalArchMat = new T.MeshStandardMaterial({
     color: 0x16a8d8, emissive: 0x22c8ff, emissiveIntensity: 0.65, roughness: 0.22
   })
-  registerNeon(portalArchMat, 0.48, 1.9)
-  const waveArch = new T.Mesh(new T.TorusGeometry(4.5, 0.58, 10, 32, PI), portalArchMat)
-  waveArch.position.y = 2.1
+  registerNeon(portalArchMat, 0.48, 1.5)
+  const waveArch = new T.Mesh(new T.TorusGeometry(4.45, 0.54, 10, 32, PI), portalArchMat)
+  waveArch.position.y = 1.65
   portal.add(waveArch)
 
   // Glowing portal doorway glass vestibule (inviting glowing aqua-blue interior glimpse!)
   const doorGlowMat = new T.MeshStandardMaterial({
     color: 0x58ecff,
     emissive: 0x1ac8ff,
-    emissiveIntensity: 0.95,
+    emissiveIntensity: 0.85,
     transparent: true,
-    opacity: 0.58,
+    opacity: 0.56,
     roughness: 0.1
   })
-  registerNeon(doorGlowMat, 0.85, 2.2)
-  const doorPanel = new T.Mesh(new T.BoxGeometry(6.6, 5.2, 0.35), doorGlowMat)
-  doorPanel.position.set(0, 2.65, -0.45)
+  registerNeon(doorGlowMat, 0.72, 1.7)
+  const doorPanel = new T.Mesh(new T.BoxGeometry(6.4, 4.4, 0.35), doorGlowMat)
+  doorPanel.position.set(0, 2.25, -0.45)
   portal.add(doorPanel)
 
   // Double sliding glass doors frame
   for (const s of [-1, 1]) {
-    box(portal, 0xeefaff, s * 4.5, 2.0, 0, 1.25, 4.0, 1.5, 0.16)
-    ball(portal, 0x62f2ff, s * 4.5, 4.3, 0, 0.52)
+    box(portal, 0xeefaff, s * 4.45, 1.85, 0, 1.2, 3.7, 1.45, 0.16)
+    ball(portal, 0x62f2ff, s * 4.45, 3.95, 0, 0.48)
     // Door jamb posts
-    box(portal, 0xdff8ff, s * 3.35, 2.5, 0.15, 0.24, 5.0, 0.36, 0.04)
+    box(portal, 0xdff8ff, s * 3.25, 2.15, 0.15, 0.24, 4.3, 0.36, 0.04)
   }
 
-  // Prominent Neon Entrance Signboard
+  // Prominent Neon Entrance Signboard centered cleanly on the arch lintel (y = 4.95m, 100% visible with zero top clipping!)
   const aquaSignTex = paint(c => {
     const gr = c.createLinearGradient(0, 0, 512, 256)
     gr.addColorStop(0, '#072754'); gr.addColorStop(1, '#0e78a8')
     c.fillStyle = gr; c.fillRect(0, 0, 512, 256)
     c.strokeStyle = '#74f8ff'; c.lineWidth = 14; c.strokeRect(12, 12, 488, 232)
-    c.fillStyle = '#ffffff'; c.font = 'bold 56px "Microsoft YaHei", sans-serif'
+    c.fillStyle = '#ffffff'; c.font = 'bold 54px "Microsoft YaHei", sans-serif'
     c.textAlign = 'center'; c.textBaseline = 'middle'
-    c.fillText('🐋 进入蔚蓝奇幻海洋馆', 256, 94)
+    c.fillText('🐋 蔚蓝奇幻海洋馆', 256, 94)
     c.fillStyle = '#8ef8ff'; c.font = 'bold 34px "Microsoft YaHei", sans-serif'
-    c.fillText('点击大门 / 靠近按 E · 探索深海展厅', 256, 178)
+    c.fillText('点击大门 / 靠近按 E · 进入海底展厅', 256, 178)
   })
   const signMesh = new T.Mesh(
-    new T.BoxGeometry(7.2, 2.15, 0.32),
-    new T.MeshStandardMaterial({ map: aquaSignTex, emissive: 0x16527c, emissiveIntensity: 0.55, roughness: 0.28 })
+    new T.BoxGeometry(6.4, 1.75, 0.3),
+    new T.MeshStandardMaterial({ map: aquaSignTex, emissive: 0x16527c, emissiveIntensity: 0.5, roughness: 0.28 })
   )
-  signMesh.position.set(0, 7.5, 0.25)
+  signMesh.position.set(0, 4.95, 0.48)
   portal.add(signMesh)
 
-  // Floating glowing beacon gem right above doorway inviting interaction
+  // Floating glowing beacon gem gracefully crowning the portal arch
   const beaconMat = new T.MeshStandardMaterial({
-    color: 0x8efaff, emissive: 0x2de0ff, emissiveIntensity: 1.4, roughness: 0.15
+    color: 0x8efaff, emissive: 0x2de0ff, emissiveIntensity: 1.25, roughness: 0.15
   })
-  const beacon = new T.Mesh(new T.OctahedronGeometry(0.45, 0), beaconMat)
-  beacon.position.set(0, 5.4, 0.85)
+  const beacon = new T.Mesh(new T.OctahedronGeometry(0.36, 0), beaconMat)
+  beacon.position.set(0, 6.22, 0.55)
   portal.add(beacon)
 
   const portalPos = new T.Vector3(AQUARIUM_PORTAL.x, 0.2, AQUARIUM_PORTAL.z)
@@ -218,12 +229,12 @@ export function buildOceanarium(world, registerNeon) {
 
   function update(dt, time) {
     domeCoreUniforms.uTime.value = time
-    silhouetteRing.rotation.y = time * 0.28
+    silhouetteRing.rotation.y = time * 0.16
     dolphinGroup.rotation.y = sin(time * 0.65) * 0.25
     dolphinGroup.position.y = 1.45 + sin(time * 2.2) * 0.1
     topPearl.position.y = 21.6 + sin(time * 2.0) * 0.18
     beacon.rotation.y = time * 2.4
-    beacon.position.y = 5.4 + sin(time * 3.1) * 0.22
+    beacon.position.y = 6.22 + sin(time * 3.1) * 0.16
     return { portalPos }
   }
 

@@ -572,6 +572,15 @@ window.__AQUARIUM_DEBUG__ = {
   triggerDolphinShow: () => {
     aq.triggerDolphinShow()
     aqSound.dolphinChirp()
+  },
+  stepSim: (seconds = 0.1) => {
+    let rem = max(0, seconds)
+    while (rem > 1e-6) {
+      const dt = min(0.014, rem)
+      step(dt)
+      rem -= dt
+    }
+    render()
   }
 }
 

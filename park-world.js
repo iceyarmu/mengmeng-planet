@@ -81,11 +81,11 @@ export const TIME_MODES = [
   },
   {
     id: 'night', label: '星夜', icon: '🌙',
-    horizon: 0x16224c, zenith: 0x05081a, fog: 0x0d1636, fogDensity: 0.0042,
+    horizon: 0x0d1538, zenith: 0x030512, fog: 0x080f28, fogDensity: 0.0031,
     sun: 0x8db4ff, sunIntensity: 0.56, sunPos: [34, 60, -48],
-    hemiSky: 0x3b549c, hemiGround: 0x1a1434, hemiIntensity: 0.46,
-    glint: 0xe6f2ff, night: 1.0, neon: 3.4,
-    seaShallow: 0x104464, seaDeep: 0x07102c, seaFoam: 0x6cb8e6
+    hemiSky: 0x3b549c, hemiGround: 0x1a1434, hemiIntensity: 0.44,
+    glint: 0xe6f2ff, night: 1.0, neon: 3.5,
+    seaShallow: 0x0d3d5e, seaDeep: 0x050c24, seaFoam: 0x62b2e0
   }
 ]
 
@@ -199,12 +199,12 @@ const SKY_FRAG = `
       float horizonFade = smoothstep(0.02, 0.22, dir.y) * smoothstep(0.95, 0.45, dir.y);
       float cloudAlpha = cloud * horizonFade;
       vec3 dayCloud = mix(vec3(0.96, 0.98, 1.0), uHorizon * 1.08, 0.22);
-      vec3 nightCloud = mix(vec3(0.14, 0.22, 0.42), vec3(0.42, 0.54, 0.78), smoothstep(0.4, 0.9, c2));
+      vec3 nightCloud = mix(vec3(0.08, 0.13, 0.28), vec3(0.24, 0.34, 0.56), smoothstep(0.4, 0.9, c2));
       // Subtle moonlit silver rim on night clouds near the moon
       float moonNear = exp(-distance(normalize(vec3(0.36, 0.62, -0.69)), dir) * 3.8);
-      nightCloud += vec3(0.36, 0.48, 0.72) * moonNear * 0.55;
+      nightCloud += vec3(0.32, 0.46, 0.72) * moonNear * 0.52;
       vec3 cloudCol = mix(dayCloud, nightCloud, uNight);
-      col = mix(col, cloudCol, cloudAlpha * mix(0.48, 0.30, uNight));
+      col = mix(col, cloudCol, cloudAlpha * mix(0.48, 0.18, uNight));
     }
 
     gl_FragColor = vec4(col, 1.0);
@@ -279,20 +279,32 @@ const SEA_FRAG = `
     vec2 p = vWorld.xz;
     float r = length(p);
     float edge = max(0.0, r - 107.0);
-    float swell = noise(p * 0.09 + vec2(uTime * 0.22, uTime * 0.17));
+    float swell = noise(p * 0.085 + vec2(uTime * 0.22, uTime * 0.17));
     float ripple = noise(p * 0.28 - vec2(uTime * 0.45, -uTime * 0.31) + swell * 1.4);
-    float depth = smoothstep(1.0, 48.0, edge + swell * 6.0);
+    float microA = noise(p * 0.78 + vec2(uTime * 0.85, -uTime * 0.62));
+    float microB = noise(p * 1.35 - vec2(uTime * 1.15, uTime * 0.92));
+    // Lush turquoise-emerald coastal shallows transitioning smoothly into deep sapphire sea
+    float depth = smoothstep(0.5, 42.0, edge + swell * 5.5);
     vec3 col = mix(uShallow, uDeep, depth);
-    col *= 0.84 + 0.16 * swell + 0.10 * ripple;
+    col *= 0.86 + 0.14 * swell + 0.11 * ripple;
+    // Soft sun-dappled wave crest sheen across open bay
+    float crest = smoothstep(0.62, 0.92, ripple * 0.6 + microA * 0.4) * (1.0 - smoothstep(145.0, 250.0, r));
+    col = mix(col, uFoam, crest * 0.14);
     float shoreFoam = (1.0 - smoothstep(0.0, 5.2, edge + sin(uTime * 2.2 + r * 0.4) * 1.4)) * (0.55 + 0.45 * ripple);
     col = mix(col, uFoam, shoreFoam * 0.72);
     vec3 v = normalize(cameraPosition - vWorld);
-    float fresnel = pow(1.0 - max(0.0, v.y), 3.6);
-    col = mix(col, uHorizon, fresnel * 0.45);
-    float spec = pow(max(0.0, dot(reflect(-normalize(uSunDir), normalize(vec3((ripple-0.5)*0.22, 1.0, (swell-0.5)*0.22))), v)), 28.0);
-    col += uGlint * spec * 0.42;
-    float distFade = smoothstep(155.0, 310.0, r);
-    col = mix(col, uHorizon, distFade * 0.85);
+    float fresnel = pow(1.0 - max(0.0, v.y), 3.4);
+    col = mix(col, uHorizon, fresnel * 0.42);
+    vec3 sunN = normalize(uSunDir);
+    vec3 wNorm = normalize(vec3((ripple - 0.5) * 0.24 + (microA - 0.5) * 0.14, 1.0, (swell - 0.5) * 0.24 + (microB - 0.5) * 0.14));
+    vec3 refl = reflect(-sunN, wNorm);
+    float broadSpec = pow(max(0.0, dot(refl, v)), 22.0);
+    // Shimmering sunlight wave sparkle glints dancing across water ripples!
+    float glintCell = pow(max(0.0, dot(refl, v)), 88.0) * smoothstep(0.45, 0.88, microA * 0.55 + microB * 0.45);
+    float sparklePin = pow(clamp(microA * microB * 1.45, 0.0, 1.0), 5.5) * smoothstep(0.15, 0.85, max(0.0, dot(normalize(vec3(sunN.x, 0.35, sunN.z)), normalize(vec3(v.x, 0.35, v.z))))) * 0.55;
+    col += uGlint * (broadSpec * 0.48 + glintCell * 1.35 + sparklePin * 0.42);
+    float distFade = smoothstep(160.0, 315.0, r);
+    col = mix(col, uHorizon, distFade * 0.84);
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
   }
@@ -503,18 +515,89 @@ export function buildParkWorld(scene, world, sun, hemi) {
   seaMesh.position.y = -1.25
   world.add(seaMesh)
 
-  // ===== 3. Giant Theme Park Island Base (R = 108m) =====
+  // ===== 3. Giant Theme Park Island Base (R = 108m, cleanly notched at R = 77.5m in Golden Beach [36°, 144°]!) =====
+  // Helper builds a watertight custom radial-profile disc+skirt BufferGeometry with exact upward (+Y) top normals
+  function buildNotchedIslandGeo(radiusAtAngle, topY, botY, bottomExpand, segs = 180, uvScale = 1 / 13.5) {
+    const pos = []
+    const norm = []
+    const uv = []
+    const idx = []
+
+    // Top cap center vertex (index 0)
+    pos.push(0, topY, 0)
+    norm.push(0, 1, 0)
+    uv.push(0, 0)
+
+    // Top cap perimeter vertices (indices 1 .. segs+1)
+    for (let i = 0; i <= segs; i++) {
+      const th = (tau * i) / segs
+      const r = radiusAtAngle(th)
+      const x = cos(th) * r, z = sin(th) * r
+      pos.push(x, topY, z)
+      norm.push(0, 1, 0)
+      uv.push(x * uvScale, z * uvScale)
+    }
+    for (let i = 0; i < segs; i++) {
+      // (0, i+2, i+1) gives exact +Y outward normal on XZ plane
+      idx.push(0, i + 2, i + 1)
+    }
+
+    // Vertical outer skirt wall (top ring & bottom ring)
+    const skirtBase = pos.length / 3
+    for (let i = 0; i <= segs; i++) {
+      const th = (tau * i) / segs
+      const rTop = radiusAtAngle(th)
+      const rBot = rTop + bottomExpand
+      const cx = cos(th), sz = sin(th)
+      pos.push(cx * rTop, topY, sz * rTop)
+      norm.push(cx, 0.15, sz)
+      uv.push((i / segs) * 16, 1)
+      pos.push(cx * rBot, botY, sz * rBot)
+      norm.push(cx, 0.15, sz)
+      uv.push((i / segs) * 16, 0)
+    }
+    for (let i = 0; i < segs; i++) {
+      const b = skirtBase + i * 2
+      idx.push(b, b + 1, b + 2, b + 2, b + 1, b + 3)
+    }
+
+    const geo = new T.BufferGeometry()
+    geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+    geo.setAttribute('normal', new T.Float32BufferAttribute(norm, 3))
+    geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+    geo.setIndex(idx)
+    return geo
+  }
+
+  const DEG = PI / 180
+  // Truncate green lawn cleanly at R = 77.5m (tucked under boardwalk) across Golden Beach theta in [36°, 144°]!
+  function lawnRadiusAt(th) {
+    const a = ((th % tau) + tau) % tau
+    if (a >= 36 * DEG && a <= 144 * DEG) return 77.5
+    if (a > 34 * DEG && a < 36 * DEG) return T.MathUtils.lerp(ISLAND_RADIUS, 77.5, (a - 34 * DEG) / (2 * DEG))
+    if (a > 144 * DEG && a < 146 * DEG) return T.MathUtils.lerp(77.5, ISLAND_RADIUS, (a - 144 * DEG) / (2 * DEG))
+    return ISLAND_RADIUS
+  }
+  // Recess outer sandRim inside the sloping Golden Beach shoreline [37°, 143°] so sloped beach sand flows cleanly into sea!
+  function sandRimRadiusAt(th) {
+    const a = ((th % tau) + tau) % tau
+    const rFull = ISLAND_RADIUS + 3.2
+    const rBeach = 100.2
+    if (a >= 37 * DEG && a <= 143 * DEG) return rBeach
+    if (a > 34 * DEG && a < 37 * DEG) return T.MathUtils.lerp(rFull, rBeach, (a - 34 * DEG) / (3 * DEG))
+    if (a > 143 * DEG && a < 146 * DEG) return T.MathUtils.lerp(rBeach, rFull, (a - 143 * DEG) / (3 * DEG))
+    return rFull
+  }
+
   const sandRim = new T.Mesh(
-    new T.CylinderGeometry(ISLAND_RADIUS + 3.2, ISLAND_RADIUS + 8.5, 1.8, 72),
+    buildNotchedIslandGeo(sandRimRadiusAt, -0.05, -1.85, 5.3, 180, 1 / 20),
     new T.MeshStandardMaterial({ color: 0xfbe0a1, roughness: 0.85 })
   )
-  sandRim.position.y = -0.95
   sandRim.receiveShadow = true
   world.add(sandRim)
 
   const lawnMat = new T.MeshStandardMaterial({ map: makeLawnTexture(), roughness: 0.92 })
-  const lawn = new T.Mesh(new T.CylinderGeometry(ISLAND_RADIUS, ISLAND_RADIUS + 1.5, 0.52, 72), lawnMat)
-  lawn.position.y = -0.26
+  const lawn = new T.Mesh(buildNotchedIslandGeo(lawnRadiusAt, 0.0, -0.52, 1.5, 180, 1 / 13.5), lawnMat)
   lawn.receiveShadow = true
   world.add(lawn)
 
@@ -539,7 +622,7 @@ export function buildParkWorld(scene, world, sun, hemi) {
 
   // ===== 4. Central Starlight Plaza & Main Boulevards =====
   const plazaDisc = new T.Mesh(
-    new T.CylinderGeometry(15.2, 15.6, 0.05, 64),
+    new T.CylinderGeometry(16.0, 16.4, 0.05, 64),
     new T.MeshStandardMaterial({ map: makePlazaTexture(), roughness: 0.72 })
   )
   plazaDisc.position.y = 0.025
@@ -633,8 +716,8 @@ export function buildParkWorld(scene, world, sun, hemi) {
   nightGlowC.position.set(22, 11, -12)
   scene.add(nightGlowA, nightGlowB, nightGlowC)
 
-  // ===== 6. Grand Welcome Rainbow Arch at (0, 0, 23.6) (cleanly behind spawn camera!) =====
-  const arch = group(world, 0, 0, 23.6)
+  // ===== 6. Grand Welcome Rainbow Arch at (0, 0, 25.0) (cleanly behind both desktop & mobile portrait spawn cameras!) =====
+  const arch = group(world, 0, 0, 25.0)
   const archCols = [0xff5e78, 0xffb838, 0x35d0ba, 0x4ea5ff, 0xc37cff]
   archCols.forEach((col, i) => {
     const r = 4.9 - i * 0.32
@@ -876,9 +959,11 @@ export function buildParkWorld(scene, world, sun, hemi) {
       })
     }
   }
+  // Opaque fluffy warm-white 3D clouds for daytime/sunset (zero translucent Venn-diagram dark patches!)
+  // Completely hidden in night mode where SKY_FRAG renders silky moonlit FBM clouds!
   const cloudMat = new T.MeshStandardMaterial({
-    color: 0xfffaf2, emissive: 0x1a2848, emissiveIntensity: 0.0,
-    roughness: 0.96, transparent: true, opacity: 0.88, depthWrite: false
+    color: 0xfffaf2, emissive: 0x261d30, emissiveIntensity: 0.0,
+    roughness: 0.95, transparent: false, opacity: 1.0, depthWrite: true
   })
   const cloudBatch = createInstancedBatch(sphUnit, cloudMat, cloudItems)
   cloudGroup.add(cloudBatch)
@@ -963,11 +1048,14 @@ export function buildParkWorld(scene, world, sun, hemi) {
     starUniforms.uTime.value = time
     starUniforms.uNight.value = skyUniforms.uNight.value
     starPoints.visible = starUniforms.uNight.value > 0.04
-    // Soften 3D cloud tint & translucency cleanly across day / sunset / moonlit night
+    // Hide 3D sphere clouds completely at night (SKY_FRAG FBM renders smooth moonlit clouds with zero dark overlap!)
     const nAmt = skyUniforms.uNight.value
-    cloudMat.color.setHex(0xfffaf2).lerp(tmpColor.setHex(0x4b6496), nAmt * 0.85)
-    cloudMat.emissiveIntensity = nAmt * 0.35
-    cloudMat.opacity = T.MathUtils.lerp(0.86, 0.24, nAmt)
+    cloudGroup.visible = nAmt < 0.34
+    if (cloudGroup.visible) {
+      const duskWarm = T.MathUtils.clamp(nAmt / 0.34, 0, 1)
+      cloudMat.color.setHex(0xfffaf2).lerp(tmpColor.setHex(0xffd2b8), duskWarm * 0.45)
+      cloudMat.emissiveIntensity = duskWarm * 0.12
+    }
 
     seaUniforms.uTime.value = time
     seaUniforms.uShallow.value.copy(curShallow)

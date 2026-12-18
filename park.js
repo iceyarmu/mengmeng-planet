@@ -678,7 +678,7 @@ function updatePrompt() {
       ? (ride.balloonPhase === 'ascending' ? `🎈 正在升向 28m 云端 · ${pct}%`
         : ride.balloonPhase === 'descending' ? `🛬 热气球平稳降落中 · ${pct}%`
           : '🎈 已抵达 28m 云端！下方选择缓慢降落或跳伞滑翔')
-      : `${attr?.icon || '✨'} ${attr?.short || '设施'}本轮体验中 · ${pct}%（结束后可选择离开或再来一轮）`
+      : `${attr?.icon || '✨'} ${attr?.short || '设施'}本轮体验中 · ${pct}%`
     if (ui('rideProgText').textContent !== label) ui('rideProgText').textContent = label
     ui('rideProgFill').style.width = `${pct}%`
   } else {
@@ -1081,7 +1081,7 @@ canvas.onpointermove = e => {
     parasailCamYaw = clamp(parasailCamYaw - dx * 0.006, -1.4, 1.4)
   } else {
     yaw -= dx * 0.006
-    pitch = clamp(pitch + dy * 0.005, 0.06, 1.32)
+    pitch = clamp(pitch + dy * 0.005, -0.88, 1.32)
   }
 }
 canvas.onpointerup = e => {
@@ -1204,7 +1204,9 @@ function driveKart(dir, dt) {
     if (raceCountdown <= 0) {
       carLapStart = time
       classic.setStartLight(3)
-      say('🟢 GO!! 全速冲刺，与伙伴赛车车队争夺冠军 🏁', 2.4)
+      // #raceBanner already shows prominent "🟢 GO!!", so clear notice to prevent redundant top HUD clutter
+      ui('notice').textContent = ''
+      messageUntil = 0
     }
     pos.copy(car.position)
     pos.y = 1.06
@@ -1232,7 +1234,7 @@ function driveKart(dir, dt) {
       parkSound.bump()
       parkInteract?.spawnSparks(car.position, [0xffd858, 0xff6b54], 6, { speed: 2.8, up: 2.2, life: 0.4 })
     }
-    car.position.y = 0.06
+    car.position.y = 0.065
     const targetRot = atan2(dir.x, dir.y)
     const diff = targetRot - car.rotation.y
     car.rotation.y += atan2(sin(diff), cos(diff)) * min(1, dt * 12)
@@ -1612,7 +1614,7 @@ function step(dt) {
   if (fwRes.launchedCount > 0) parkSound.fireworkLaunch()
   if (fwRes.burstCount > 0) parkSound.fireworkBurst(fwRes.bigFinaleBurst)
   if (fwRes.showJustStarted) {
-    say('🎆 星夜奇幻城堡烟花大秀璀璨开启！抬头欣赏漫天星火吧 ✨', 4.0)
+    say('🎆 星夜城堡烟花大秀璀璨开启！✨', 2.0)
   }
 
   // 4. Update Golden Beach, Yacht & Parasailing
@@ -1876,10 +1878,22 @@ function render() {
       camera.updateProjectionMatrix()
     }
     camera.up.set(0, 1, 0)
-    target.set(pos.x, pos.y + (ride?.id === 0 ? 0.45 : ride?.id === 15 ? 1.4 : 2.0), pos.z)
-    const range = (ride?.id === 15 ? max(13.5, zoom) : zoom) * (camera.aspect < 1 ? 1.2 : 1)
-    camera.position.setFromSphericalCoords(range, Math.PI / 2 - pitch, yaw).add(target)
-    if (camera.position.y < 0.75) camera.position.y = 0.75
+    const baseTargetY = pos.y + (ride?.id === 0 ? 0.45 : ride?.id === 15 ? 1.4 : 2.0)
+    target.set(pos.x, baseTargetY, pos.z)
+    const range = (ride?.id === 15 ? max(13.5, zoom) : zoom) * (camera.aspect < 1 ? 1.08 : 1)
+    if (pitch >= 0) {
+      camera.position.setFromSphericalCoords(range, Math.PI / 2 - pitch, yaw).add(target)
+      if (camera.position.y < 0.75) camera.position.y = 0.75
+    } else {
+      const upAng = -pitch
+      const horizRange = range * cos(upAng * 0.55)
+      camera.position.set(
+        target.x + sin(yaw) * horizRange,
+        max(0.85, baseTargetY - 0.55 * sin(upAng)),
+        target.z + cos(yaw) * horizRange
+      )
+      target.y = camera.position.y + Math.tan(upAng) * max(horizRange, 6.0)
+    }
     if (shakeTimer > 0) {
       camera.position.x += (Math.random() - 0.5) * 0.28 * shakeTimer
       camera.position.y += (Math.random() - 0.5) * 0.28 * shakeTimer
@@ -1983,11 +1997,44 @@ window.__PARK_DEBUG__ = {
     tan: coaster.leadFrame.tan.toArray(),
     norm: coaster.leadFrame.norm.toArray(),
     bi: coaster.leadFrame.bi.toArray(),
-    carForward: new T.Vector3(0, 0, 1).applyQuaternion(coaster.cars[0].quaternion).toArray()
+    carForward: new T.Vector3(0, 0, 1).applyQuaternion(coaster.cars[0].quaternion).toArray(),
+    carMatrix: coaster.cars[0].matrixWorld.elements.slice()
+  }),
+  getKartState: () => ({
+    car: { x: +classic.car.position.x.toFixed(3), y: +classic.car.position.y.toFixed(3), z: +classic.car.position.z.toFixed(3) },
+    aiKarts: classic.aiKarts.map(k => ({
+      idx: k.idx, name: k.name,
+      x: +k.node.position.x.toFixed(3), z: +k.node.position.z.toFixed(3),
+      progress: +k.progress.toFixed(4), finished: k.finished
+    })),
+    friends: friends.map(f => ({
+      name: f.name, following: f.following,
+      x: +f.actor.root.position.x.toFixed(3), y: +f.actor.root.position.y.toFixed(3), z: +f.actor.root.position.z.toFixed(3)
+    })),
+    raceCountdown: +raceCountdown.toFixed(2),
+    carGoal,
+    raceRank,
+    stars: KART_TRACK.stars,
+    track: KART_TRACK
+  }),
+  getBeachInfo: () => ({
+    spots: beach.beachSpots.map(s => ({ id: s.id, x: s.x, z: s.z, prompt: s.prompt })),
+    yachtProgress: +beach.yacht.getProgress().toFixed(4),
+    parasailProgress: +beach.parasail.getProgress().toFixed(4)
   }),
   getStations: () => classic.stationMeta.map(s => ({ name: s.name, x: s.x, z: s.z })),
   getBuggyStations: () => buggy.stations.map(s => ({ id: s.id, name: s.name, x: s.x, z: s.z })),
-  getTrainStatus: () => classic.getTrainStatus()
+  getTrainStatus: () => classic.getTrainStatus(),
+  stepSim: (seconds = 0.1, doRender = true) => {
+    let rem = max(0, seconds)
+    while (rem > 1e-6) {
+      if (dialog.open || isCinemaOverlayOpen()) break
+      const dt = min(0.014, rem)
+      step(dt)
+      rem -= dt
+    }
+    if (doRender) render()
+  }
 }
 
 // Support direct deep links: ./park.html#wheel & ./park.html#aquarium!

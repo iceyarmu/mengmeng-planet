@@ -56,19 +56,19 @@ function buildFerrisWheel(world, registerNeon) {
     ball(stand, 0xffe484, s * 2.4, 2.3, 4.9, 0.22)
   }
 
-  // Twin steel A-frame support towers (front z=+1.35, back z=-1.35)
+  // Twin steel A-frame support towers (front z=+2.25, back z=-2.25 — >=0.85m clear of rims, lights & cabins!)
   const hubY = 11.4, R = 8.2
-  for (const zOff of [-1.45, 1.45]) {
+  for (const zOff of [-2.25, 2.25]) {
     for (const s of [-1, 1]) {
-      const leg = box(stand, cream, s * 2.25, hubY * 0.5, zOff, 0.48, hubY + 1.0, 0.48, 0.06)
+      const leg = box(stand, cream, s * 2.25, hubY * 0.5, zOff, 0.46, hubY + 1.0, 0.46, 0.06)
       leg.rotation.z = s * 0.37
     }
-    // Cross bracing bars
+    // Cross bracing bars strictly in tower plane (z = ±2.25), completely clear of rotating wheel & cabins
     box(stand, teal, 0, 4.2, zOff, 5.6, 0.28, 0.28, 0.04)
     box(stand, gold, 0, 7.6, zOff, 3.3, 0.24, 0.24, 0.04)
   }
-  // Hub axle
-  disc(stand, gold, 0, hubY, 0, 0.72, 3.6).rotation.x = PI / 2
+  // Hub axle spanning cleanly across both widened A-frame towers
+  disc(stand, gold, 0, hubY, 0, 0.72, 5.2).rotation.x = PI / 2
 
   const spin = group(stand, 0, hubY, 0)
   spin.userData.dynamic = true
@@ -121,10 +121,11 @@ function buildFerrisWheel(world, registerNeon) {
   }
   spin.add(createInstancedBatch(sphere, wheelBulbMat, wheelBulbItems))
 
-  // Ornate center star hub medallion
-  disc(spin, teal, 0, 0, 1.68, 1.75, 0.22).rotation.x = PI / 2
-  disc(spin, cream, 0, 0, 1.82, 1.32, 0.18).rotation.x = PI / 2
-  disc(spin, gold, 0, 0, 1.94, 0.86, 0.16).rotation.x = PI / 2
+  // Ornate center star hub medallion mounted cleanly outside front A-frame tower apex (z > 2.50)
+  disc(spin, teal, 0, 0, 2.62, 1.75, 0.22).rotation.x = PI / 2
+  disc(spin, cream, 0, 0, 2.76, 1.32, 0.18).rotation.x = PI / 2
+  disc(spin, gold, 0, 0, 2.88, 0.86, 0.16).rotation.x = PI / 2
+  disc(spin, teal, 0, 0, -2.62, 1.35, 0.2).rotation.x = PI / 2
 
   let wheelSparkle = 0
   return {
@@ -375,69 +376,196 @@ function buildTransport(world, registerNeon) {
 
   // --- B. Grand Prix Go-Kart Speedway (South Oval) ---
   const { cx, cz, rx, rz, halfWidth } = KART_TRACK
-  const kartSegs = 80
-  const roadShape = new T.Shape()
-  for (let i = 0; i <= kartSegs; i++) {
-    const a = tau * i / kartSegs
-    const x = cos(a) * (rx + halfWidth), y = sin(a) * (rz + halfWidth)
-    if (i === 0) roadShape.moveTo(x, y); else roadShape.lineTo(x, y)
+
+  // Exact ellipse frame with true outward unit normal (outX, outZ) & tangent yaw ry
+  function kartEllipseFrame(a) {
+    const x = cx + cos(a) * rx
+    const z = cz + sin(a) * rz
+    const tx = -sin(a) * rx
+    const tz = cos(a) * rz
+    const tLen = hypot(tx, tz) || 1
+    return { x, z, outX: tz / tLen, outZ: -tx / tLen, ry: atan2(tx, tz), ds: tLen }
   }
-  const hole = new T.Path()
-  for (let i = 0; i <= kartSegs; i++) {
-    const a = tau * i / kartSegs
-    const x = cos(a) * (rx - halfWidth), y = sin(a) * (rz - halfWidth)
-    if (i === 0) hole.moveTo(x, y); else hole.lineTo(x, y)
+
+  // Arc-length cumulative table around the ellipse for 100% uniform-spacing dashes, guardrails & kerb UVs
+  const ARC_SAMPLES = 360
+  const arcTable = new Float32Array(ARC_SAMPLES + 1)
+  {
+    let acc = 0
+    let prev = kartEllipseFrame(0)
+    for (let i = 1; i <= ARC_SAMPLES; i++) {
+      const cur = kartEllipseFrame((tau * i) / ARC_SAMPLES)
+      acc += hypot(cur.x - prev.x, cur.z - prev.z)
+      arcTable[i] = acc
+      prev = cur
+    }
   }
-  roadShape.holes.push(hole)
-  const roadGeo = new T.ShapeGeometry(roadShape, 1)
-  roadGeo.rotateX(PI / 2)
-  const roadMesh = new T.Mesh(roadGeo, new T.MeshStandardMaterial({ color: 0x5c6b86, roughness: 0.85 }))
-  roadMesh.position.set(cx, 0.055, cz)
+  const totalTrackArc = arcTable[ARC_SAMPLES]
+  function angleAtArc(s) {
+    const target = ((s % totalTrackArc) + totalTrackArc) % totalTrackArc
+    let lo = 0, hi = ARC_SAMPLES
+    while (lo < hi - 1) {
+      const mid = (lo + hi) >> 1
+      if (arcTable[mid] <= target) lo = mid; else hi = mid
+    }
+    const segLen = Math.max(1e-5, arcTable[hi] - arcTable[lo])
+    const f = (target - arcTable[lo]) / segLen
+    return (tau * (lo + f)) / ARC_SAMPLES
+  }
+
+  // Helper to build a smooth continuous oval ribbon BufferGeometry with guaranteed +Y normals
+  function buildOvalRibbonGeo(innerOff, outerOff, segs = 144, uvPerMeter = 0.25) {
+    const positions = []
+    const normals = []
+    const uvs = []
+    const indices = []
+    for (let i = 0; i <= segs; i++) {
+      const s = (totalTrackArc * i) / segs
+      const a = angleAtArc(s)
+      const f = kartEllipseFrame(a)
+      const x0 = f.x + f.outX * innerOff, z0 = f.z + f.outZ * innerOff
+      const x1 = f.x + f.outX * outerOff, z1 = f.z + f.outZ * outerOff
+      positions.push(x0, 0, z0, x1, 0, z1)
+      normals.push(0, 1, 0, 0, 1, 0)
+      const v = s * uvPerMeter
+      uvs.push(0, v, 1, v)
+    }
+    for (let i = 0; i < segs; i++) {
+      const b = i * 2
+      // Winding (b, b+2, b+1) and (b+1, b+2, b+3): verify upward +Y normal:
+      // inner->outer is +out, i->i+1 is +tan. In XZ, tan × out = (tx,0,tz) × (tz,0,-tx) -> y = tz*tz - tx*(-tx) = +1 (+Y)!
+      indices.push(b, b + 2, b + 1, b + 1, b + 2, b + 3)
+    }
+    const geo = new T.BufferGeometry()
+    geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+    geo.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
+    geo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2))
+    geo.setIndex(indices)
+    return geo
+  }
+
+  // Dark Charcoal Asphalt Texture (#343948) with realistic mineral aggregate grain & subtle racing groove
+  const asphaltTex = paint(c => {
+    c.fillStyle = '#343948'
+    c.fillRect(0, 0, 512, 512)
+    // Subtle dark rubber racing lanes along center-left and center-right
+    const gL = c.createLinearGradient(0, 0, 512, 0)
+    gL.addColorStop(0.0, 'rgba(255,255,255,0.06)')
+    gL.addColorStop(0.08, 'rgba(0,0,0,0.0)')
+    gL.addColorStop(0.28, 'rgba(18,22,30,0.22)')
+    gL.addColorStop(0.5, 'rgba(255,255,255,0.03)')
+    gL.addColorStop(0.72, 'rgba(18,22,30,0.22)')
+    gL.addColorStop(0.92, 'rgba(0,0,0,0.0)')
+    gL.addColorStop(1.0, 'rgba(255,255,255,0.06)')
+    c.fillStyle = gL
+    c.fillRect(0, 0, 512, 512)
+    // Fine asphalt aggregate speckles
+    for (let i = 0; i < 4200; i++) {
+      const px = (i * 197.3 + (i % 29) * 11.1) % 512
+      const py = (i * 311.7 + (i % 31) * 13.7) % 512
+      c.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.08)' : i % 3 === 1 ? 'rgba(14,17,24,0.16)' : 'rgba(110,122,148,0.10)'
+      c.fillRect(px, py, 2 + (i % 2), 2 + (i % 2))
+    }
+    // Crisp thin white track edge lines right inside kerb borders
+    c.fillStyle = 'rgba(255, 250, 236, 0.85)'
+    c.fillRect(10, 0, 8, 512)
+    c.fillRect(494, 0, 8, 512)
+  })
+  asphaltTex.wrapS = asphaltTex.wrapT = T.RepeatWrapping
+
+  // Raised Charcoal Asphalt Oval Surface at y = 0.045 (polygonOffset prevents any Z-fighting with grass!)
+  const roadMat = new T.MeshStandardMaterial({
+    map: asphaltTex,
+    roughness: 0.84,
+    metalness: 0.04,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2
+  })
+  const roadMesh = new T.Mesh(buildOvalRibbonGeo(-halfWidth - 0.05, halfWidth + 0.05, 160, 0.12), roadMat)
+  roadMesh.position.y = 0.045
   roadMesh.receiveShadow = true
   world.add(roadMesh)
 
-  // Red & white striped racing kerbs + dashed center line + continuous inner & outer guardrails & tire walls
-  const kerbItems = []
+  // Seamless Continuous Red & White Racing Kerbs strictly inside guardrails at y = 0.056!
+  const kerbTex = paint(c => {
+    const blocks = 4
+    const bh = 512 / blocks
+    for (let i = 0; i < blocks; i++) {
+      c.fillStyle = i % 2 === 0 ? '#f2433a' : '#fff7e0'
+      c.fillRect(0, i * bh, 512, bh + 1)
+    }
+    // Subtle bevel edge shading
+    const eg = c.createLinearGradient(0, 0, 512, 0)
+    eg.addColorStop(0, 'rgba(0,0,0,0.18)')
+    eg.addColorStop(0.18, 'rgba(255,255,255,0.08)')
+    eg.addColorStop(0.82, 'rgba(255,255,255,0.08)')
+    eg.addColorStop(1, 'rgba(0,0,0,0.18)')
+    c.fillStyle = eg
+    c.fillRect(0, 0, 512, 512)
+  })
+  kerbTex.wrapS = kerbTex.wrapT = T.RepeatWrapping
+  const kerbMat = new T.MeshStandardMaterial({
+    map: kerbTex,
+    roughness: 0.56,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3
+  })
+  const innerKerb = new T.Mesh(buildOvalRibbonGeo(-halfWidth - 0.72, -halfWidth - 0.02, 160, 0.14), kerbMat)
+  innerKerb.position.y = 0.056
+  innerKerb.receiveShadow = true
+  const outerKerb = new T.Mesh(buildOvalRibbonGeo(halfWidth + 0.02, halfWidth + 0.72, 160, 0.14), kerbMat)
+  outerKerb.position.y = 0.056
+  outerKerb.receiveShadow = true
+  world.add(innerKerb, outerKerb)
+
+  // Uniform arc-length dashed centerline (y = 0.068) + continuous aligned inner/outer guardrails & tire walls
   const dashItems = []
   const tireItems = []
   const railPostItems = []
   const railBarItems = []
-  for (let i = 0; i < 96; i++) {
-    const a = tau * i / 96
-    const nx = cos(a), nz = sin(a)
-    const tx = -sin(a) * rx, tz = cos(a) * rz
-    const ry = atan2(tx, tz)
-    const col = i % 2 === 0 ? red : cream
-    for (const edge of [-1, 1]) {
-      const ex = cx + nx * (rx + edge * (halfWidth + 0.35))
-      const ez = cz + nz * (rz + edge * (halfWidth + 0.35))
-      kerbItems.push({ x: ex, y: 0.09, z: ez, ry, sx: 0.75, sy: 0.14, sz: 1.55, color: col })
-      // Continuous red/white safety guardrail barrier on BOTH inner and outer edges!
-      const gx = cx + nx * (rx + edge * (halfWidth + 0.95))
-      const gz = cz + nz * (rz + edge * (halfWidth + 0.95))
-      const segLen = edge > 0 ? 2.45 : 1.95
-      railBarItems.push({ x: gx, y: 0.62, z: gz, ry, sx: 0.18, sy: 0.36, sz: segLen, color: col })
+
+  const dashCount = 56
+  for (let i = 0; i < dashCount; i++) {
+    const a = angleAtArc((totalTrackArc * i) / dashCount)
+    const f = kartEllipseFrame(a)
+    dashItems.push({ x: f.x, y: 0.068, z: f.z, ry: f.ry, sx: 0.24, sy: 0.018, sz: 1.32 })
+  }
+
+  for (const edge of [-1, 1]) {
+    const railOff = edge * (halfWidth + 0.96) // ±5.16m, strictly outside kerbs (±4.92m)!
+    const railSegs = edge > 0 ? 112 : 84
+    const pts = []
+    for (let i = 0; i < railSegs; i++) {
+      const a = angleAtArc((totalTrackArc * i) / railSegs)
+      const f = kartEllipseFrame(a)
+      pts.push({ x: f.x + f.outX * railOff, z: f.z + f.outZ * railOff, outX: f.outX, outZ: f.outZ })
+    }
+    for (let i = 0; i < railSegs; i++) {
+      const p0 = pts[i]
+      const p1 = pts[(i + 1) % railSegs]
+      const mx = (p0.x + p1.x) * 0.5
+      const mz = (p0.z + p1.z) * 0.5
+      const segLen = hypot(p1.x - p0.x, p1.z - p0.z)
+      const ry = atan2(p1.x - p0.x, p1.z - p0.z)
+      const col = i % 2 === 0 ? red : cream
+      railBarItems.push({ x: mx, y: 0.62, z: mz, ry, sx: 0.18, sy: 0.36, sz: segLen + 0.06, color: col })
       if (i % 2 === 0) {
-        railPostItems.push({ x: gx, y: 0.42, z: gz, sx: 0.12, sy: 0.84, sz: 0.12 })
+        railPostItems.push({ x: p0.x, y: 0.42, z: p0.z, sx: 0.12, sy: 0.84, sz: 0.12 })
       }
-    }
-    if (i % 2 === 0) {
-      dashItems.push({ x: cx + nx * rx, y: 0.075, z: cz + nz * rz, ry, sx: 0.24, sy: 0.02, sz: 1.15 })
-    }
-    if (i % 3 === 0) {
-      for (const edge of [-1, 1]) {
-        const bx = cx + nx * (rx + edge * (halfWidth + 1.55))
-        const bz = cz + nz * (rz + edge * (halfWidth + 1.55))
-        tireItems.push({ x: bx, y: 0.35, z: bz, sx: 0.52, sy: 0.62, sz: 0.52, color: i % 6 === 0 ? 0x2f3042 : red })
+      if (i % 4 === 0) {
+        const tx = p0.x + p0.outX * edge * 0.65
+        const tz = p0.z + p0.outZ * edge * 0.65
+        tireItems.push({ x: tx, y: 0.35, z: tz, sx: 0.5, sy: 0.6, sz: 0.5, color: i % 8 === 0 ? 0x2f3042 : red })
       }
     }
   }
   const unitBox = new T.BoxGeometry(1, 1, 1)
   const unitCyl = new T.CylinderGeometry(1, 1, 1, 12)
-  world.add(createInstancedBatch(unitBox, new T.MeshStandardMaterial({ roughness: 0.55 }), kerbItems, { receiveShadow: true }))
   world.add(createInstancedBatch(unitBox, new T.MeshStandardMaterial({ roughness: 0.45 }), railBarItems, { castShadow: true, receiveShadow: true }))
   world.add(createInstancedBatch(unitCyl, new T.MeshStandardMaterial({ color: 0x3b4259, roughness: 0.5 }), railPostItems))
-  world.add(createInstancedBatch(unitBox, new T.MeshStandardMaterial({ color: 0xfff8dc, roughness: 0.6 }), dashItems))
+  world.add(createInstancedBatch(unitBox, new T.MeshStandardMaterial({ color: 0xfff9e6, roughness: 0.5 }), dashItems))
   world.add(createInstancedBatch(unitCyl, new T.MeshStandardMaterial({ roughness: 0.7 }), tireItems, { castShadow: true }))
 
   // Start / Finish Checkered Gantry Arch at (0, 37.5) with 3 Racing Start Lights!
@@ -497,8 +625,8 @@ function buildTransport(world, registerNeon) {
   })
   registerNeon(boostMat, 0.6, 1.6)
   for (const bp of boostPads) {
-    const pad = new T.Mesh(new T.BoxGeometry(3.4, 0.04, 3.8), boostMat)
-    pad.position.set(bp.x, 0.08, bp.z)
+    const pad = new T.Mesh(new T.BoxGeometry(3.4, 0.028, 3.8), boostMat)
+    pad.position.set(bp.x, 0.068, bp.z)
     pad.rotation.y = bp.ry
     world.add(pad)
   }
@@ -529,11 +657,11 @@ function buildTransport(world, registerNeon) {
   const car = playerKart.node
   car.rotation.y = PI / 2
 
-  // 3 Colorful Partner AI Karts sharing the Grand Prix grid!
+  // 3 Colorful Partner AI Karts sharing the Grand Prix grid (leaving >= 1.5m clearance to guardrails!)
   const aiSpecs = [
-    { body: 0x3b9eff, accent: 0xffe46b, wing: 0xff6b84, lane: -1.85, baseSpd: 14.3, startAng: -PI / 2 - 0.11 },
-    { body: 0xffc438, accent: 0x35d0ba, wing: 0xf55446, lane: 1.75, baseSpd: 13.7, startAng: -PI / 2 - 0.19 },
-    { body: 0xff78a8, accent: 0x9c7cff, wing: 0xffe46b, lane: -0.35, baseSpd: 13.1, startAng: -PI / 2 - 0.27 }
+    { body: 0x3b9eff, accent: 0xffe46b, wing: 0xff6b84, lane: -1.65, baseSpd: 14.3, startAng: -PI / 2 - 0.11 },
+    { body: 0xffc438, accent: 0x35d0ba, wing: 0xf55446, lane: 1.60, baseSpd: 13.7, startAng: -PI / 2 - 0.19 },
+    { body: 0xff78a8, accent: 0x9c7cff, wing: 0xffe46b, lane: -0.20, baseSpd: 13.1, startAng: -PI / 2 - 0.27 }
   ]
   const aiKarts = aiSpecs.map((sp, i) => {
     const built = makeKartMesh(sp.body, sp.accent, sp.wing)
@@ -554,8 +682,8 @@ function buildTransport(world, registerNeon) {
     }
   })
 
-  // Exact concentric ellipse guardrail constraint — ZERO escaping track, silky wall-sliding!
-  const DRIVE_HALF_W = 3.55
+  // Exact concentric ellipse guardrail constraint (>= 1.1m clearance from guardrails, ZERO escaping!)
+  const DRIVE_HALF_W = 3.05
   const A_IN = rx - DRIVE_HALF_W
   const B_IN = rz - DRIVE_HALF_W
   const A_OUT = rx + DRIVE_HALF_W
@@ -585,19 +713,16 @@ function buildTransport(world, registerNeon) {
   }
 
   function placeAiKartAt(k, ang) {
-    const rX = rx + k.lane
-    const rZ = rz + k.lane * 0.82
-    const x = cx + cos(ang) * rX
-    const z = cz + sin(ang) * rZ
-    const tx = -sin(ang) * rX
-    const tz = cos(ang) * rZ
-    k.node.position.set(x, 0.06, z)
-    k.node.rotation.y = atan2(tx, tz)
+    const f = kartEllipseFrame(ang)
+    const x = f.x + f.outX * k.lane
+    const z = f.z + f.outZ * k.lane
+    k.node.position.set(x, 0.065, z)
+    k.node.rotation.y = f.ry
     k.node.updateMatrixWorld(true)
   }
 
   function resetKartGrid() {
-    car.position.set(cx + 0.8, 0.06, cz - rz + 1.45)
+    car.position.set(cx + 0.8, 0.065, cz - rz + 1.35)
     car.rotation.y = PI / 2
     car.updateMatrixWorld(true)
     setStartLight(0)
@@ -791,8 +916,41 @@ function buildPlayground(world, registerNeon) {
     platforms.push({ x, z, w, d, h })
   }
 
-  // --- 7. Grand 5-Tower Candy Castle (0, 0, -26) ---
+  // --- 7. Grand 5-Tower Candy Castle (0, 0, -26) with Fairytale Night Facade Illumination ---
   const castleX = 0, castleZ = -26
+  const castleGoldNeon = new T.MeshStandardMaterial({
+    color: 0xffe488, emissive: 0xffb838, emissiveIntensity: 0.45, roughness: 0.25
+  })
+  const castleRoseNeon = new T.MeshStandardMaterial({
+    color: 0xffa6d0, emissive: 0xff5a9c, emissiveIntensity: 0.35, roughness: 0.28
+  })
+  const castleWinMat = new T.MeshStandardMaterial({
+    color: 0xfff0aa, emissive: 0xffc64a, emissiveIntensity: 0.55, roughness: 0.2
+  })
+  registerNeon(castleGoldNeon, 0.22, 2.15)
+  registerNeon(castleRoseNeon, 0.18, 1.85)
+  registerNeon(castleWinMat, 0.32, 2.25)
+
+  const castleFairyItems = []
+  function addTowerLights(tx, tz, baseY, coneBaseR, coneH, ringY, colHex) {
+    // Glowing golden collar ring around turret eaves
+    const collar = new T.Mesh(new T.TorusGeometry(coneBaseR * 0.94, 0.11, 8, 28), castleGoldNeon)
+    collar.rotation.x = PI / 2
+    collar.position.set(tx, ringY, tz)
+    world.add(collar)
+    // Spiral fairy-light bulbs climbing up the spire cone!
+    for (let k = 0; k < 10; k++) {
+      const f = k / 9
+      const a = f * PI * 2.5 + tx * 0.4
+      const r = coneBaseR * (1 - f * 0.86) + 0.08
+      const y = baseY + f * coneH * 0.88
+      castleFairyItems.push({
+        x: tx + cos(a) * r, y, z: tz + sin(a) * r,
+        sx: 0.13, sy: 0.13, sz: 0.13, color: k % 2 === 0 ? 0xffe67a : colHex
+      })
+    }
+  }
+
   // Main castle body with walkable central archway (x in [-2.4, 2.4] open under y=3.6!)
   for (const s of [-1, 1]) {
     box(world, cream, s * 4.4, 2.8, castleZ, 4.2, 5.6, 5.8, 0.18)
@@ -801,21 +959,38 @@ function buildPlayground(world, registerNeon) {
     disc(world, cream, s * 4.5, 4.7, castleZ, 2.1, 9.4)
     disc(world, red, s * 4.5, 9.5, castleZ, 2.32, 0.42)
     cone(world, blue, s * 4.5, 11.75, castleZ, 2.48, 4.2)
-    ball(world, gold, s * 4.5, 13.95, castleZ, 0.34)
+    ball(world, castleGoldNeon, s * 4.5, 13.95, castleZ, 0.36)
+    addTowerLights(s * 4.5, castleZ, 9.7, 2.46, 4.1, 9.55, 0xff7eb8)
     // Outer pastel turrets (h = 7.2)
     disc(world, pink, s * 7.4, 3.6, castleZ + 0.6, 1.45, 7.2)
     cone(world, teal, s * 7.4, 8.55, castleZ + 0.6, 1.75, 2.9)
-    ball(world, gold, s * 7.4, 10.1, castleZ + 0.6, 0.26)
-    // Glowing stained-glass windows
-    const winMat = new T.MeshStandardMaterial({ color: 0xffe896, emissive: 0xffb845, emissiveIntensity: 0.45 })
-    registerNeon(winMat, 0.35, 1.6)
-    const wMesh = new T.Mesh(new T.BoxGeometry(0.76, 1.35, 0.14), winMat)
-    wMesh.position.set(s * 4.5, 6.9, castleZ + 2.15)
+    ball(world, castleGoldNeon, s * 7.4, 10.1, castleZ + 0.6, 0.28)
+    addTowerLights(s * 7.4, castleZ + 0.6, 7.2, 1.72, 2.8, 7.15, 0x62f2ff)
+    // Glowing stained-glass windows on inner tower, main facade & outer turret
+    const wMesh = new T.Mesh(new T.BoxGeometry(0.84, 1.5, 0.16), castleWinMat)
+    wMesh.position.set(s * 4.5, 6.9, castleZ + 2.12)
     world.add(wMesh)
+    const wLower = new T.Mesh(new T.BoxGeometry(0.92, 1.45, 0.16), castleWinMat)
+    wLower.position.set(s * 4.4, 3.3, castleZ + 2.92)
+    world.add(wLower)
+    const wTurret = new T.Mesh(new T.BoxGeometry(0.62, 1.2, 0.14), castleWinMat)
+    wTurret.position.set(s * 7.4, 4.8, castleZ + 2.06)
+    world.add(wTurret)
+    // Vertical warm-rose facade accent trim strips framing the central archway
+    const strip = new T.Mesh(new T.BoxGeometry(0.18, 5.2, 0.18), castleRoseNeon)
+    strip.position.set(s * 2.45, 2.8, castleZ + 2.94)
+    world.add(strip)
   }
   // Central Royal Terrace Bridge over walkable archway (y = 3.6..5.6)
   box(world, red, castleX, 4.6, castleZ, 5.6, 2.0, 5.8, 0.16)
   addPlat(castleX, castleZ, 5.6, 5.8, 5.6)
+  // Glowing golden archway outline & terrace facade light strip
+  const archGlow = new T.Mesh(new T.TorusGeometry(2.38, 0.14, 8, 28, PI), castleGoldNeon)
+  archGlow.position.set(castleX, 1.45, castleZ + 2.95)
+  world.add(archGlow)
+  const terraceGlow = new T.Mesh(new T.BoxGeometry(12.2, 0.18, 0.2), castleGoldNeon)
+  terraceGlow.position.set(castleX, 5.62, castleZ + 2.96)
+  world.add(terraceGlow)
   // Battlements along terrace
   for (let i = -3; i <= 3; i++) {
     box(world, cream, i * 1.45, 5.95, castleZ + 2.65, 0.75, 0.7, 0.55, 0.06)
@@ -824,9 +999,20 @@ function buildPlayground(world, registerNeon) {
   // Central towering fairytale spire behind terrace
   disc(world, cream, castleX, 7.6, castleZ - 1.8, 1.85, 6.2)
   cone(world, red, castleX, 12.6, castleZ - 1.8, 2.25, 4.1)
+  addTowerLights(castleX, castleZ - 1.8, 10.6, 2.22, 4.0, 10.65, 0xffd250)
+  const centerWin = new T.Mesh(new T.BoxGeometry(0.95, 1.85, 0.16), castleWinMat)
+  centerWin.position.set(castleX, 8.2, castleZ - 1.8 + 1.86)
+  world.add(centerWin)
   disc(world, gold, castleX, 15.1, castleZ - 1.8, 0.08, 2.2)
   const castleFlag = box(world, gold, castleX + 0.85, 15.75, castleZ - 1.8, 1.65, 0.85, 0.12, 0.04)
   castleFlag.userData.dynamic = true
+
+  // All 50 castle spire fairy-light bulbs in 1 single InstancedMesh!
+  const castleFairyMat = new T.MeshStandardMaterial({
+    color: 0xffffff, emissive: 0xffd268, emissiveIntensity: 0.7, roughness: 0.2
+  })
+  registerNeon(castleFairyMat, 0.3, 2.5)
+  world.add(createInstancedBatch(sphere, castleFairyMat, castleFairyItems))
 
   // 8 Wide Musical Xylophone Steps ascending from z=-14.6 to z=-22.6 up to y=5.6
   const stepBlocks = []

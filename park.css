@@ -6,7 +6,8 @@ button,a,footer,dialog{font:inherit;color:inherit;text-decoration:none;border:3p
 button,a{cursor:pointer}
 button:hover,a:hover{filter:brightness(1.06)}
 button:active{transform:translateY(3px)}
-header,nav,footer,#action,#funBtn,#viewToggle,#miniMapBtn,#trainHud,#rideProgress,#raceHud,#balloonChoice,output,#pad,#roll,#jump{position:fixed;z-index:2}
+header,nav,footer,#action,#funBtn,#viewToggle,#miniMapBtn,#balloonChoice,#pad,#roll,#jump{position:fixed;z-index:2}
+#topHudStack{position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;z-index:5;width:max-content;max-width:min(460px,calc(100vw - 24px))}
 header{top:16px;left:18px}
 #book{text-align:left;padding:8px 14px}
 #score{display:block;color:#9e5018;font-size:13px;margin-top:3px}
@@ -16,21 +17,21 @@ nav{display:flex;gap:8px;right:18px;top:16px;flex-wrap:wrap;justify-content:flex
 #miniMapBtn{left:18px;bottom:68px;padding:4px;border-radius:20px;width:136px;height:136px;overflow:hidden;background:#205c84;border:3px solid #fffdf6;box-shadow:0 4px #184366,0 8px 18px #10203a44}
 #miniMap{width:100%;height:100%;border-radius:15px;display:block}
 #zoneTag{position:absolute;left:50%;bottom:4px;translate:-50% 0;background:#271a33d8;color:#fff7da;font-size:11px;padding:2px 8px;border-radius:12px;white-space:nowrap;pointer-events:none}
-footer,#action,output,#trainHud,#rideProgress,#raceHud,#balloonChoice{left:50%;translate:-50% 0;white-space:nowrap}
+footer,#action,#balloonChoice{left:50%;translate:-50% 0;white-space:nowrap}
 footer{bottom:16px;font-size:12.5px;pointer-events:none;padding:7px 14px}
 kbd{font:700 12px Arial;padding:3px 6px;background:#7d5437;border-radius:6px;color:white}
 #action{bottom:74px;font-size:16px}
 #funBtn{right:18px;bottom:74px;background:#ffcf54;color:#4e2c14;font-size:14px;padding:9px 14px}
 #viewToggle{right:18px;bottom:124px;background:#597bff;color:#fff;box-shadow:0 4px #3751b8,0 6px 14px #1d275444;font-size:14px;padding:8px 14px}
-#trainHud{top:74px;background:#203459e6;color:#ffe694;border:2px solid #ffe59c;border-radius:20px;padding:6px 15px;font-size:13px;pointer-events:none;box-shadow:0 4px 12px #0f1b3344}
-#rideProgress{top:72px;background:#241c3be8;color:#fff8e0;border:2px solid #ffe285;border-radius:22px;padding:7px 16px;min-width:250px;max-width:90vw;text-align:center;pointer-events:none;box-shadow:0 6px 18px #0f152e55}
-#rideProgText{display:block;font-size:13px;margin-bottom:5px;white-space:normal}
-.prog-track{height:7px;background:#ffffff2a;border-radius:999px;overflow:hidden}
+#trainHud{background:#203459e6;color:#ffe694;border:2px solid #ffe59c;border-radius:20px;padding:6px 15px;font-size:13px;pointer-events:none;box-shadow:0 4px 12px #0f1b3344;text-align:center;max-width:100%}
+#rideProgress{background:#241c3be8;color:#fff8e0;border:2px solid #ffe285;border-radius:22px;padding:6px 16px;min-width:230px;max-width:100%;text-align:center;pointer-events:none;box-shadow:0 6px 18px #0f152e55}
+#rideProgText{display:block;font-size:12.5px;margin-bottom:4px;white-space:normal}
+.prog-track{height:6px;background:#ffffff2a;border-radius:999px;overflow:hidden}
 #rideProgFill{display:block;height:100%;width:0%;background:linear-gradient(90deg,#3ef0d8,#ffe066,#ff7ca8);border-radius:999px;transition:width .12s linear}
-#raceHud{top:124px;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none}
-#raceBanner{font-size:32px;color:#ffe45c;text-shadow:0 4px 16px #181028cc,0 0 12px #ff5a7e;letter-spacing:2px}
+#raceHud{display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;max-width:100%}
+#raceBanner{font-size:28px;line-height:1.1;color:#ffe45c;text-shadow:0 4px 16px #181028cc,0 0 12px #ff5a7e;letter-spacing:2px}
 #raceBanner:empty{display:none}
-#raceStats{background:#1b2848eb;color:#fff8dc;border:2px solid #ffd564;border-radius:20px;padding:6px 16px;font-size:13.5px;box-shadow:0 5px 14px #0e162e55}
+#raceStats{background:#1b2848eb;color:#fff8dc;border:2px solid #ffd564;border-radius:20px;padding:5px 15px;font-size:13px;box-shadow:0 5px 14px #0e162e55;white-space:nowrap}
 #raceStats:empty{display:none}
 #balloonChoice{bottom:74px;display:flex;gap:12px;flex-wrap:wrap;justify-content:center;max-width:94vw;white-space:normal}
 #balloonLandBtn{background:#008b83;color:#fff;box-shadow:0 4px #075e60,0 6px 16px #1e284444;font-size:15px}
@@ -46,10 +47,10 @@ kbd{font:700 12px Arial;padding:3px 6px;background:#7d5437;border-radius:6px;col
 .result-cheer{margin:6px auto 14px;max-width:480px;line-height:1.6;font-size:14px;background:#eef8ff;color:#23446a;padding:10px 14px;border-radius:16px}
 .btn-replay{background:#ff9f38;color:#fff;box-shadow:0 4px #bd6714,0 6px 14px #3a230a38;font-size:15.5px;padding:10px 22px}
 .btn-leave{background:#008b83;color:#fff;box-shadow:0 4px #075e60,0 6px 14px #102a2e38;font-size:15.5px;padding:10px 22px}
-output{top:max(12%,96px);width:max-content;max-width:92vw;white-space:normal;text-align:center;background:#342339e0;padding:8px 16px;border-radius:28px;color:white;pointer-events:none}
+output{width:max-content;max-width:100%;white-space:normal;text-align:center;background:#342339e0;padding:7px 15px;border-radius:24px;color:white;pointer-events:none;border:1.5px solid #ffffff38;box-shadow:0 4px 12px #10122244}
 output:empty,#jump,#pad,#roll{display:none}
-#compass{position:fixed;left:50%;top:22%;translate:-50%;background:#42253de8;color:#ffe48b;border-radius:24px;padding:6px 14px;pointer-events:none;z-index:2}
-#compass b{display:inline-block;font-size:20px;margin-right:8px;vertical-align:middle}
+#compass{background:#42253de8;color:#ffe48b;border:1.5px solid #ffd87a88;border-radius:24px;padding:5px 14px;pointer-events:none;white-space:nowrap;box-shadow:0 4px 12px #10122244}
+#compass b{display:inline-block;font-size:18px;margin-right:6px;vertical-align:middle}
 #speedLines{position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(circle at 50% 50%, transparent 48%, rgba(255,255,255,0.22) 78%, rgba(120,235,255,0.42) 100%);animation:rush .18s infinite alternate}
 @keyframes rush{from{opacity:.35;transform:scale(1)}to{opacity:.78;transform:scale(1.03)}}
 dialog{width:min(820px,95vw);text-align:center;padding:16px;max-height:calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;z-index:20}
@@ -76,8 +77,10 @@ h2{margin:2px 0 12px;font-size:19px}
 @keyframes expose{from{filter:brightness(2.4);opacity:.2}to{filter:brightness(1);opacity:1}}
 #photoText{line-height:1.65;margin:14px 0 18px}
 #framePhoto{display:inline-block;background:#008b83;color:white;box-shadow:0 4px #075e60}
-#compass.wheel{top:auto;bottom:26%;white-space:nowrap}
-body:has(#viewPhoto:not([hidden]),#meetUp:not([hidden])) output{top:max(18%,132px)}
+#compass.wheel{white-space:nowrap}
+@media(max-width:1160px){
+  #topHudStack{top:calc(62px + env(safe-area-inset-top))}
+}
 
 @media(max-width:740px){
   .atlas-wrap{grid-template-columns:1fr}
@@ -89,16 +92,16 @@ body:has(#viewPhoto:not([hidden]),#meetUp:not([hidden])) output{top:max(18%,132p
   header{top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left))}
   #book{font-size:11.5px;padding:5px 8px;border-width:2px;box-shadow:0 2px #b37949}
   #score{font-size:10px;margin-top:2px}
-  nav{gap:3px;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));max-width:67vw;flex-wrap:nowrap}
-  nav a,nav button{font-size:11px;padding:5px 6.5px;border-width:2px;box-shadow:0 2px #b37949;white-space:nowrap}
-  #miniMapBtn{left:max(8px,env(safe-area-inset-left));top:calc(max(8px,env(safe-area-inset-top)) + 50px);bottom:auto;width:82px;height:82px;border-radius:15px;border-width:2px}
+  nav{gap:5px;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));max-width:66vw;flex-wrap:wrap;justify-content:flex-end}
+  nav a,nav button{font-size:11px;padding:5.5px 7.5px;border-width:2px;box-shadow:0 2px #b37949;white-space:nowrap}
+  #miniMapBtn{left:max(8px,env(safe-area-inset-left));top:calc(max(8px,env(safe-area-inset-top)) + 52px);bottom:auto;width:82px;height:82px;border-radius:15px;border-width:2px}
   #zoneTag{font-size:9px;padding:1px 5px}
-  #viewPhoto,#meetUp{top:calc(max(8px,env(safe-area-inset-top)) + 48px);right:max(8px,env(safe-area-inset-right));font-size:11.5px;padding:5px 9px}
-  #trainHud{top:calc(max(8px,env(safe-area-inset-top)) + 98px);font-size:11px;padding:4px 10px;max-width:88vw;white-space:normal;text-align:center}
-  #rideProgress{top:calc(max(8px,env(safe-area-inset-top)) + 52px);min-width:200px;padding:5px 12px}
+  #viewPhoto,#meetUp{top:calc(max(8px,env(safe-area-inset-top)) + 52px);right:max(8px,env(safe-area-inset-right));font-size:11.5px;padding:5px 9px}
+  #topHudStack{top:calc(max(8px,env(safe-area-inset-top)) + 56px);gap:6px;max-width:90vw}
+  #trainHud{font-size:11px;padding:4px 10px;white-space:normal}
+  #rideProgress{min-width:190px;padding:5px 12px}
   #rideProgText{font-size:11px}
-  #raceHud{top:calc(max(8px,env(safe-area-inset-top)) + 104px)}
-  #raceBanner{font-size:24px}
+  #raceBanner{font-size:22px}
   #raceStats{font-size:11.5px;padding:4px 11px}
   #balloonChoice{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 118px);gap:8px}
   #balloonLandBtn,#balloonJumpBtn{font-size:12.5px;padding:7px 12px}
@@ -110,8 +113,8 @@ body:has(#viewPhoto:not([hidden]),#meetUp:not([hidden])) output{top:max(18%,132p
   #action{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 122px);font-size:13px;padding:7px 13px;max-width:68vw;white-space:normal;text-align:center}
   #funBtn{right:max(12px,env(safe-area-inset-right));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 76px);font-size:11.5px;padding:6px 10px}
   #viewToggle{right:max(12px,env(safe-area-inset-right));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 114px);font-size:11.5px;padding:6px 10px}
-  output{top:calc(max(8px,env(safe-area-inset-top)) + 140px);font-size:12px;padding:6px 12px}
-  #compass.wheel{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 166px);font-size:12px}
+  output{font-size:12px;padding:5px 12px}
+  #compass{font-size:11.5px;padding:4px 11px}
 }
 @media(max-height:500px){
   footer{display:none}
@@ -129,6 +132,7 @@ body:has(#viewPhoto:not([hidden]),#meetUp:not([hidden])) output{top:max(18%,132p
   #action{bottom:max(10px,env(safe-area-inset-bottom));font-size:12px;padding:6px 12px}
   #funBtn{right:max(12px,env(safe-area-inset-right));bottom:calc(max(8px,env(safe-area-inset-bottom)) + 64px);font-size:11px;padding:5px 9px}
   #viewToggle{right:max(12px,env(safe-area-inset-right));bottom:calc(max(8px,env(safe-area-inset-bottom)) + 98px);font-size:11px;padding:5px 9px}
-  #trainHud{top:calc(max(6px,env(safe-area-inset-top)) + 42px);font-size:11px;padding:3px 9px}
-  output{top:calc(max(6px,env(safe-area-inset-top)) + 74px);max-width:56vw;font-size:11.5px}
+  #topHudStack{top:calc(max(6px,env(safe-area-inset-top)) + 44px);gap:4px;max-width:56vw}
+  #trainHud{font-size:11px;padding:3px 9px}
+  output{font-size:11.5px}
 }

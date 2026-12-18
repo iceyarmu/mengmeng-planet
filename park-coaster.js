@@ -511,6 +511,18 @@ export function buildRollerCoaster(world, registerNeon) {
 
   // First-person and third-person camera poses
   const _camPos = new T.Vector3(), _camLook = new T.Vector3(), _camUp = new T.Vector3()
+  const _chasePos = new T.Vector3(), _loopPos = new T.Vector3()
+  const _backDir = new T.Vector3(), _horizBi = new T.Vector3()
+  const _midPos = new T.Vector3(), _midTan = new T.Vector3(), _midNorm = new T.Vector3(), _midBi = new T.Vector3()
+
+  function loopCamBlend(u) {
+    const enter = T.MathUtils.smoothstep(u, loopU0 - 0.08, loopU0 - 0.01)
+    const exit = 1 - T.MathUtils.smoothstep(u, loopU1 + 0.01, loopU1 + 0.08)
+    const byU = enter * exit
+    const byNorm = 1 - T.MathUtils.smoothstep(leadFrame.norm.y, 0.15, 0.82)
+    return max(byU, byNorm)
+  }
+
   function applyCamera(camera, fpv = true, yawOffset = 0) {
     if (fpv) {
       // Front-row POV riding along the rails with lead car nose visible; up-vector smoothly tracks normal through 360° loop!
@@ -524,15 +536,51 @@ export function buildRollerCoaster(world, registerNeon) {
       camera.up.copy(_camUp)
       camera.lookAt(_camLook)
     } else {
-      // Dynamic cinematic chase camera aligned strictly behind the lead car along -tan (yawOffset=0 default)
-      const backDist = 9.4 * cos(yawOffset)
-      const sideDist = 6.2 * sin(yawOffset)
-      _camPos.copy(leadFrame.pos)
-        .addScaledVector(leadFrame.tan, -backDist)
-        .addScaledVector(leadFrame.norm, 3.85)
-        .addScaledVector(leadFrame.bi, sideDist)
-      _camPos.y = max(1.2, _camPos.y)
-      _camLook.copy(leadFrame.pos).addScaledVector(leadFrame.tan, 3.6).addScaledVector(leadFrame.norm, 0.85)
+      // Bulletproof cinematic 3rd-person chase camera:
+      // Stays strictly behind & above the 4-car train on regular track, and smoothly glides to an
+      // unobstructed outer side-rear elevated vantage during the 360° vertical loop (NEVER under track or hitting pillars!)
+      const midF = sampleFrame(trainU - 1.15 * carSpacingU, _midPos, _midTan, _midNorm, _midBi)
+
+      // 1) Stable rear-elevated chase pose (clamped vertical tangent prevents plunging under steep climbs/drops)
+      _backDir.copy(leadFrame.tan)
+      _backDir.y = T.MathUtils.clamp(_backDir.y, -0.32, 0.32)
+      if (_backDir.lengthSq() < 0.01) _backDir.set(0, 0, -1)
+      _backDir.normalize()
+
+      _horizBi.set(leadFrame.bi.x, 0, leadFrame.bi.z)
+      if (_horizBi.lengthSq() < 0.01) _horizBi.set(1, 0, 0)
+      _horizBi.normalize()
+
+      const backDist = 8.8 * cos(yawOffset)
+      const sideDist = 5.4 * sin(yawOffset)
+      _chasePos.copy(leadFrame.pos)
+        .addScaledVector(_backDir, -backDist)
+        .addScaledVector(worldUp, 3.85)
+        .addScaledVector(_horizBi, sideDist)
+      _chasePos.y = max(_chasePos.y, leadFrame.pos.y + 2.5, 3.4)
+
+      // 2) Unobstructed outer-west elevated cinematic loop pose (x < -94 is 100% clear of all A-frame & loop struts!)
+      const baseOx = -11.4
+      const baseOz = 5.8
+      const cYaw = cos(yawOffset), sYaw = sin(yawOffset)
+      const rotOx = baseOx * cYaw + baseOz * sYaw
+      const rotOz = -baseOx * sYaw + baseOz * cYaw
+      _loopPos.set(
+        leadFrame.pos.x + rotOx,
+        max(leadFrame.pos.y + 3.4, 11.2),
+        leadFrame.pos.z + rotOz
+      )
+
+      const lw = loopCamBlend(trainU)
+      _camPos.lerpVectors(_chasePos, _loopPos, lw)
+      _camPos.y = max(_camPos.y, leadFrame.pos.y + 2.2, 3.4)
+
+      // Frame streamlined nose + all 4 cars + waving plushies + rails ahead cleanly
+      _camLook.copy(leadFrame.pos)
+        .lerp(midF.pos, 0.32)
+        .addScaledVector(_backDir, 2.4 * (1 - lw * 0.65))
+        .addScaledVector(worldUp, 0.72)
+
       camera.up.set(0, 1, 0)
       camera.position.copy(_camPos)
       camera.lookAt(_camLook)

@@ -2,7 +2,7 @@
 
 export const ISLAND_RADIUS = 108
 export const WALK_RADIUS = 101
-export const SPAWN_POS = { x: 0, y: 0.08, z: 10.6 }
+export const SPAWN_POS = { x: 0, y: 0.08, z: 9.8 }
 
 export const ZONES = {
   plaza: { id: 'plaza', name: '星光庆典广场', x: 0, z: 0, r: 16 },
@@ -144,7 +144,7 @@ export const TRAIN_STATIONS = [
   { name: '云霄过山车站', short: '过山车站', x: -38.5, z: -18, sideSign: -1 },
   { name: '莲花城堡北站', short: '城堡北站', x: -6, z: -60.5, sideSign: -1 },
   { name: '翡翠漂流峡谷站', short: '漂流站', x: 21.5, z: -44, sideSign: -1 },
-  { name: '奇幻海洋馆站', short: '海洋馆站', x: 36.2, z: 10, sideSign: -1 }
+  { name: '奇幻海洋馆站', short: '海洋馆站', x: 35.8, z: 6.5, sideSign: -1 }
 ]
 
 // Go-Kart Grand Prix track center & radii (south half of park, clear of all attractions)
@@ -181,7 +181,7 @@ export const PLAZA_SPOTS = {
 export const VENDING_MACHINES = [
   { id: 'vending-plaza', x: -5.4, z: 14.6, ry: 0.25, color: 0xff688c, name: '星光广场售卖机' },
   { id: 'vending-coaster', x: -34.5, z: -22.5, ry: 1.2, color: 0x3b9eff, name: '云霄过山车售卖机' },
-  { id: 'vending-aquarium', x: 39.2, z: 21.8, ry: -1.15, color: 0x16b8b0, name: '海洋馆海盐售卖机' }
+  { id: 'vending-aquarium', x: 39.5, z: 23.2, ry: -1.15, color: 0x16b8b0, name: '海洋馆海盐售卖机' }
 ]
 
 // Outdoor Oceanarium Landmark & Seamless Portal Transition to ./aquarium.html
@@ -209,7 +209,7 @@ export const BUGGY_STATIONS = [
   { id: 'buggy-plaza', name: '星光广场代步车点', nearStation: '广场站', x: -11.8, z: 18.2, rotY: 0.15 },
   { id: 'buggy-coaster', name: '过山车站代步车点', nearStation: '过山车站', x: -30.5, z: -26.5, rotY: 0.85 },
   { id: 'buggy-rafting', name: '漂流站代步车点', nearStation: '漂流站', x: 16.2, z: -35.8, rotY: -2.45 },
-  { id: 'buggy-aquarium', name: '海洋馆站代步车点', nearStation: '海洋馆站', x: 30.8, z: 18.0, rotY: -1.57 },
+  { id: 'buggy-aquarium', name: '海洋馆站代步车点', nearStation: '海洋馆站', x: 31.5, z: 29.5, rotY: 2.35 },
   { id: 'buggy-beach', name: '黄金沙滩代步车点', nearStation: '沙滩拱门', x: 15.5, z: 78.5, rotY: -0.35 }
 ]
 
