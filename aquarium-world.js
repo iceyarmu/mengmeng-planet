@@ -73,7 +73,7 @@ const CAUSTIC_FRAG = `
   }
 `
 
-// Crisp Fresnel-sheen Curved Acrylic Tunnel Glass Shader (icy cyan refraction + overhead specular + panel seams!)
+// Subtle Crystal-Clear Curved Acrylic Tunnel Glass Shader (BackSide-only, zero glare across characters!)
 const ACRYLIC_TUNNEL_VERT = `
   varying vec3 vWorldPos;
   varying vec3 vWorldNorm;
@@ -94,20 +94,14 @@ const ACRYLIC_TUNNEL_FRAG = `
   uniform float uTime;
   uniform vec3 uColor;
   void main() {
-    vec3 V = normalize(cameraPosition - vWorldPos);
-    vec3 N = normalize(vWorldNorm);
-    float ndv = abs(dot(N, V));
-    // Strong icy-cyan Fresnel rim sheen along the curved acrylic arch edges!
-    float fresnel = pow(1.0 - ndv, 2.2);
-    // Shimmering caustic light bands sliding along the curved glass dome
-    float c1 = sin(vWorldPos.z * 0.95 + vWorldPos.x * 1.1 + uTime * 1.65);
-    float c2 = cos(vWorldPos.z * 1.45 - vWorldPos.y * 1.35 - uTime * 1.25);
-    float glassCaustic = pow(clamp(1.0 - abs(c1 + c2) * 0.48, 0.0, 1.0), 3.6);
-    // Subtle acrylic panel joint glint & overhead water-surface specular reflection
-    float specTop = smoothstep(0.55, 0.98, abs(N.y)) * (0.22 + 0.32 * glassCaustic);
-    vec3 glassTint = mix(vec3(0.45, 0.90, 1.0), uColor, 0.42);
-    vec3 col = glassTint * (0.65 + fresnel * 1.15) + vec3(0.84, 0.99, 1.0) * (glassCaustic * 0.35 + specTop * 0.45);
-    float alpha = clamp(0.08 + fresnel * 0.36 + glassCaustic * 0.14 + specTop * 0.12, 0.08, 0.56);
+    // Soft deep-aqua underwater glass tint strictly along outer arch skin (zero bright white horizontal bands!)
+    float archCrown = smoothstep(2.6, 4.45, vWorldPos.y);
+    float c1 = sin(vWorldPos.z * 0.85 + vWorldPos.x * 0.95 + uTime * 1.45);
+    float c2 = cos(vWorldPos.z * 1.35 - vWorldPos.y * 1.15 - uTime * 1.15);
+    float glassCaustic = pow(clamp(1.0 - abs(c1 + c2) * 0.48, 0.0, 1.0), 4.0) * archCrown;
+    vec3 glassTint = mix(vec3(0.24, 0.68, 0.92), uColor, 0.35);
+    vec3 col = glassTint * 0.72 + vec3(0.62, 0.94, 1.0) * (glassCaustic * 0.28);
+    float alpha = clamp(0.055 + archCrown * 0.035 + glassCaustic * 0.045, 0.045, 0.135);
     gl_FragColor = vec4(col, alpha);
     #include <colorspace_fragment>
   }
@@ -523,7 +517,9 @@ export function buildAquariumInterior(scene, world) {
   const tunnelLen = 24.8
   const tunnelMidZ = -2.8
   const tunnelRad = 4.35
-  const tunnelArchGeo = new T.CylinderGeometry(tunnelRad, tunnelRad, tunnelLen, 36, 1, true, 0, PI)
+  // Place acrylic shell strictly outside the metallic arch ribs (R = tunnelRad + 0.20) & render BackSide only
+  // so exterior wall never overlaps characters or washes out ribs!
+  const tunnelArchGeo = new T.CylinderGeometry(tunnelRad + 0.20, tunnelRad + 0.20, tunnelLen, 36, 1, true, 0, PI)
   tunnelArchGeo.rotateZ(PI / 2)
   tunnelArchGeo.rotateY(PI / 2)
   const acrylicTunnelUniforms = {
@@ -535,12 +531,13 @@ export function buildAquariumInterior(scene, world) {
     fragmentShader: ACRYLIC_TUNNEL_FRAG,
     uniforms: acrylicTunnelUniforms,
     transparent: true,
-    side: T.DoubleSide,
+    side: T.BackSide,
+    depthTest: true,
     depthWrite: false
   })
   const tunnelGlass = new T.Mesh(tunnelArchGeo, tunnelGlassMat)
   tunnelGlass.position.set(0, 0.08, tunnelMidZ)
-  tunnelGlass.renderOrder = 6
+  tunnelGlass.renderOrder = 2
   root.add(tunnelGlass)
 
   // Metallic structural tunnel arch ribs every 3.1m + sleek acrylic base curbs & longitudinal mullions
@@ -729,8 +726,8 @@ export function buildAquariumInterior(scene, world) {
   const causticGeo = new T.PlaneGeometry(7.8, 15.0)
   const causticSpots = [
     [-5.8, 7.6, 3.5, 0.3], [5.8, 7.6, -2.5, -0.35],
-    [-4.5, 8.2, -9.2, 0.2], [5.2, 8.0, 5.2, -0.2],
-    [0.0, 8.8, -2.8, 0.05], [25.0, 8.4, -1.5, 0.4],
+    [-5.4, 8.2, -9.2, 0.2], [5.4, 8.0, 5.2, -0.2],
+    [25.0, 8.4, -1.5, 0.4],
     [0.0, 9.2, -26.5, 0.1]
   ]
   for (const [cx, cy, cz, rot] of causticSpots) {
@@ -825,15 +822,21 @@ export function buildAquariumInterior(scene, world) {
   }
   const mantas = [makeManta(), makeManta()]
 
-  // 5C. Giant Leisurely Sea Turtle (swimming in tunnel tank)
-  const turtleMat = new T.MeshStandardMaterial({ color: 0x2fa876, roughness: 0.45, emissive: 0x0c3d2d, emissiveIntensity: 0.42 })
-  const shellMat = new T.MeshStandardMaterial({ color: 0x217a5e, roughness: 0.4, emissive: 0x0b3328, emissiveIntensity: 0.4 })
+  // 5C. Giant Leisurely Sea Turtle (swimming in tunnel tank — softly backlit with teal-jade glow!)
+  const turtleMat = new T.MeshStandardMaterial({ color: 0x4ed99e, roughness: 0.34, emissive: 0x1e9474, emissiveIntensity: 0.78 })
+  const shellMat = new T.MeshStandardMaterial({ color: 0x36ba8e, roughness: 0.32, emissive: 0x187c6a, emissiveIntensity: 0.72 })
+  const shellRimMat = new T.MeshStandardMaterial({ color: 0x8ef5c8, roughness: 0.3, emissive: 0x2ec49c, emissiveIntensity: 0.65 })
   function makeSeaTurtle(scale = 1) {
     const g = new T.Group()
     g.scale.setScalar(scale)
     const sh = new T.Mesh(new T.SphereGeometry(0.85, 12, 10), shellMat)
     sh.scale.set(1.0, 0.46, 1.28)
     g.add(sh)
+    const rim = new T.Mesh(new T.TorusGeometry(0.76, 0.09, 8, 18), shellRimMat)
+    rim.rotation.x = PI / 2
+    rim.scale.set(1.02, 1.28, 1.0)
+    rim.position.y = -0.05
+    g.add(rim)
     const hd = new T.Mesh(new T.SphereGeometry(0.32, 10, 8), turtleMat)
     hd.scale.set(0.88, 0.78, 1.15)
     hd.position.set(0, 0.05, 1.2)
@@ -1701,14 +1704,15 @@ export function buildAquariumInterior(scene, world) {
       m.wings[1].rotation.z = -flap
     })
 
-    // 3. Giant Sea Turtle leisurely paddling past tunnel glass & reefs
-    const tA = time * 0.26 + 1.1
-    const tR = feedTimer > 0 ? 5.6 : 7.8
+    // 3. Giant Sea Turtle leisurely paddling past tunnel glass & reefs (clear of top HUD bar & arch!)
+    const tA = time * 0.24 - 0.72
+    const tR = feedTimer > 0 ? 5.8 : 7.6
     const tx = cos(tA) * tR
-    const tz = tunnelMidZ + sin(tA) * 7.4
-    const ty = 3.2 + sin(time * 0.8) * 0.65
+    const tz = tunnelMidZ + sin(tA) * 7.2
+    const minTurtleClear = abs(tx) < 5.3 ? sqrt(max(0, 5.3 * 5.3 - tx * tx)) + 0.35 : 2.6
+    const ty = max(minTurtleClear, 3.85 + sin(time * 0.85) * 0.48)
     const tnx = cos(tA + 0.06) * tR
-    const tnz = tunnelMidZ + sin(tA + 0.06) * 7.4
+    const tnz = tunnelMidZ + sin(tA + 0.06) * 7.2
     giantTurtle.root.position.set(tx, ty, tz)
     giantTurtle.root.rotation.y = atan2(tnx - tx, tnz - tz)
     const row = sin(time * 3.4) * 0.45

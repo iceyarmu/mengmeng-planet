@@ -217,6 +217,7 @@ const streamers = Array.from({ length: 42 }, (_, i) => {
   bit.visible = bit.castShadow = false
   return bit
 })
+const wonOrigin = new T.Vector3()
 let wonAt = -10, firstStamp
 
 function earn(id) {
@@ -226,6 +227,7 @@ function earn(id) {
   found.add(id)
   updateScore()
   wonAt = time
+  wonOrigin.copy(pos)
   sound(740)
   if (parkStampIds.has(id)) {
     const label = parkStampName(id) || attr?.name || '游乐设施'
@@ -338,6 +340,8 @@ function reset(toSpawn = true) {
   bear.pivot.rotation.set(0, 0, 0)
   bear.root.scale.setScalar(1)
   parkInteract?.reset()
+  wonAt = -10
+  for (const bit of streamers) bit.visible = false
   clearInput()
   if (dialog.open) dialog.close()
   shadowFollower.update(pos, 0.016, true)
@@ -347,6 +351,8 @@ function reset(toSpawn = true) {
 function debugTeleport(x, z, targetYaw = 0) {
   if (ride) leave(true)
   beachSit = null
+  wonAt = -10
+  for (const bit of streamers) bit.visible = false
   const y = floor(x, z)
   pos.set(x, y, z)
   yaw = targetYaw
@@ -466,6 +472,7 @@ function openRideResult(rideId, { stats = [], cheer = '', newStamp = false } = {
   }
   ui('resultCheer').textContent = cheer || attr?.cheer || '这一轮玩得太开心啦！还要再来一轮吗？✨'
   wonAt = time
+  wonOrigin.copy(pos)
   parkSound.rideFanfare()
   const speaker = friends.find(f => f.following)?.actor ?? bear
   travelLiving.cheer(speaker, cheer || '哇这一轮超好玩！再来一次吧 ✨', { mood: 'happy', voice: 'cheer', fx: '✨', duration: 3.4 })
@@ -1846,7 +1853,7 @@ function render() {
     const age = time - wonAt
     bit.visible = age < 1.4 && !ride?.pair
     if (!bit.visible) continue
-    bit.position.copy(pos)
+    bit.position.copy(wonOrigin)
     bit.position.x += 2.2 * cos(i * 2.4) * age
     bit.position.z += 2.2 * sin(i * 2.4) * age
     bit.position.y += 1.1 + age * (4.5 + (i % 4) - 5 * age)
@@ -1930,7 +1937,7 @@ parkInteract = createParkInteract({
   scene, world, park, bear, friends, floor, blockedWalk,
   sound, parkSound, say, travelLiving, playerIndex: player,
   fireworks, beach, buggy, aquarium,
-  triggerConfetti() { wonAt = time },
+  triggerConfetti() { wonAt = time; wonOrigin.copy(pos) },
   onOpenGuide: openGuide,
   registerNeon: parkWorld.registerNeon,
   onEnterAquarium: enterAquarium,

@@ -23,6 +23,27 @@ const EXTERIOR_WATER_FRAG = `
   }
 `
 
+// Soft matte deep-sea blue gradient water curtain inside the entrance vestibule (clean & dreamy, zero harsh glare!)
+const DOOR_CURTAIN_FRAG = `
+  varying vec2 vUv;
+  uniform float uTime;
+  void main(){
+    float y = clamp(vUv.y, 0.0, 1.0);
+    float xDist = abs(vUv.x - 0.5) * 2.0;
+    vec3 abyss = vec3(0.03, 0.14, 0.34);
+    vec3 midSea = vec3(0.06, 0.34, 0.60);
+    vec3 topVeil = vec3(0.18, 0.64, 0.84);
+    vec3 col = mix(abyss, midSea, smoothstep(0.0, 0.58, y));
+    col = mix(col, topVeil, smoothstep(0.52, 1.0, y) * 0.68);
+    // Gentle matte vertical water-veil shimmer
+    float veil = sin(vUv.x * 9.0 + uTime * 0.85 + sin(y * 5.0 - uTime * 0.6) * 0.6) * 0.5 + 0.5;
+    float softMask = smoothstep(1.0, 0.25, xDist) * smoothstep(0.05, 0.85, y);
+    col += vec3(0.14, 0.52, 0.72) * veil * softMask * 0.16;
+    gl_FragColor = vec4(col, 0.90);
+    #include <colorspace_fragment>
+  }
+`
+
 /**
  * Exterior Oceanarium Crystal Wave Dome Landmark + Relocated Dolphin Fountain (43.0, 4.5)
  * + Luminous Walk-Up & Clickable Entrance Portal (45.8, 16.0) transitioning seamlessly to ./aquarium.html.
@@ -137,29 +158,19 @@ export function buildOceanarium(world, registerNeon) {
   topPearl.userData.dynamic = true
   root.add(topPearl)
 
-  // Graceful translucent glowing ocean-wave light rings & grounded coral silhouettes inside the dome (zero floating blocks!)
+  // Graceful translucent glowing ocean-wave light rings inside the upper dome (zero floating blocks or sharp cones!)
   const silhouetteRing = group(root, cx, 0.2, cz)
   silhouetteRing.userData.dynamic = true
-  const waveRingMatA = new T.MeshBasicMaterial({ color: 0x68f0ff, transparent: true, opacity: 0.28, depthWrite: false })
-  const waveRingMatB = new T.MeshBasicMaterial({ color: 0x8ef8ff, transparent: true, opacity: 0.22, depthWrite: false })
+  const waveRingMatA = new T.MeshBasicMaterial({ color: 0x68f0ff, transparent: true, opacity: 0.22, depthWrite: false })
+  const waveRingMatB = new T.MeshBasicMaterial({ color: 0x8ef8ff, transparent: true, opacity: 0.18, depthWrite: false })
   const innerWaveRingA = new T.Mesh(new T.TorusGeometry(17.4, 0.22, 8, 48), waveRingMatA)
   innerWaveRingA.rotation.set(PI / 2 + 0.16, 0, 0.12)
-  innerWaveRingA.position.y = 7.4
+  innerWaveRingA.position.y = 7.8
   silhouetteRing.add(innerWaveRingA)
   const innerWaveRingB = new T.Mesh(new T.TorusGeometry(14.8, 0.18, 8, 44), waveRingMatB)
   innerWaveRingB.rotation.set(PI / 2 - 0.18, 0, -0.15)
-  innerWaveRingB.position.y = 11.2
+  innerWaveRingB.position.y = 11.6
   silhouetteRing.add(innerWaveRingB)
-  // Soft grounded coral reef silhouettes along the inner dome floor
-  const coralSilMat = new T.MeshBasicMaterial({ color: 0x3ec8e8, transparent: true, opacity: 0.24, depthWrite: false })
-  for (let i = 0; i < 8; i++) {
-    const a = (i * tau) / 8 + 0.3
-    const h = 2.6 + (i % 3) * 1.15
-    const cone = new T.Mesh(new T.ConeGeometry(1.15 + (i % 2) * 0.45, h, 8), coralSilMat)
-    cone.position.set(cos(a) * 15.8, h * 0.45, sin(a) * 15.8)
-    cone.rotation.z = sin(a) * 0.12
-    silhouetteRing.add(cone)
-  }
 
   // ===== 4. Grand Clickable & Walk-Up Entrance Portal at (45.8, 0, 16.0) facing West (-X) =====
   const portal = group(root, AQUARIUM_PORTAL.x, 0, AQUARIUM_PORTAL.z)
@@ -175,19 +186,38 @@ export function buildOceanarium(world, registerNeon) {
   waveArch.position.y = 1.65
   portal.add(waveArch)
 
-  // Glowing portal doorway glass vestibule (inviting glowing aqua-blue interior glimpse!)
-  const doorGlowMat = new T.MeshStandardMaterial({
-    color: 0x58ecff,
-    emissive: 0x1ac8ff,
-    emissiveIntensity: 0.85,
+  // Soft matte deep-sea blue gradient water curtain inside the doorway vestibule (clean, dreamy, zero floating blocks!)
+  const doorCurtainMat = new T.ShaderMaterial({
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: DOOR_CURTAIN_FRAG,
+    uniforms: domeCoreUniforms,
     transparent: true,
-    opacity: 0.56,
-    roughness: 0.1
+    depthWrite: false
   })
-  registerNeon(doorGlowMat, 0.72, 1.7)
-  const doorPanel = new T.Mesh(new T.BoxGeometry(6.4, 4.4, 0.35), doorGlowMat)
-  doorPanel.position.set(0, 2.25, -0.45)
+  const doorPanel = new T.Mesh(new T.PlaneGeometry(6.3, 4.35), doorCurtainMat)
+  doorPanel.position.set(0, 2.22, -0.35)
+  doorPanel.renderOrder = 5
   portal.add(doorPanel)
+
+  // 10 gentle translucent rounded glowing ocean bubble spheres softly rising inside the vestibule
+  const doorBubbleGeo = new T.SphereGeometry(1, 16, 12)
+  const doorBubbleMatA = new T.MeshBasicMaterial({ color: 0x9ef6ff, transparent: true, opacity: 0.42, depthWrite: false })
+  const doorBubbleMatB = new T.MeshBasicMaterial({ color: 0xcffaff, transparent: true, opacity: 0.34, depthWrite: false })
+  const doorBubbles = []
+  const bubbleSeeds = [
+    [-2.1, 0.7, 0.18, 0.32], [-1.45, 2.1, 0.13, 0.42], [-0.85, 1.3, 0.22, 0.28],
+    [-0.25, 2.8, 0.15, 0.38], [0.35, 1.0, 0.20, 0.34], [0.95, 2.4, 0.14, 0.44],
+    [1.55, 1.6, 0.19, 0.30], [2.15, 2.9, 0.12, 0.40], [-1.1, 3.2, 0.11, 0.36],
+    [1.15, 0.6, 0.16, 0.35]
+  ]
+  bubbleSeeds.forEach(([bx, by, br, spd], i) => {
+    const bub = new T.Mesh(doorBubbleGeo, i % 2 === 0 ? doorBubbleMatA : doorBubbleMatB)
+    bub.scale.setScalar(br)
+    bub.position.set(bx, by, -0.18 + (i % 3) * 0.06)
+    bub.renderOrder = 6
+    portal.add(bub)
+    doorBubbles.push({ mesh: bub, bx, by, spd, phase: i * 1.37 })
+  })
 
   // Double sliding glass doors frame
   for (const s of [-1, 1]) {
@@ -235,6 +265,12 @@ export function buildOceanarium(world, registerNeon) {
     topPearl.position.y = 21.6 + sin(time * 2.0) * 0.18
     beacon.rotation.y = time * 2.4
     beacon.position.y = 6.22 + sin(time * 3.1) * 0.16
+    for (let i = 0; i < doorBubbles.length; i++) {
+      const b = doorBubbles[i]
+      const y = 0.45 + ((b.by + time * b.spd) % 3.45)
+      b.mesh.position.x = b.bx + sin(time * 1.4 + b.phase) * 0.14
+      b.mesh.position.y = y
+    }
     return { portalPos }
   }
 
