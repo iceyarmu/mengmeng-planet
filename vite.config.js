@@ -1,3 +1,5 @@
+import {copyFileSync,existsSync,mkdirSync} from 'node:fs'
+import {resolve} from 'node:path'
 import {defineConfig,loadEnv} from 'vite'
 
 function localOpenAiProxy(){
@@ -70,8 +72,25 @@ function localOpenAiProxy(){
   }
 }
 
+function copyChangelog(){
+  let outDir='dist'
+  return {
+    name:'copy-changelog',
+    configResolved(config){
+      outDir=config.build.outDir||'dist'
+    },
+    closeBundle(){
+      const src=resolve(process.cwd(),'CHANGELOG.md')
+      if(!existsSync(src))return
+      const destDir=resolve(process.cwd(),outDir)
+      mkdirSync(destDir,{recursive:true})
+      copyFileSync(src,resolve(destDir,'CHANGELOG.md'))
+    }
+  }
+}
+
 export default defineConfig({
-  plugins:[localOpenAiProxy()],
+  plugins:[localOpenAiProxy(),copyChangelog()],
   build:{
     rollupOptions:{
       input:[

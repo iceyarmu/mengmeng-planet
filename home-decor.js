@@ -110,6 +110,50 @@ function duck(root){
   ball(root,0xffcf48,-.119,.189,.124,.137,.076,.058).rotation.z=-.33
 }
 
+function coaster(root){
+  disc(root,0x49b879,0,.025,0,.24,.05)
+  const loop=new T.Mesh(new T.TorusGeometry(.165,.022,8,28),new T.MeshStandardMaterial({color:coral,roughness:.35}))
+  loop.position.set(0,.26,0)
+  root.add(loop)
+  for(const s of [-1,1])box(root,cream,s*.16,.11,0,.028,.22,.028,0)
+  const car=group(root,0,.26,0)
+  const cart=group(car)
+  box(cart,gold,0,.165,0,.1,.06,.07,.015)
+  ball(cart,0x38d0ff,0,.185,.04,.022)
+  return time=>{car.rotation.z=time*2.2}
+}
+
+function rafting(root){
+  disc(root,0x2ebde8,0,.03,0,.24,.06)
+  const ring=new T.Mesh(new T.TorusGeometry(.14,.045,8,20),new T.MeshStandardMaterial({color:coral,roughness:.38}))
+  ring.rotation.x=Math.PI/2
+  ring.position.set(0,.12,0)
+  const boat=group(root)
+  boat.add(ring)
+  disc(boat,gold,0,.11,0,.12,.04)
+  ball(boat,0xffffff,.16,.07,.06,.045)
+  ball(boat,0xffffff,-.15,.08,-.05,.04)
+  return time=>{
+    boat.position.y=.02*Math.sin(time*3.2)
+    boat.rotation.z=.12*Math.sin(time*2.5)
+    boat.rotation.y=time*.7
+  }
+}
+
+function aquarium(root){
+  disc(root,navy,0,.04,0,.23,.08)
+  const dome=new T.Mesh(
+    new T.SphereGeometry(.21,18,12,0,Math.PI*2,0,Math.PI*.52),
+    new T.MeshStandardMaterial({color:0x66e0ff,emissive:0x1b7ca8,emissiveIntensity:.45,transparent:true,opacity:.68,roughness:.15})
+  )
+  dome.position.y=.08
+  root.add(dome)
+  const fish=group(root,0,.18,0)
+  ball(fish,0x45f0ff,.09,0,0,.055,.03,.03)
+  ball(fish,0xff8ec4,-.08,.04,.03,.04,.025,.025)
+  return time=>{fish.rotation.y=time*1.5}
+}
+
 function shellMesh(parent,capacity){
   const ribs=new T.InstancedMesh(new T.SphereGeometry(1,12,8),
     new T.MeshStandardMaterial({emissive:0x612500}),capacity*8)
@@ -186,8 +230,12 @@ function makeStoryKeepsake(parent,id){
   }
 }
 
-// Keep the park's stamp order. Two lower tiers hold the bay's numbered shells.
-const souvenirs=[wheel,carousel,train,car,slide,trampoline,balloon,castle,duck]
+// Keep the park's stamp IDs (0..8 classic + 12..14 mega, preserving 9..11 pawprints).
+const souvenirs=[
+  [0,wheel],[1,carousel],[2,train],[3,car],[4,slide],
+  [5,trampoline],[6,balloon],[7,castle],[8,duck],
+  [12,coaster],[13,rafting],[14,aquarium]
+]
 function cabinet(room){
   const shelf=group(room,-5.84,2.29,1.1)
   shelf.rotation.y=Math.PI/2
@@ -407,7 +455,10 @@ export function createDecor(interiors,world){
     }
     slots.set(id,{node,parent,build})
   }
-  souvenirs.forEach((build,i)=>slot('park-'+i,shelf,(i-4)*.684,1.231,.314,build))
+  souvenirs.forEach(([stampId,build],i)=>{
+    slot('park-'+stampId,shelf,(i-5.5)*.525,1.231,.314,build)
+    slots.get('park-'+stampId).node.scale.setScalar(.88)
+  })
   slot('lamp',bedroom,1.7,1.16,-4,starLamp)
   slots.get('lamp').node.userData.keepsake='lamp'
   slot('clock',living,-4.32,3.76,-4.74,bearClock)

@@ -3,6 +3,15 @@ export const saveKey='mengmeng.world.v1'
 const wheelPhotoKey='mengmeng.wheel.photo.v1'
 export const names=['萌萌','熊哥哥','小笨笨','宝宝熊','布布']
 export const parkNames=['摩天轮','旋转木马','小火车','赛车道','滑梯','蹦床','热气球','城堡','小黄鸭']
+export const megaParkNames={12:'高空过山车',13:'水上漂流',14:'奇幻海洋馆'}
+export const parkStampEntries=[
+  ...parkNames.map((name,id)=>({id,name})),
+  {id:12,name:'高空过山车'},
+  {id:13,name:'水上漂流'},
+  {id:14,name:'奇幻海洋馆'}
+]
+export const parkStampIds=new Set(parkStampEntries.map(e=>e.id))
+export const parkStampName=id=>parkNames[id]??megaParkNames[id]??''
 export const furniture=[
   {id:'lamp',name:'星星夜灯',room:'卧室',cost:1},
   {id:'flowers',name:'向日葵花瓶',room:'厨房',cost:3},
@@ -35,7 +44,7 @@ export function balance(save){
 function owned(save){
   return [
     ...save.shells.map(i=>'shell-'+i),
-    ...save.park.filter(i=>i<parkNames.length).map(i=>'park-'+i),
+    ...save.park.filter(i=>parkStampIds.has(i)).map(i=>'park-'+i),
     ...save.furniture
   ]
 }
@@ -164,12 +173,12 @@ function normalize(data){
   const save={
     player,guests:ids(data.guests,maxChars).filter(i=>i!==player),
     stars:starsFor(data.stars),
-    park:ids(data.park,12),
+    park:ids(data.park,15),
     met:ids(data.met,12),
     shells:ids(data.shells,20),
     bayWonders:[...new Set(Array.isArray(data.bayWonders)?data.bayWonders:[])].filter(s=>typeof s==='string'&&s.length<32).slice(0,24),
     bayNature:[...new Set(Array.isArray(data.bayNature)?data.bayNature:[])].filter(s=>typeof s==='string'&&s.length<32).slice(0,16),
-    parkFun:[...new Set(Array.isArray(data.parkFun)?data.parkFun:[])].filter(s=>typeof s==='string'&&s.length<32).slice(0,16),
+    parkFun:[...new Set(Array.isArray(data.parkFun)?data.parkFun:[])].filter(s=>typeof s==='string'&&s.length<32).slice(0,32),
     muted:data.muted===true,
     wishes:wishesFrom(data.wishes),
     design:designFrom(data.design),
@@ -231,7 +240,7 @@ export function saveLife(life){
 }
 export function savePark(found){
   const save=readSave()
-  save.park=ids([...save.park,...found],12)
+  save.park=ids([...save.park,...found],15)
   return persist(save)
 }
 export function saveBay(met,shells,muted){

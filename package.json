@@ -1,4 +1,6 @@
 {
+  "name": "mengmeng",
+  "version": "1.3.0",
   "scripts": { "dev": "vite", "build": "vite build --base=./" },
   "dependencies": {
     "three": "^0.180.0",

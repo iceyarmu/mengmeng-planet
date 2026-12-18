@@ -2,21 +2,40 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>萌萌的玩具游乐场</title>
+<title>萌萌的巨型奇幻游乐场</title>
 <link rel="icon" type="image/png" href="./icon.png">
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <link rel="apple-touch-icon" href="./icon.png">
 <link rel="stylesheet" href="./park.css">
 <body>
-<header><button id="book"><span>萌萌的玩具游乐场</span><strong id="score"></strong></button></header>
-<nav><button id="map">导览图</button><button id="mute" title="开关音乐与音效">🔊</button><a href="./index.html">回家</a><a href="./challenge.html">闯关</a><a href="./bay.html">海湾</a></nav>
+<header>
+  <button id="book" title="打开游乐场导览与快捷传送">
+    <span>萌萌奇幻游乐场</span>
+    <strong id="score"></strong>
+  </button>
+</header>
+<nav>
+  <button id="timeBtn" title="切换晴天 / 晚霞 / 星夜霓虹 (T)">☀ 晴天</button>
+  <button id="map" title="全园导览与快捷传送 (M)">导览传送</button>
+  <button id="mute" title="开关音乐与音效">🔊</button>
+  <a href="./index.html">回家</a>
+  <a href="./challenge.html">闯关</a>
+  <a href="./bay.html">海湾</a>
+</nav>
+<button id="miniMapBtn" title="点击打开全园导览与快捷传送 (M)">
+  <canvas id="miniMap" width="240" height="240"></canvas>
+  <span id="zoneTag">星光庆典广场</span>
+</button>
 <button id="viewPhoto" hidden>看夕阳合照</button>
 <a id="meetUp" href="./index.html#wheel" hidden>回家邀伙伴看夕阳</a>
+<div id="speedLines" hidden></div>
+<div id="trainHud" hidden></div>
 <output id="notice"></output>
 <div id="compass" hidden><b>➤</b><span></span></div>
 <button id="action" hidden></button>
-<button id="funBtn" title="鸣笛 / 放飞彩色气球 (F)">F · 🎈 放气球</button>
-<footer><kbd>WASD</kbd> 移动/划船　<kbd>空格</kbd> 二段跳/伞降　<kbd>Shift</kbd> 翻滚　<kbd>E</kbd> 设施/摇果树/花环　<kbd>F</kbd> 设施特效/气球　点伙伴与摊位互动</footer>
+<button id="viewToggle" hidden title="切换第一/第三人称视角 (V)">V · 👁️ 切换视角</button>
+<button id="funBtn" title="设施特效 / 放气球 / 极光秀 (F)">F · 🎈 放气球</button>
+<footer><kbd>WASD</kbd> 移动/划船　<kbd>空格</kbd> 二段跳/伞降　<kbd>Shift</kbd> 翻滚　<kbd>E</kbd> 设施/美食/售卖机/站台　<kbd>F</kbd> 特效/极光秀　<kbd>V</kbd> 过山车视角　<kbd>M</kbd> 导览传送　<kbd>T</kbd> 昼夜</footer>
 <div id="pad"><i></i></div><button id="roll">翻滚</button><button id="jump">跳跃</button>
 <dialog>
   <section id="souvenir" hidden>
@@ -27,11 +46,23 @@
     <a href="./index.html#wheel" id="framePhoto">回家挂合照</a>
   </section>
   <section id="parkMap">
-  <h2>游乐场导览</h2>
-  <div id="guide"></div>
-  <p id="tip"></p>
-  <p class="reward">点设施看玩法。每枚印章送一件纪念品，回家打开背包就能摆放。</p>
-  <button id="back">回到广场</button> <button id="close">继续玩</button>
+    <h2>巨型游乐场导览 &amp; 快捷传送</h2>
+    <div class="atlas-wrap">
+      <canvas id="atlasMap" width="760" height="760"></canvas>
+      <div class="atlas-side">
+        <p id="tip"></p>
+        <div id="tpGrid"></div>
+        <div class="station-strip">
+          <span>🚂 穿梭小火车站台：</span>
+          <div id="stationBtns"></div>
+        </div>
+        <p class="reward">点击任意项目立即快捷传送！每枚印章送一件纪念品，回家打开背包就能摆上展架。</p>
+      </div>
+    </div>
+    <div class="dialog-actions">
+      <button id="back">回到星光广场</button>
+      <button id="close">继续游玩</button>
+    </div>
   </section>
 </dialog>
 <script type="module" src="./park.js"></script>

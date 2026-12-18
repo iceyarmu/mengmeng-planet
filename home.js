@@ -22,7 +22,7 @@ import {unlockPlushVoice} from './home-voice.js'
 import {remember,readPhotos} from './memories.js'
 import {createStoryBgm} from './story-bgm.js'
 import {makePostcardDataUrl} from './story-core.js'
-import {readSave,saveKey,balance,selectPlayer,invite,saveBubuOutfit,isStoryStarted,getMuted,setMuted,exportAllSaves,importAllSaves,parkNames} from './world-save.js'
+import {readSave,saveKey,balance,selectPlayer,invite,saveBubuOutfit,isStoryStarted,getMuted,setMuted,exportAllSaves,importAllSaves,parkStampName} from './world-save.js'
 import {MEDIA,playCinema,openGallery,createStoryCard,recordCharacterMet,syncCollectionBadges,getUnlockState,isCinemaOverlayOpen} from './cinema.js'
 
 const ui=id=>document.getElementById(id)
@@ -1609,7 +1609,7 @@ canvas.onpointerup=e=>{
   if(Number.isInteger(souvenirId)){
     souvenirNode?.userData?.souvenirPop?.()
     playFurnitureMelody([587.33,783.99,1046.5])
-    say('🎡 拨动了游乐场纪念品「'+(parkNames[souvenirId]||'小摆件')+'」，滴溜溜转起来啦 ✨',2.8)
+    say('🎡 拨动了游乐场纪念品「'+(parkStampName(souvenirId)||'小摆件')+'」，滴溜溜转起来啦 ✨',2.8)
     return
   }
   if(item)return interactFurniture(item)

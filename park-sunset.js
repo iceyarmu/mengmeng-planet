@@ -70,11 +70,11 @@ export function parkSunset(scene,sun){
       drawSunset(image,aspect)
       map.needsUpdate=true
     }
-    const height=2*110*Math.tan(lens.fov*Math.PI/360)
+    const height=2*340*Math.tan(lens.fov*Math.PI/360)
     sky.scale.set(height*lens.aspect,height,1)
     sky.quaternion.copy(lens.quaternion)
     sky.position.copy(lens.position)
-    sky.translateZ(-110)
+    sky.translateZ(-340)
   }
   function light(amount){
     sky.visible=amount>0
@@ -86,9 +86,9 @@ export function parkSunset(scene,sun){
   function snapshot(renderer,seat){
     const center=seat.getWorldPosition(new T.Vector3())
     center.y+=.98
-    const lens=new T.PerspectiveCamera(36,1.5,.08,130)
+    const lens=new T.PerspectiveCamera(36,1.5,.08,420)
     lens.position.copy(center)
-    lens.position.z+=4.8
+    lens.position.z+=5.4
     lens.lookAt(center)
     aim(lens)
     const size=renderer.getSize(new T.Vector2())

@@ -1,4 +1,4 @@
-import {balance,buy,displayItems,furniture,parkNames,readSave} from './world-save.js'
+import {balance,buy,displayItems,furniture,parkStampEntries,parkStampIds,readSave} from './world-save.js'
 import {rooms} from './home-world.js'
 
 function element(parent,tag,label='',className=''){
@@ -73,7 +73,7 @@ export function createBag({decor,view,panel,refresh,inspect}){
       return
     }
     const shells=save.shells.map(i=>'shell-'+i)
-    const models=save.park.filter(i=>i<parkNames.length).map(i=>'park-'+i)
+    const models=save.park.filter(i=>parkStampIds.has(i)).map(i=>'park-'+i)
     const shellRow=element(list,'div','','inventory-row shell-row')
     picture(shellRow,'shell-0')
     const shellLabel=element(shellRow,'div')
@@ -82,11 +82,11 @@ export function createBag({decor,view,panel,refresh,inspect}){
     const allShells=shells.every(id=>save.displayed.includes(id))
     if(shells.length)button(shellRow,allShells?'收起贝壳':'摆放贝壳',()=>place(shells,!allShells),'accent')
     const heading=element(list,'div','','inventory-row')
-    element(heading,'strong','纪念品 '+models.length+' / '+parkNames.length)
+    element(heading,'strong','纪念品 '+models.length+' / '+parkStampEntries.length)
     link(heading,'去游乐场盖章 ↗','./park.html')
     const grid=element(list,'div','','souvenirs')
-    parkNames.forEach((name,i)=>{
-      const id='park-'+i
+    parkStampEntries.forEach(({id:stampId,name})=>{
+      const id='park-'+stampId
       const on=save.displayed.includes(id)
       const entry=button(grid,'',()=>place([id],!on))
       entry.disabled=!models.includes(id)
