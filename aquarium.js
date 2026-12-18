@@ -142,6 +142,7 @@ const streamers = Array.from({ length: 32 }, (_, i) => {
   bit.visible = bit.castShadow = false
   return bit
 })
+const wonOrigin = new T.Vector3()
 let wonAt = -10
 
 function speakerActor() {
@@ -163,6 +164,7 @@ function unlockAquariumStamp(activityKey) {
   syncCollectionBadges()
   updateStampBadge()
   wonAt = time
+  wonOrigin.copy(pos)
   aqSound.auroraChime()
   say('🏅 恭喜解锁游乐场印章 14「奇幻海洋馆」！回家打开背包就能摆上展架 ✨', 4.8)
   travelLiving.cheer(speakerActor(), '耶！！奇幻海洋馆印章到手啦 🐋✨', { mood: 'happy', voice: 'happy', fx: '✨', duration: 3.8 })
@@ -522,7 +524,7 @@ function render() {
     const age = time - wonAt
     bit.visible = age < 1.5
     if (!bit.visible) continue
-    bit.position.copy(pos)
+    bit.position.copy(wonOrigin)
     bit.position.x += 2.0 * cos(i * 2.4) * age
     bit.position.z += 2.0 * sin(i * 2.4) * age
     bit.position.y += 1.0 + age * (4.2 + (i % 4) - 5.2 * age)
@@ -553,6 +555,8 @@ window.__AQUARIUM_DEBUG__ = {
     stamps: [...found]
   }),
   teleport: (x, z, yw = 0, pt = 0.22, zm = 7.4) => {
+    wonAt = -10
+    for (const bit of streamers) bit.visible = false
     pos.set(x, aq.floor(x, z), z)
     vy = 0
     jumps = 0

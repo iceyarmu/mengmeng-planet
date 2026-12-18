@@ -67,7 +67,7 @@ const CAUSTIC_FRAG = `
     float b2 = sin(vUv.x * 29.0 - uTime * 1.75 + vUv.y * 2.8) * 0.5 + 0.5;
     float vertFade = smoothstep(0.0, 0.28, vUv.y) * smoothstep(1.0, 0.14, vUv.y);
     float edgeFade = smoothstep(0.0, 0.22, vUv.x) * smoothstep(1.0, 0.78, vUv.x);
-    float a = (b1 * 0.55 + b2 * 0.45) * vertFade * edgeFade * 0.32;
+    float a = (b1 * 0.55 + b2 * 0.45) * vertFade * edgeFade * 0.24;
     gl_FragColor = vec4(uColor, a);
     #include <colorspace_fragment>
   }
@@ -107,7 +107,7 @@ const ACRYLIC_TUNNEL_FRAG = `
   }
 `
 
-// Vivid Dynamic Underwater Caustic Net Shader for Tunnel Walkway & Abyssal Seabed
+// Vivid Dynamic Underwater Caustic Net Shader for Tunnel Walkway & Outer Abyssal Seabed
 const FLOOR_CAUSTIC_FRAG = `
   varying vec3 vWorldPos;
   varying vec2 vUv;
@@ -118,19 +118,25 @@ const FLOOR_CAUSTIC_FRAG = `
     vec2 q = p + vec2(sin(p.y * 1.4 + t * 1.15), cos(p.x * 1.3 - t * 0.95)) * 0.35;
     float a = sin(q.x * 2.1 + t * 1.45) + cos(q.y * 2.3 - t * 1.25);
     float b = sin((q.x + q.y) * 1.75 - t * 1.1) + cos((q.x - q.y) * 1.9 + t * 1.35);
-    float ridgeA = pow(clamp(1.0 - abs(a) * 0.48, 0.0, 1.0), 4.2);
-    float ridgeB = pow(clamp(1.0 - abs(b) * 0.48, 0.0, 1.0), 4.2);
-    return clamp(ridgeA * 0.72 + ridgeB * 0.68, 0.0, 1.0);
+    float ridgeA = pow(clamp(1.0 - abs(a) * 0.48, 0.0, 1.0), 4.6);
+    float ridgeB = pow(clamp(1.0 - abs(b) * 0.48, 0.0, 1.0), 4.6);
+    return clamp(ridgeA * 0.65 + ridgeB * 0.62, 0.0, 1.0);
   }
   void main() {
     float c1 = causticNet(vWorldPos.xz * 0.55, uTime);
     float c2 = causticNet(vWorldPos.xz * 0.92 + vec2(3.7, -2.1), -uTime * 0.85);
-    float net = clamp(c1 * 0.72 + c2 * 0.52, 0.0, 1.0);
-    float edgeFade = smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x)
-                   * smoothstep(0.0, 0.08, vUv.y) * smoothstep(1.0, 0.92, vUv.y);
-    vec3 col = mix(uColor, vec3(0.84, 0.99, 1.0), smoothstep(0.35, 0.95, net));
-    float alpha = net * edgeFade * uIntensity;
-    if (alpha < 0.01) discard;
+    float net = clamp(c1 * 0.68 + c2 * 0.48, 0.0, 1.0);
+    float edgeFade = smoothstep(0.0, 0.14, vUv.x) * smoothstep(1.0, 0.86, vUv.x)
+                   * smoothstep(0.0, 0.10, vUv.y) * smoothstep(1.0, 0.90, vUv.y);
+    // Grazing-angle & distance fade so low-angle horizon seabed never compresses into a bright white band
+    vec3 toCam = cameraPosition - vWorldPos;
+    float dist = length(toCam);
+    float viewUp = clamp(toCam.y / max(dist, 0.001), 0.0, 1.0);
+    float grazingFade = smoothstep(0.08, 0.34, viewUp);
+    float distFade = exp(-dist * 0.065);
+    vec3 col = mix(uColor, vec3(0.68, 0.94, 1.0), smoothstep(0.45, 0.98, net));
+    float alpha = net * edgeFade * grazingFade * distFade * uIntensity;
+    if (alpha < 0.008) discard;
     gl_FragColor = vec4(col, alpha);
     #include <colorspace_fragment>
   }
@@ -354,7 +360,7 @@ export function buildAquariumInterior(scene, world) {
     [-16.2, -17.2, 6.2, 4.4]     // NW corridor
   ]
   for (const [fx, fz, fw, fd] of floorSlabs) {
-    const m = new T.Mesh(new T.BoxGeometry(fw, 0.24, fd), floorMat)
+    const m = new T.Mesh(new T.BoxGeometry(fw, 0.24, fd, 2, 1, fd > 15 ? 16 : 2), floorMat)
     m.position.set(fx, -0.04, fz) // top = +0.08
     m.receiveShadow = true
     root.add(m)
@@ -518,8 +524,8 @@ export function buildAquariumInterior(scene, world) {
   const tunnelMidZ = -2.8
   const tunnelRad = 4.35
   // Place acrylic shell strictly outside the metallic arch ribs (R = tunnelRad + 0.20) & render BackSide only
-  // so exterior wall never overlaps characters or washes out ribs!
-  const tunnelArchGeo = new T.CylinderGeometry(tunnelRad + 0.20, tunnelRad + 0.20, tunnelLen, 36, 1, true, 0, PI)
+  // Subdivide along tunnel length (16 segments) so near-plane clipping stays rock-solid near tunnel mouths!
+  const tunnelArchGeo = new T.CylinderGeometry(tunnelRad + 0.20, tunnelRad + 0.20, tunnelLen, 36, 16, true, 0, PI)
   tunnelArchGeo.rotateZ(PI / 2)
   tunnelArchGeo.rotateY(PI / 2)
   const acrylicTunnelUniforms = {
@@ -558,33 +564,60 @@ export function buildAquariumInterior(scene, world) {
     root.add(mullion)
   }
 
-  // Vivid Animated Underwater Caustic Net projected onto Tunnel Walkway & Abyssal Seabed!
+  // Subtle Animated Underwater Caustic Net projected onto Tunnel Walkway & Outer Abyssal Seabed!
+  // Subdivided grids + NormalBlending + grazing/distance fade prevent any w≈0 clipping depth corruption or glare band!
   const floorCausticUniforms = {
     uTime: { value: 0 },
     uColor: { value: new T.Color(AURORA_THEMES[0].primary) },
-    uIntensity: { value: 0.62 }
+    uIntensity: { value: 0.34 }
   }
   const floorCausticMat = new T.ShaderMaterial({
     vertexShader: `varying vec3 vWorldPos; varying vec2 vUv; void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vWorldPos = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
     fragmentShader: FLOOR_CAUSTIC_FRAG,
     uniforms: floorCausticUniforms,
     transparent: true,
-    blending: T.AdditiveBlending,
-    depthWrite: false
+    blending: T.NormalBlending,
+    depthTest: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1
   })
-  const walkwayCaustic = new T.Mesh(new T.PlaneGeometry(7.2, tunnelLen + 2.0), floorCausticMat)
+  const walkwayCaustic = new T.Mesh(new T.PlaneGeometry(6.6, tunnelLen - 0.8, 8, 24), floorCausticMat)
   walkwayCaustic.rotation.x = -PI / 2
   walkwayCaustic.position.set(0, 0.098, tunnelMidZ)
   walkwayCaustic.renderOrder = 3
   root.add(walkwayCaustic)
 
-  const seabedCaustic = new T.Mesh(new T.PlaneGeometry(32.5, 25.2), floorCausticMat)
-  seabedCaustic.rotation.x = -PI / 2
-  seabedCaustic.position.set(0, -0.30, tunnelMidZ)
-  seabedCaustic.renderOrder = 3
-  root.add(seabedCaustic)
+  // Place subdivided outer seabed caustic sheets strictly outside the tunnel corridor (|x| >= 4.4)
+  // so they never pass under the walkway or cross the camera near-plane at tunnel entrance!
+  const seabedCausticUniforms = {
+    uTime: floorCausticUniforms.uTime,
+    uColor: floorCausticUniforms.uColor,
+    uIntensity: { value: 0.24 }
+  }
+  const seabedCausticMat = new T.ShaderMaterial({
+    vertexShader: floorCausticMat.vertexShader,
+    fragmentShader: FLOOR_CAUSTIC_FRAG,
+    uniforms: seabedCausticUniforms,
+    transparent: true,
+    blending: T.NormalBlending,
+    depthTest: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1
+  })
+  const seabedCausticGeo = new T.PlaneGeometry(11.6, 23.8, 10, 20)
+  for (const s of [-1, 1]) {
+    const sc = new T.Mesh(seabedCausticGeo, seabedCausticMat)
+    sc.rotation.x = -PI / 2
+    sc.position.set(s * 10.2, -0.30, -2.9)
+    sc.renderOrder = 3
+    root.add(sc)
+  }
 
-  // Sandy rippled deep-ocean seabed under the Abyssal Tank (strictly below walkway y = 0.08!)
+  // Sandy rippled deep-ocean seabed under the Abyssal Tank (subdivided 16x16, strictly below walkway y = 0.08!)
   const seabedTex = paint(c => {
     const gr = c.createRadialGradient(256, 256, 20, 256, 256, 256)
     gr.addColorStop(0, '#1b5f8c')
@@ -599,7 +632,7 @@ export function buildAquariumInterior(scene, world) {
     }
   })
   const seabed = new T.Mesh(
-    new T.PlaneGeometry(33.5, 25.8),
+    new T.PlaneGeometry(33.5, 25.8, 16, 16),
     new T.MeshStandardMaterial({ map: seabedTex, roughness: 0.88 })
   )
   seabed.rotation.x = -PI / 2
@@ -723,10 +756,11 @@ export function buildAquariumInterior(scene, world) {
     depthWrite: false,
     side: T.DoubleSide
   })
-  const causticGeo = new T.PlaneGeometry(7.8, 15.0)
+  // Keep all tunnel light shafts strictly outside the R=4.55m acrylic arch shell (inner edge |x| >= 5.6m)
+  const causticGeo = new T.PlaneGeometry(5.2, 14.0, 2, 4)
   const causticSpots = [
-    [-5.8, 7.6, 3.5, 0.3], [5.8, 7.6, -2.5, -0.35],
-    [-5.4, 8.2, -9.2, 0.2], [5.4, 8.0, 5.2, -0.2],
+    [-8.6, 7.8, 2.5, 0.28], [8.6, 7.8, -2.5, -0.32],
+    [-8.4, 8.2, -9.2, 0.2], [8.4, 8.0, 4.5, -0.22],
     [25.0, 8.4, -1.5, 0.4],
     [0.0, 9.2, -26.5, 0.1]
   ]
