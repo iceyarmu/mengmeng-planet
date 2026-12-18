@@ -87,7 +87,7 @@ export const MEDIA = {
       title: '奇妙房间 · 饼干大冒险',
       tag: '40 关经典闯关',
       img: './media/img/world-room.webp',
-      url: './room.html',
+      url: './challenge.html',
       caption: '跃过积木塔与针织坐墩，收集漂浮在金色光束里的蜂蜜饼干。',
       unlockHint: '在「奇妙房间」通过任意 1 关即可收录'
     },

@@ -5,6 +5,7 @@ import {livingRoom} from './midnight.js'
 import {getMuted,setMuted} from './world-save.js'
 import {createStoryBgm} from './story-bgm.js'
 import {upgradeScene,enhanceChapterIntro,playCinema,createStoryCard,MEDIA,isCinemaOverlayOpen} from './cinema.js'
+import './mobile-chapter.js'
 
 const $=id=>document.getElementById(id),dialog=document.querySelector('dialog')
 const V=(...args)=>new T.Vector3(...args),{sin,cos,PI,hypot,abs}=Math,{clamp,smoothstep}=T.MathUtils
@@ -118,7 +119,7 @@ function resume(){
 }
 if(step||state.box!==-8||state.photo)$('start').textContent='继续冒险'
 $('start').onclick=()=>{
-  if(window.AudioContext)sound=new AudioContext()
+  unlockSound()
   $('intro').hidden=true
   if(step||state.box!==-8||state.photo)return resume()
   const beginIntro=()=>{
@@ -216,9 +217,16 @@ onkeydown=e=>{
 }
 onkeyup=e=>keys.delete(e.code)
 onblur=()=>{keys.clear();stickX=stickY=0}
-for(const [id,key] of [['jump','Space'],['roll','Shift'],['use','KeyE']])$(id).onpointerdown=e=>{e.preventDefault();press(key)}
+function unlockSound(){
+  const Ctx=window.AudioContext||window.webkitAudioContext
+  if(!sound&&Ctx)sound=new Ctx()
+  if(sound?.state==='suspended')sound.resume().catch(()=>{})
+}
+addEventListener('pointerdown',unlockSound,{passive:true})
+for(const [id,key] of [['jump','Space'],['roll','Shift'],['use','KeyE']])$(id).onpointerdown=e=>{e.preventDefault();unlockSound();press(key)}
 function drag(el,move,end){
   el.onpointerdown=e=>{
+    unlockSound()
     el.setPointerCapture(e.pointerId)
     let x=e.clientX,y=e.clientY
     el.onpointermove=a=>{
@@ -230,9 +238,9 @@ function drag(el,move,end){
 }
 drag(canvas,(dx,dy)=>{if(phase==='play'&&step<6){yaw-=dx*.008;pitch=clamp(pitch+dy*.005,-.12,1.2)}})
 drag($('pad'),(_,__,e)=>{
-  const rect=$('pad').getBoundingClientRect(),x=e.clientX-rect.left-57,y=e.clientY-rect.top-57
-  const r=Math.max(42,hypot(x,y));stickX=x/r;stickY=y/r
-  $('pad').firstChild.style.transform='translate('+42*stickX+'px,'+42*stickY+'px)'
+  const rect=$('pad').getBoundingClientRect(),cx=rect.width/2,cy=rect.height/2,x=e.clientX-rect.left-cx,y=e.clientY-rect.top-cy
+  const lim=Math.max(24,cx*.74),r=Math.max(lim,hypot(x,y));stickX=x/r;stickY=y/r
+  $('pad').firstChild.style.transform='translate('+lim*stickX+'px,'+lim*stickY+'px)'
 },()=>{stickX=stickY=0;$('pad').firstChild.style.transform=''})
 const loops=Array.from({length:7},(_,i)=>{
   const loop=new T.Mesh(new T.TorusGeometry(1.49,.09,8,48),new T.MeshStandardMaterial({color:0xff427d}))

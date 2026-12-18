@@ -196,7 +196,7 @@ export function createChat({actors,living,life,getPlayer,getSave,refresh}){
     updateHeader()
     if(!aiBox.hidden)renderAiPanel()
   }
-  probeProxy()
+  if(import.meta.env.DEV)probeProxy()
 
   function aiMode(){
     const cfg=loadAiCfg()
@@ -496,7 +496,7 @@ export function createChat({actors,living,life,getPlayer,getSave,refresh}){
     const img=actor.button?.querySelector('img')
     if(img)avatarEl.src=img.src
     avatarEl.alt=actor.name
-    probeProxy()
+    if(import.meta.env.DEV)probeProxy()
     updateHeader()
     logEl.replaceChildren()
     const greet=pick(PERSONAS[actor.id].openings)

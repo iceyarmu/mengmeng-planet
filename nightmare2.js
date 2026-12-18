@@ -1142,9 +1142,10 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>keys.delete(e.code))
 addEventListener('blur',()=>{keys.clear();stickX=stickY=0;sprintHoldTouch=false})
 
-// Mouse 360° Flashlight Aim (window-level so HUD overlays never break tracking!) + Left Click turns ON & aims!
+// Mouse & Touch 360° Flashlight Aim (window-level mouse so HUD overlays never break tracking!) + Left Click / Touch turns ON & aims!
+let aimTouchId=null
 addEventListener('pointermove',e=>{
-  if(e.pointerType!=='touch'){
+  if(e.pointerType!=='touch'||e.pointerId===aimTouchId){
     pointerActive=true
     pointerNDC.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1)
   }
@@ -1160,12 +1161,25 @@ canvas.onpointerdown=e=>{
       sound.flashlight(true)
       updateHud()
     }
+  }else if(e.pointerType==='touch'&&aimTouchId===null){
+    aimTouchId=e.pointerId
+    canvas.setPointerCapture(e.pointerId)
+    pointerActive=true
+    pointerNDC.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1)
+    if(!hero.torchOn){
+      hero.torchOn=true
+      sound.flashlight(true)
+      updateHud()
+    }
   }
+}
+canvas.onpointerup=canvas.onpointercancel=e=>{
+  if(e.pointerId===aimTouchId)aimTouchId=null
 }
 
 const pad=$('pad'),knob=pad.querySelector('i')
 let padId=null
-pad.onpointerdown=e=>{padId=e.pointerId;pad.setPointerCapture(e.pointerId)}
+pad.onpointerdown=e=>{sound.unlock();padId=e.pointerId;pad.setPointerCapture(e.pointerId)}
 pad.onpointermove=e=>{
   if(e.pointerId!==padId)return
   const r=pad.getBoundingClientRect()

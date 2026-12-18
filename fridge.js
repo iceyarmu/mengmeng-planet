@@ -5,6 +5,7 @@ import {buildFridgeWorld} from './fridge-world.js'
 import {createFridgeSound} from './fridge-sound.js'
 import {rememberMoment} from './memories.js'
 import {getMuted,setMuted} from './world-save.js'
+import './mobile-chapter.js'
 import {upgradeScene,enhanceChapterIntro,createStoryCard,MEDIA} from './cinema.js'
 
 const $=id=>document.getElementById(id)

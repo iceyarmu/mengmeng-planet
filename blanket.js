@@ -5,6 +5,7 @@ import {buildBlanketWorld} from './blanket-world.js'
 import {createBlanketSound} from './blanket-sound.js'
 import {rememberMoment} from './memories.js'
 import {getMuted,setMuted} from './world-save.js'
+import './mobile-chapter.js'
 import plushUrl from './plush.jpg'
 import {upgradeScene,enhanceChapterIntro,createStoryCard,MEDIA} from './cinema.js'
 

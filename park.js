@@ -30,6 +30,7 @@ function resize(){
   camera.updateProjectionMatrix()
 }
 onresize=resize
+addEventListener('orientationchange',()=>{setTimeout(resize,90);setTimeout(resize,280)},{passive:true})
 resize()
 const sun=new T.DirectionalLight(0xffe8bd,2.38)
 sun.position.set(-15,26,11)
@@ -375,7 +376,7 @@ function unlockAudio(){
 }
 ui('action').onclick=()=>{unlockAudio();interact()}
 ui('funBtn')?.addEventListener('click',()=>{unlockAudio();triggerFun()})
-addEventListener('pointerdown',unlockAudio)
+addEventListener('pointerdown',unlockAudio,{passive:true})
 addEventListener('keydown',e=>{
   if(dialog.open||isCinemaOverlayOpen()||e.repeat)return
   if(e.code==='Space')e.preventDefault()
@@ -389,39 +390,61 @@ addEventListener('keydown',e=>{
 })
 addEventListener('keyup',e=>keys.delete(e.code))
 addEventListener('blur',clearInput)
-ui('jump').onpointerdown=()=>jumpRequested=true
-ui('roll').onpointerdown=()=>{if(!ride)rolling=.58}
+ui('jump').onpointerdown=()=>{unlockAudio();jumpRequested=true}
+ui('roll').onpointerdown=()=>{unlockAudio();if(!ride)rolling=.58}
 const pad=ui('pad')
-pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);pad.onpointermove(e)}
+pad.onpointerdown=e=>{unlockAudio();pad.setPointerCapture(e.pointerId);pad.onpointermove(e)}
 pad.onpointermove=e=>{
   if(!pad.hasPointerCapture(e.pointerId))return
   const rect=pad.getBoundingClientRect()
-  stick.set(e.clientX-rect.left-56,e.clientY-rect.top-56).divideScalar(32).clampLength(0,1)
-  pad.firstChild.style.transform='translate('+stick.x*32+'px,'+stick.y*32+'px)'
+  const r=Math.max(24,rect.width*.28)
+  stick.set(e.clientX-rect.left-rect.width/2,e.clientY-rect.top-rect.height/2).divideScalar(r).clampLength(0,1)
+  pad.firstChild.style.transform='translate('+stick.x*r+'px,'+stick.y*r+'px)'
 }
 pad.onlostpointercapture=()=>{stick.set(0,0);pad.firstChild.style.transform=''}
-let camId=null,camX=0,camY=0,camMoved=0
+const pTouches=new Map()
+let pPinch=null
+let camId=null,camMoved=0
 canvas.onpointerdown=e=>{
-  if(camId!==null)return
-  camId=e.pointerId;camX=e.clientX;camY=e.clientY;camMoved=0
+  unlockAudio()
   canvas.setPointerCapture(e.pointerId)
-}
-canvas.onpointermove=e=>{
-  if(e.pointerId===camId){
-    const dx=e.clientX-camX,dy=e.clientY-camY
-    camMoved+=Math.hypot(dx,dy)
-    yaw-=dx*.006
-    pitch=clamp(pitch+dy*.005,.08,1.32)
-    camX=e.clientX;camY=e.clientY
+  pTouches.set(e.pointerId,{x:e.clientX,y:e.clientY})
+  if(pTouches.size===2){
+    const [a,b]=[...pTouches.values()]
+    pPinch=Math.hypot(a.x-b.x,a.y-b.y)
+    camId=null
+  }else if(pTouches.size===1){
+    camId=e.pointerId
+    camMoved=0
   }
 }
+canvas.onpointermove=e=>{
+  const prev=pTouches.get(e.pointerId)
+  if(!prev)return
+  const dx=e.clientX-prev.x,dy=e.clientY-prev.y
+  prev.x=e.clientX;prev.y=e.clientY
+  if(pTouches.size>=2){
+    const [a,b]=[...pTouches.values()]
+    const d=Math.hypot(a.x-b.x,a.y-b.y)
+    if(pPinch)zoom=clamp(zoom-(d-pPinch)*.035,4,19)
+    pPinch=d
+    return
+  }
+  if(e.pointerId===camId)camMoved+=Math.hypot(dx,dy)
+  yaw-=dx*.006
+  pitch=clamp(pitch+dy*.005,.08,1.32)
+}
 canvas.onpointerup=e=>{
+  pTouches.delete(e.pointerId)
+  if(pTouches.size<2)pPinch=null
   if(e.pointerId===camId){
     if(camMoved<9)parkInteract?.petAt(e.clientX,e.clientY,camera,time)
     camId=null
   }
 }
-canvas.onpointercancel=e=>{
+canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+  pTouches.delete(e.pointerId)
+  if(pTouches.size<2)pPinch=null
   if(e.pointerId===camId)camId=null
 }
 canvas.onwheel=e=>zoom=clamp(zoom+e.deltaY*.007,4,19)

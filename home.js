@@ -966,7 +966,7 @@ function team(destinationId){
     back.onclick=()=>destination(destinationId)
     ui('choices').append(back)
   }else{
-    const routes=[['奇妙房间','./room.html'],['游乐场','./park.html'],['海湾','./bay.html']]
+    const routes=[['奇妙房间','./challenge.html'],['游乐场','./park.html'],['海湾','./bay.html']]
     for(const [name,url] of routes){
       const link=document.createElement('a')
       link.href=url
@@ -980,7 +980,7 @@ function destination(id){
   const routes=door?[
     ['玩具游乐场','盖章领纪念品','./park.html'],
     ['萌萌的海湾','游泳、找金贝壳','./bay.html']
-  ]:[['萌萌的奇妙房间','挑战 40 关，赚星星','./room.html','primary wide']]
+  ]:[['萌萌的奇妙房间','挑战 40 关，赚星星','./challenge.html','primary wide']]
   if(!door){
     routes.push(['✨ 打开冒险故事书','梦魇前传 → 布布回家记 → 经典番外',storyHubMenu,'wide'])
   }
@@ -1513,8 +1513,9 @@ pad.onpointerdown=e=>{
 pad.onpointermove=e=>{
   if(!pad.hasPointerCapture(e.pointerId))return
   const rect=pad.getBoundingClientRect()
-  stick.set(e.clientX-rect.left-51,e.clientY-rect.top-51).divideScalar(30).clampLength(0,1)
-  pad.firstChild.style.transform='translate('+stick.x*30+'px,'+stick.y*30+'px)'
+  const r=Math.max(22,rect.width*.29)
+  stick.set(e.clientX-rect.left-rect.width/2,e.clientY-rect.top-rect.height/2).divideScalar(r).clampLength(0,1)
+  pad.firstChild.style.transform='translate('+stick.x*r+'px,'+stick.y*r+'px)'
 }
 pad.onlostpointercapture=clearInput
 

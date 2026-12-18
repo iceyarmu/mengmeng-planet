@@ -1,0 +1,403 @@
+/* Shared mobile portrait & landscape polish for all 17 Adventure / Journey / Nightmare chapters */
+html, body {
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
+}
+
+/* Allow smooth vertical touch scrolling inside intros, dialogs, and overlays despite global touch-action:none */
+#intro, #intro *,
+dialog, dialog *,
+.sc-journal, .sc-journal *,
+#finaleCinema, #finaleCinema * {
+  touch-action: pan-y;
+}
+/* Preserve drawing canvases & sliders inside dialogs */
+#drawCanvas, #sketchCanvas {
+  touch-action: none !important;
+}
+input[type="range"] {
+  touch-action: pan-x !important;
+}
+
+/* Safe-area & scroll containment for intros and dialogs */
+#intro {
+  max-height: 100dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+#intro:has(.intro-card) {
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+.intro-card {
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+dialog {
+  max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+/* Mobile & coarse-pointer HUD adaptation */
+@media (pointer: coarse), (max-width: 960px) {
+  header {
+    top: max(8px, env(safe-area-inset-top)) !important;
+    left: max(8px, env(safe-area-inset-left)) !important;
+    right: max(8px, env(safe-area-inset-right)) !important;
+    gap: 5px !important;
+    align-items: center !important;
+    font-size: 11.5px !important;
+  }
+  header > * {
+    padding: 5px 9px !important;
+  }
+  header kbd, #watchHud kbd {
+    display: none !important;
+  }
+  #placeCard, #zoneCard {
+    padding: 5px 10px !important;
+    max-width: min(62vw, 260px) !important;
+  }
+  #placeCard small,
+  #zoneCard small,
+  #zoneCard #zoneSub {
+    display: none !important;
+  }
+  #placeCard #placeName,
+  #zoneCard #zoneName {
+    display: block;
+    font-size: 13px !important;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #placeCard #goalText,
+  #zoneCard #goal {
+    display: block;
+    font-size: 11px !important;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 1px !important;
+  }
+  header #squadBar,
+  header #duoBar {
+    padding: 3px 4px !important;
+    gap: 3px !important;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    touch-action: pan-x;
+  }
+  header #squadBar::-webkit-scrollbar,
+  header #duoBar::-webkit-scrollbar {
+    display: none;
+  }
+  header #squadBar *,
+  header #duoBar * {
+    touch-action: pan-x manipulation;
+  }
+  .hero-btn {
+    padding: 4px 8px !important;
+    font-size: 11.5px !important;
+    white-space: nowrap;
+  }
+  .hero-btn small {
+    display: none !important;
+  }
+  #recallBtn, #followBtn {
+    padding: 4px 8px !important;
+    font-size: 11.5px !important;
+    white-space: nowrap;
+  }
+  /* Dynamic zero-overlap positioning driven by --mm-hdr-b / --mm-sec-b / --mm-top-clear */
+  section#hud > #squadBar {
+    top: calc(var(--mm-hdr-b, 56px) + 6px) !important;
+    left: max(8px, env(safe-area-inset-left)) !important;
+    right: max(8px, env(safe-area-inset-right)) !important;
+    gap: 5px !important;
+    flex-wrap: wrap;
+  }
+  section#hud > #squadBar .charBtn {
+    padding: 5px 10px !important;
+    font-size: 12px !important;
+  }
+  #stealthPill, #watchHud, #flightHud, #bossHud, #weatherPill {
+    top: calc(var(--mm-hdr-b, 56px) + 6px) !important;
+    font-size: 11.5px !important;
+    padding: 4px 12px !important;
+    max-width: calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)) !important;
+    white-space: normal !important;
+    text-align: center;
+    line-height: 1.35;
+  }
+  section#hud > #staminaBar, #bars {
+    top: calc(var(--mm-sec-b, 92px) + 5px) !important;
+  }
+  #line {
+    top: calc(var(--mm-top-clear, 108px) + 8px) !important;
+    bottom: auto !important;
+    max-width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)) !important;
+    font-size: 13px !important;
+    padding: 7px 14px !important;
+  }
+  /* Safe-area bottom virtual controls */
+  #pad {
+    left: max(14px, env(safe-area-inset-left)) !important;
+    bottom: max(16px, env(safe-area-inset-bottom)) !important;
+  }
+  #moves {
+    right: max(12px, env(safe-area-inset-right)) !important;
+    bottom: max(16px, env(safe-area-inset-bottom)) !important;
+  }
+  #use {
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 124px) !important;
+    padding: 8px 16px !important;
+    font-size: 13.5px !important;
+    max-width: calc(100vw - 28px);
+    white-space: normal !important;
+    text-align: center;
+  }
+  .cinema-bar {
+    bottom: max(14px, env(safe-area-inset-bottom)) !important;
+    padding: 0 max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)) !important;
+    flex-wrap: wrap;
+    gap: 8px !important;
+  }
+  .cinema-sub {
+    font-size: 12.5px !important;
+    max-width: 92vw !important;
+    padding: 6px 12px !important;
+  }
+}
+
+/* Narrow portrait phones (e.g. 360px - 430px) */
+@media (max-width: 440px) {
+  #placeCard, #zoneCard {
+    max-width: calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)) !important;
+    flex: 1 1 170px;
+  }
+  #pad {
+    width: 96px !important;
+    height: 96px !important;
+  }
+  #pad i {
+    width: 38px !important;
+    height: 38px !important;
+  }
+  #moves {
+    gap: 6px !important;
+    max-width: 176px !important;
+  }
+  #moves button {
+    min-width: 48px !important;
+    min-height: 48px !important;
+    padding: 7px 8px !important;
+    font-size: 12px !important;
+  }
+  #use {
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 112px) !important;
+  }
+  #intro:not(:has(.intro-card)) {
+    bottom: max(12px, env(safe-area-inset-bottom)) !important;
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
+    padding: 14px 16px !important;
+  }
+  .intro-card {
+    padding: 16px 15px !important;
+    border-radius: 22px !important;
+  }
+  .intro-card h1, #intro h1 {
+    font-size: clamp(22px, 6.8vw, 32px) !important;
+  }
+  .fc-acts {
+    min-width: 0 !important;
+    gap: 5px !important;
+  }
+  .fc-act {
+    padding: 6px 8px 8px !important;
+  }
+  .fc-act span {
+    display: none !important;
+  }
+}
+
+/* Mobile landscape phones (e.g. 844x390) */
+@media (max-height: 500px) {
+  #intro:has(.intro-card) {
+    align-items: start;
+    padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)) !important;
+  }
+  .intro-card {
+    padding: 10px 16px !important;
+    border-radius: 18px !important;
+    max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
+  }
+  .intro-card small, #intro small {
+    font-size: 10.5px !important;
+    letter-spacing: 1.4px !important;
+  }
+  .intro-card h1, #intro h1 {
+    font-size: clamp(19px, 3.4vw, 26px) !important;
+    margin: 2px 0 6px !important;
+  }
+  .intro-card p, #intro p {
+    font-size: 12px !important;
+    line-height: 1.45 !important;
+    margin: 0 0 6px !important;
+  }
+  .intro-row {
+    flex-direction: row !important;
+    text-align: left !important;
+    margin: 6px 0 8px !important;
+    gap: 12px !important;
+  }
+  .intro-photo {
+    width: 104px !important;
+    padding: 4px 4px 7px !important;
+  }
+  .intro-body {
+    grid-template-columns: 0.85fr 1.15fr !important;
+    gap: 10px !important;
+  }
+  .intro-hero {
+    max-height: 146px !important;
+  }
+  .squad-grid, .feat-grid {
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 6px !important;
+    margin: 6px 0 4px !important;
+  }
+  .duo-grid {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 6px !important;
+    margin: 6px 0 4px !important;
+  }
+  .squad-card, .feat-card, .duo-card, .mech-box {
+    padding: 5px 8px !important;
+    font-size: 11px !important;
+    line-height: 1.3 !important;
+  }
+  .intro-btns {
+    margin-top: 8px !important;
+    gap: 6px !important;
+  }
+  .intro-btns button, .intro-btns a,
+  #intro button, #intro a {
+    padding: 6px 13px !important;
+    font-size: 12px !important;
+  }
+  #intro:not(:has(.intro-card)) {
+    bottom: max(8px, env(safe-area-inset-bottom)) !important;
+    padding: 10px 16px !important;
+    max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
+  }
+
+  /* Compact single-row scrollable header in landscape */
+  header {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none;
+    touch-action: pan-x;
+    gap: 5px !important;
+  }
+  header::-webkit-scrollbar {
+    display: none;
+  }
+  header > * {
+    flex-shrink: 0;
+  }
+  #placeCard, #zoneCard {
+    flex: 0 1 auto !important;
+    max-width: 210px !important;
+    padding: 4px 9px !important;
+  }
+  #placeCard #goalText, #zoneCard #goal {
+    display: none !important;
+  }
+  section#hud > #squadBar {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+  }
+  #pad {
+    width: 86px !important;
+    height: 86px !important;
+    bottom: max(10px, env(safe-area-inset-bottom)) !important;
+    left: max(14px, env(safe-area-inset-left)) !important;
+  }
+  #pad i {
+    width: 34px !important;
+    height: 34px !important;
+  }
+  #moves {
+    bottom: max(10px, env(safe-area-inset-bottom)) !important;
+    right: max(12px, env(safe-area-inset-right)) !important;
+    flex-wrap: nowrap !important;
+    max-width: none !important;
+    gap: 6px !important;
+  }
+  #moves button {
+    min-width: 46px !important;
+    min-height: 46px !important;
+    padding: 6px 8px !important;
+    font-size: 11.5px !important;
+  }
+  #use {
+    bottom: max(12px, env(safe-area-inset-bottom)) !important;
+    padding: 7px 14px !important;
+    font-size: 12.5px !important;
+  }
+  #line {
+    top: auto !important;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 52px) !important;
+    max-width: 52vw !important;
+    font-size: 12px !important;
+    padding: 5px 12px !important;
+  }
+  dialog {
+    padding: 12px 16px !important;
+  }
+  dialog .teaser-wrap, dialog #drawCanvas, dialog #sketchCanvas {
+    max-height: 46dvh;
+    width: auto !important;
+    max-width: 100% !important;
+  }
+  .cinema-bar {
+    bottom: max(8px, env(safe-area-inset-bottom)) !important;
+  }
+  .cinema-sub {
+    font-size: 11.5px !important;
+    padding: 4px 10px !important;
+  }
+  #finaleCinema {
+    padding: max(6px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)) !important;
+    gap: 6px !important;
+  }
+  .fc-act {
+    padding: 4px 8px 6px !important;
+  }
+  .fc-act span, .fc-note {
+    display: none !important;
+  }
+  .fc-stage {
+    max-height: 58dvh !important;
+    width: auto !important;
+    max-width: 96vw !important;
+    border-radius: 12px !important;
+  }
+  #fcSub {
+    bottom: 8px !important;
+    padding: 5px 12px !important;
+    font-size: 12px !important;
+  }
+}

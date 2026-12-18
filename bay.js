@@ -57,6 +57,7 @@ function resize(){
   camera.updateProjectionMatrix()
 }
 onresize=resize
+addEventListener('orientationchange',()=>{setTimeout(resize,90);setTimeout(resize,280)},{passive:true})
 resize()
 const clamp=T.MathUtils.clamp
 const {solids,lamps,boats}=coast(scene)
@@ -585,14 +586,32 @@ onkeydown=e=>{
 }
 onkeyup=e=>keys.delete(e.code)
 let scopeDragX=0,scopeDragY=0
+const viewTouches=new Map()
+let viewPinch=null
 view.onpointerdown=e=>{
   yaw-=intro*openingYaw()
   pitch-=intro*openingTilt()
   intro=0
   view.setPointerCapture(e.pointerId)
-  drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:0}
+  viewTouches.set(e.pointerId,{x:e.clientX,y:e.clientY})
+  if(viewTouches.size===2){
+    const [a,b]=[...viewTouches.values()]
+    viewPinch=Math.hypot(a.x-b.x,a.y-b.y)
+    drag=null
+  }else{
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:0}
+  }
 }
 view.onpointermove=e=>{
+  const pt=viewTouches.get(e.pointerId)
+  if(pt){pt.x=e.clientX;pt.y=e.clientY}
+  if(viewTouches.size>=2){
+    const [a,b]=[...viewTouches.values()]
+    const d=Math.hypot(a.x-b.x,a.y-b.y)
+    if(viewPinch)zoom=clamp(zoom-(d-viewPinch)*.025,3.3,12)
+    viewPinch=d
+    return
+  }
   if(drag?.id!==e.pointerId)return
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y
   drag.moved+=Math.hypot(dx,dy)
@@ -607,12 +626,18 @@ view.onpointermove=e=>{
   drag.y=e.clientY
 }
 view.onpointerup=e=>{
+  viewTouches.delete(e.pointerId)
+  if(viewTouches.size<2)viewPinch=null
   if(drag?.id===e.pointerId&&drag.moved<9){
     interact.petAt(e.clientX,e.clientY,camera,time)
   }
   if(drag?.id===e.pointerId)drag=null
 }
-view.onlostpointercapture=()=>drag=null
+view.onpointercancel=view.onlostpointercapture=e=>{
+  viewTouches.delete(e.pointerId)
+  if(viewTouches.size<2)viewPinch=null
+  if(drag?.id===e.pointerId)drag=null
+}
 view.onwheel=e=>zoom=clamp(zoom+e.deltaY*.004,3.3,12)
 const pad=ui('stick')
 function steer(e){

@@ -1,7 +1,8 @@
 .photo-book{
-  width:min(732px,95vw);max-height:93dvh;padding:20px 24px 22px;
+  width:min(732px,95vw);max-height:calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:20px 24px 22px;
   background:radial-gradient(#e9c69066 1px,transparent 1.6px) 0 0/14px 14px,#fff3d3
 }
+.photo-book,.photo-book *{touch-action:pan-y}
 .photo-book[open]{display:flex;flex-direction:column}
 .photo-book::backdrop{background:#301d1c88}
 .photo-book button,.photo-book a{
@@ -13,7 +14,7 @@
 .album-bar h2{margin:0 auto 0 0;font-size:22px}
 .photo-book .album-primary,.photo-book .album-tabs [aria-pressed=true]{color:white;background:var(--blue);box-shadow:0 3px #135950}
 .photo-book .album-close{font:24px Arial;padding:4px 10px;background:transparent;box-shadow:none}
-.album-tabs{margin:17px 0 3px;gap:6px}
+.album-tabs{margin:17px 0 3px;gap:6px;flex-wrap:wrap}
 .photo-book [hidden]{display:none}
 .photo-book p{margin:12px 0 0;color:#76603a}
 .album-page{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px 13px;margin-top:12px;padding:6px 5px 8px;overflow:auto;overscroll-behavior:contain}

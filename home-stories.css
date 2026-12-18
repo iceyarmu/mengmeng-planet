@@ -5,7 +5,8 @@
 #thoughts button[hidden],body.viewing #thoughts,body.telling>:is(header,nav,#notice,#thoughts,#actions,#stick,footer){display:none}
 #thoughts button:after{content:"";position:absolute;bottom:-8px;border:5px solid transparent;border-top:6px solid #fff7df;border-bottom:none}
 #thoughts button:hover{scale:1.12}
-#story{width:min(455px,94vw);padding:18px 22px 22px;max-height:94dvh;overflow:auto}
+#story{width:min(455px,94vw);padding:18px 22px 22px;max-height:calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#story,#story *{touch-action:pan-y}
 #storyTitle{font-size:21px;margin:1px 27px 12px}
 #exitStory{position:absolute;top:11px;right:10px;font:24px Arial;line-height:30px;box-shadow:none;border:0;padding:0 8px}
 #story .book-progress{display:flex;align-items:center;justify-content:space-between;margin:6px 7px 4px;font-size:13px}
@@ -20,7 +21,7 @@
 .wish-entry small,.wish-entry span span{font-size:13px;font-weight:500}
 .wish-entry b{margin-left:auto;font-size:24px}
 .wish-entry img,.line img{width:74px;height:74px;border-radius:50%;background:#fff6da;border:2px solid #fffefa}
-#story.conversation{margin:auto auto max(3.6dvh,14px);width:min(585px,94vw);text-align:left;box-shadow:0 4px 0 #b27442,0 12px 40px #4b210b55}
+#story.conversation{margin:auto auto max(3.6dvh,calc(14px + env(safe-area-inset-bottom)));width:min(585px,94vw);text-align:left;box-shadow:0 4px 0 #b27442,0 12px 40px #4b210b55}
 #story.conversation::backdrop{background:linear-gradient(transparent 56%,#3923324f)}
 .conversation #storyTitle{margin:0 30px 8px 0;color:#946337;font-size:13px}
 .line{display:flex;gap:14px;align-items:center}
