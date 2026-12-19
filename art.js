@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { roundedBox } from './rounded-box.js'
 import plushUrl from './plush.jpg'
 
 const sphere = new T.SphereGeometry(1,32,20)
@@ -33,7 +33,7 @@ export function box(parent,color,x,y,z,w,h,d,r=.04){
     node.scale.set(w,h,d)
     return node
   }
-  return mesh(parent,new RoundedBoxGeometry(w,h,d,2,r),color,x,y,z)
+  return mesh(parent,roundedBox(w,h,d,r),color,x,y,z)
 }
 export function disc(parent,color,x,y,z,r,h){
   return mesh(parent,new T.CylinderGeometry(r,r,h,64),color,x,y,z)

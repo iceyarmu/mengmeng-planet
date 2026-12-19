@@ -83,7 +83,7 @@ export function parkSunset(scene,sun){
     scene.fog.color.lerpColors(dayFog,pink,amount)
     sun.color.lerpColors(daySun,warm,amount)
   }
-  function snapshot(renderer,seat){
+  function snapshot(renderer,seat,prepareView){
     const center=seat.getWorldPosition(new T.Vector3())
     center.y+=.98
     const lens=new T.PerspectiveCamera(36,1.5,.08,420)
@@ -96,6 +96,7 @@ export function parkSunset(scene,sun){
     try{
       renderer.setPixelRatio(1)
       renderer.setSize(900,600,false)
+      prepareView(lens)
       renderer.render(scene,lens)
       return renderer.domElement.toDataURL('image/jpeg',.91)
     }finally{

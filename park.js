@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { clearDuckCamera, startDuckFleet } from './park-ducks.js'
 import { box, disc } from './art.js'
 import { createShadowFollower } from './world-stream.js'
 import { buildParkWorld, mergeStaticParkMeshes } from './park-world.js'
@@ -108,7 +109,9 @@ const fireworks = buildCastleFireworks(scene, world, { x: 0, z: -26 }, parkWorld
 const buggy = buildBuggyRentals(world, parkWorld.registerNeon)
 
 // Batch all static untextured meshes across the entire park by material (preserving userData.dynamic subtrees!)
-mergeStaticParkMeshes(world)
+mergeStaticParkMeshes(world, [
+  ...classic.cabins, ...classic.ponies, ...classic.train, classic.car, ...classic.aiKarts.map(k => k.node)
+])
 
 // Combined park handle for park-interact.js compatibility
 const park = {
@@ -337,7 +340,7 @@ function gatherPartyNear(x, y, z) {
 
 function reset(toSpawn = true) {
   if (ride?.pair) endSunset()
-  if (ride?.id === 8) classic.setBoatManual(false)
+  ride?.fleet?.stop()
   if (ride?.id === 12) coaster.stopRide()
   if (ride?.id === 13) rafting.stopRide()
   if (ride?.id === 15) beach.yacht.stopRide()
@@ -857,9 +860,14 @@ function leave(silent = false) {
     pos.set(exitPt.x, floor(exitPt.x, exitPt.z), exitPt.z)
   }
   if (prevId === 8) {
-    classic.setBoatManual(false)
-    classic.lotusLamps.forEach(ll => { ll.node.visible = false; ll.collected = false })
-    pos.set(0, 0.45, -35.8)
+    ride.fleet.stop()
+    pos.set(0, floor(0, -34.2), -34.2)
+    // The normal camera boom can land inside the castle on disembarking.
+    // Keep clear views, otherwise look along the shore from the lake side.
+    if (cos(yaw) > 0.18) {
+      yaw = Math.PI * 0.6
+      pitch = 0.32
+    }
   }
   if (prevId === 2) {
     const safe = classic.safeExitPos(pos)
@@ -954,11 +962,11 @@ function startAttractionRide(id, optNode = null, optStation = null) {
     classic.balloon.position.y = 0.28
   }
   if (id === 8) {
-    classic.setBoatManual(true)
-    classic.boat.position.set(0, 0.24, 5.2)
-    classic.boat.rotation.y = Math.PI
-    classic.lotusLamps.forEach(ll => { ll.collected = false; ll.node.visible = true })
-    say('🦆 用 WASD 自由划动大黄鸭船，收集湖面 5 朵发光荷花灯（或畅游 18 秒）完成本轮！', 4.0)
+    if (friends.some(f => f.following)) {
+      say('🦆 和伙伴开碰碰船！用方向键或摇杆划船，收集 5 朵荷花灯或畅游 18 秒 🪷', 4)
+    } else {
+      say('🦆 用 WASD 自由划动大黄鸭船，收集湖面 5 朵发光荷花灯（或畅游 18 秒）完成本轮！', 4.0)
+    }
   }
   if (id === 12) {
     coasterCamYaw = 0
@@ -1000,6 +1008,7 @@ function startAttractionRide(id, optNode = null, optStation = null) {
     progress: 0,
     wheelStartAngle: id === 0 ? classic.getWheelSpinAngle() : 0,
     balloonPhase: id === 6 ? 'ascending' : '',
+    fleet: id === 8 ? startDuckFleet(classic, bear, friends, parkInteract) : null,
     lotusCollected: 0,
     earnedNow: false
   }
@@ -1262,13 +1271,15 @@ function floor(x, z) {
   return h
 }
 
+const moveDirection = new T.Vector2()
+const origin = new T.Vector2()
+const pressed = (a, b) => Number(keys.has(a) || keys.has(b))
 function direction(angle = yaw) {
-  const pressed = (a, b) => Number(keys.has(a) || keys.has(b))
-  const dir = new T.Vector2(
+  const dir = moveDirection.set(
     stick.x + pressed('KeyD', 'ArrowRight') - pressed('KeyA', 'ArrowLeft'),
     stick.y + pressed('KeyS', 'ArrowDown') - pressed('KeyW', 'ArrowUp')
   )
-  return dir.clampLength(0, 1).rotateAround(new T.Vector2(), -angle)
+  return dir.clampLength(0, 1).rotateAround(origin, -angle)
 }
 
 function blockedWalk(x, z, y) {
@@ -1546,20 +1557,7 @@ function rideStep(dt, dir) {
       break
     }
     case 8: {
-      const bp = classic.boat.position
-      if (dir.length() > 0.05) {
-        const nx = bp.x + dir.x * 5.2 * dt, nz = bp.z + dir.y * 5.2 * dt
-        const r = hypot(nx, nz)
-        const maxR = classic.lakeR - 1.6
-        if (r <= maxR) { bp.x = nx; bp.z = nz }
-        else { bp.x = (nx / r) * maxR; bp.z = (nz / r) * maxR }
-        const targetRot = atan2(dir.x, dir.y) - Math.PI / 2
-        const diff = targetRot - classic.boat.rotation.y
-        classic.boat.rotation.y += atan2(sin(diff), cos(diff)) * min(1, dt * 8)
-      }
-      classic.boat.getWorldPosition(pos)
-      pos.y += 0.56
-      bear.root.rotation.set(0, classic.boat.rotation.y + Math.PI / 2, 0)
+      ride.fleet.step(dt, age, dir)
       if (age > 1.5 && !ride.earnedNow) ride.earnedNow = earn(8)
       // Check glowing lotus lamp pickups
       for (const ll of classic.lotusLamps) {
@@ -1880,6 +1878,11 @@ function step(dt) {
         continue
       }
     }
+    if (friend.following && ride?.fleet) {
+      seat++
+      actor.animate(time + seat * 0.71, dt, false, false, false, 'sit')
+      continue
+    }
     if (friend.following && ride?.seats) {
       if (seat + 1 < ride.seats.length || (ride.pair && friend === partner)) {
         board(toy, ++seat)
@@ -1967,7 +1970,7 @@ function sunsetRide() {
     ride.captured = true
     bear.animate(1, 0, false, false, false, 'sit')
     partner.actor.animate(1.6, 0, false, false, false, 'sit')
-    const photo = sunset.snapshot(renderer, ride.node)
+    const photo = sunset.snapshot(renderer, ride.node, parkWorld.prepareView)
     if (saveWheelPhoto(photo)) {
       wishes.photo = photo
       wishes.wheel = 'photo'
@@ -2071,6 +2074,7 @@ function render() {
       )
       target.y = camera.position.y + Math.tan(upAng) * max(horizRange, 6.0)
     }
+    if (ride?.id === 8) clearDuckCamera(camera.position, target, pos)
     if (shakeTimer > 0) {
       camera.position.x += (Math.random() - 0.5) * 0.28 * shakeTimer
       camera.position.y += (Math.random() - 0.5) * 0.28 * shakeTimer
@@ -2081,13 +2085,12 @@ function render() {
   for (const { marker } of friends) if (marker) marker.quaternion.copy(camera.quaternion)
   if (ride?.pair) sunsetRide()
 
+  parkWorld.prepareView(camera)
+  renderer.render(scene, camera)
   if (firstStamp && time - wonAt >= 0.18) {
-    renderer.render(scene, camera)
     rememberMoment('park-first', '第一枚印章 · ' + firstStamp, canvas)
     firstStamp = null
   }
-
-  renderer.render(scene, camera)
 
   // Refresh live minimap every 3 frames
   if ((++miniFrame % 3) === 0) {

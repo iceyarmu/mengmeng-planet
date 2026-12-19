@@ -1,3 +1,4 @@
+import { portraits } from './park-firework-faces.js'
 import * as T from 'three'
 import { group, box, disc, ball, paint } from './art.js'
 
@@ -245,7 +246,7 @@ export function buildCastleFireworks(scene, world, castleCenter = { x: 0, z: -26
   }
 
   // =========================================================================
-  // 4. GPU THREE.Points ZERO-GC PARTICLE POOL (4000 PARTICLES)
+  // 4. GPU THREE.Points ZERO-GC PARTICLE POOL (6400 PARTICLES)
   // =========================================================================
   const posArr = new Float32Array(MAX_PARTICLES * 3)
   const colArr = new Float32Array(MAX_PARTICLES * 3)
@@ -270,7 +271,7 @@ export function buildCastleFireworks(scene, world, castleCenter = { x: 0, z: -26
   const pB1 = new Float32Array(MAX_PARTICLES)
   const pTwinkle = new Float32Array(MAX_PARTICLES)
   const pTrailCd = new Float32Array(MAX_PARTICLES)
-  const pKind = new Uint8Array(MAX_PARTICLES) // 0=normal, 1=willow streamer, 2=crossette mother
+  const pKind = new Uint8Array(MAX_PARTICLES) // 0=normal, 1=willow streamer, 2=crossette mother, 3=portrait
 
   let cursor = 0
 
@@ -579,7 +580,7 @@ export function buildCastleFireworks(scene, world, castleCenter = { x: 0, z: -26
       ? ((padIndex % pads.length) + pads.length) % pads.length
       : Math.floor(random() * pads.length)
     const pad = pads[idx]
-    const chosenStyle = style && STYLES.includes(style)
+    const chosenStyle = STYLES.includes(style) || style === 'portrait' && opts.face
       ? style
       : STYLES[Math.floor(random() * STYLES.length)]
     const palette = opts.palette || PALETTES[Math.floor(random() * PALETTES.length)]
@@ -594,7 +595,8 @@ export function buildCastleFireworks(scene, world, castleCenter = { x: 0, z: -26
       x: pad.x,
       y: pad.y + 0.75,
       z: pad.z,
-      vx: vx0,
+      face: opts.face,
+      vx: opts.face ? 0 : vx0,
       vy: vy0,
       vz: vz0,
       grav,
@@ -612,7 +614,7 @@ export function buildCastleFireworks(scene, world, castleCenter = { x: 0, z: -26
   // =========================================================================
   // 6. 28-SECOND 4-ACT DISNEY CHOREOGRAPHED SCRIPT
   // =========================================================================
-  // [timeSec, padIndex, style, paletteIdx, scale, isFinale]
+  // [timeSec, padIndex, style, paletteIdx, scale, isFinale, optional portrait sparks]
   const SHOW_CUE_SHEET = [
     // --- ACT 1 (0~7s): Instant 5-Pad Disney Fan Overture (5~8 vivid multicolored shells blooming within first 3s!) ---
     [0.0,  0, 'heart',         0, 1.32, false],
@@ -620,54 +622,19 @@ export function buildCastleFireworks(scene, world, castleCenter = { x: 0, z: -26
     [0.12, 2, 'ring',          4, 1.15, false],
     [0.30, 3, 'chrysanthemum', 3, 1.12, false],
     [0.30, 4, 'chrysanthemum', 5, 1.12, false],
-    [0.95, 0, 'willow',        2, 1.35, false],
+    [0.95, 3, 'willow',        2, 1.1, false],
+    [0.95, 4, 'willow',        2, 1.1, false],
     [1.30, 1, 'crossette',     3, 1.16, false],
     [1.30, 2, 'crossette',     1, 1.16, false],
-    [1.85, 3, 'willow',        2, 1.15, false],
-    [1.85, 4, 'willow',        2, 1.15, false],
-    [2.35, 0, 'ring',          1, 1.30, false],
-    [2.65, 1, 'chrysanthemum', 0, 1.16, false],
-    [2.65, 2, 'chrysanthemum', 5, 1.16, false],
-    [3.50, 0, 'willow',        2, 1.28, false],
-    [4.40, 3, 'ring',          4, 1.10, false],
-    [4.55, 4, 'ring',          3, 1.10, false],
-    [5.60, 1, 'willow',        2, 1.15, false],
-    [5.60, 2, 'willow',        2, 1.15, false],
 
-    // --- ACT 2 (7~15s): Fairytale Theme — Giant central Hearts & twin Star Rings ---
-    [7.2,  0, 'heart',         0, 1.28, false],
-    [8.2,  1, 'ring',          1, 1.05, false],
-    [8.2,  2, 'ring',          4, 1.05, false],
-    [9.6,  3, 'chrysanthemum', 4, 0.95, false],
-    [9.9,  4, 'chrysanthemum', 0, 0.95, false],
-    [11.0, 0, 'heart',         0, 1.32, false],
-    [11.4, 1, 'chrysanthemum', 5, 1.05, false],
-    [11.4, 2, 'chrysanthemum', 5, 1.05, false],
-    [12.8, 3, 'willow',        2, 1.0,  false],
-    [12.8, 4, 'willow',        2, 1.0,  false],
-    [13.9, 0, 'ring',          1, 1.25, false],
+    // Acts 2 & 3: family and friends. One centre shell at a time,
+    // with only the next comet rising as the previous face dissolves.
+    ...portraits.map((face, i) => [4 + 2.8 * i, 0, 'portrait', i % PALETTES.length, 1, false, face]),
 
-    // --- ACT 3 (15~22s): Dream Climax — Crossette splits & 5-pad sweeping salvos ---
-    [15.2, 1, 'crossette',     3, 1.08, false],
-    [15.5, 2, 'crossette',     1, 1.08, false],
-    [16.6, 3, 'chrysanthemum', 0, 0.98, false],
-    [16.85,1, 'chrysanthemum', 5, 1.05, false],
-    [17.1, 0, 'crossette',     4, 1.22, false],
-    [17.35,2, 'chrysanthemum', 3, 1.05, false],
-    [17.6, 4, 'chrysanthemum', 2, 0.98, false],
-    [18.8, 0, 'heart',         0, 1.28, false],
-    [19.2, 3, 'crossette',     5, 1.0,  false],
-    [19.2, 4, 'crossette',     0, 1.0,  false],
-    [20.4, 1, 'ring',          4, 1.12, false],
-    [20.4, 2, 'ring',          3, 1.12, false],
-    [21.2, 0, 'chrysanthemum', 1, 1.25, false],
-
-    // --- ACT 4 (22~28s): DISNEY GRAND FINALE — 5-Pad Volley + Giant Golden Willow Canopy! ---
-    [22.1, 3, 'chrysanthemum', 0, 1.05, true],
-    [22.1, 4, 'chrysanthemum', 5, 1.05, true],
-    [22.5, 1, 'crossette',     4, 1.12, true],
-    [22.5, 2, 'crossette',     3, 1.12, true],
-    [22.9, 0, 'heart',         0, 1.35, true],
+    // Act 4: five-pad finale
+    [22.9, 3, 'chrysanthemum', 0, 1.05, true],
+    [22.9, 4, 'chrysanthemum', 5, 1.05, true],
+    [23.1, 0, 'heart',         0, 1.35, true],
     [23.5, 3, 'willow',        2, 1.15, true],
     [23.5, 4, 'willow',        2, 1.15, true],
     [23.9, 1, 'chrysanthemum', 1, 1.15, true],
@@ -749,11 +716,14 @@ export function buildCastleFireworks(scene, world, castleCenter = { x: 0, z: -26
     if (showRunning) {
       showElapsed += safeDt
       while (nextCueIdx < SHOW_CUE_SHEET.length && SHOW_CUE_SHEET[nextCueIdx][0] <= showElapsed) {
-        const [, padIdx, style, palIdx, sc, isFin] = SHOW_CUE_SHEET[nextCueIdx]
+        const [, padIdx, style, palIdx, sc, isFin, face] = SHOW_CUE_SHEET[nextCueIdx]
         launchShell(padIdx, style, {
           palette: PALETTES[palIdx % PALETTES.length],
           scale: sc,
-          isFinale: isFin
+          isFinale: isFin,
+          face,
+          targetY: face ? 43 : undefined,
+          flightTime: face ? 1.1 : undefined
         })
         launchedCount += pendingLaunches
         pendingLaunches = 0
@@ -790,7 +760,18 @@ export function buildCastleFireworks(scene, world, castleCenter = { x: 0, z: -26
       }
 
       if (r.age >= r.fuse) {
-        burstShell(r.x, r.y, r.z, r.style, r.palette, r.scale, r.isFinale)
+        if (r.face) {
+          flashCastleLights(r.face[0].color)
+          for (const { x, y, color, size } of r.face) {
+            // Store offsets in the velocity slots. A shallow depth spread
+            // keeps the silhouette facing the south panorama camera.
+            spawnParticle(r.x, r.y, r.z, x, y, random() - 0.5, {
+              life: 2.15 + random() * 0.45, size, hex0: color, kind: 3
+            })
+          }
+        } else {
+          burstShell(r.x, r.y, r.z, r.style, r.palette, r.scale, r.isFinale)
+        }
         burstCount++
         if (r.isFinale) bigFinaleBurst = true
         rockets.splice(i, 1)
@@ -819,6 +800,20 @@ export function buildCastleFireworks(scene, world, castleCenter = { x: 0, z: -26
       }
 
       const f = pAge[i] / life
+      if (pKind[i] === 3) {
+        // Integrate the difference in eased radii for frame-rate independence.
+        const age = pAge[i]
+        const delta = Math.exp(-6 * (age - safeDt)) - Math.exp(-6 * age)
+        const fall = max(0, age - 1.5)
+        posArr[i * 3] += pVx[i] * delta + sin(i * 13) * fall * 5 * safeDt
+        posArr[i * 3 + 1] += pVy[i] * delta - (0.55 + fall * (7 + 3 * cos(i))) * safeDt
+        posArr[i * 3 + 2] += pVz[i] * delta
+        const fade = min(1, age * 5) * min(1, (life - age) / 0.72)
+        const glint = max(0, sin(time * 13 + i * 1.7))
+        sizeArr[i] = pBaseSize[i] * (1 + 0.45 * glint ** 8)
+        alphaArr[i] = fade * (1.25 + (0.25 + fall * 0.65) * sin(time * 19 + i * 2.4))
+        continue
+      }
       const damp = pow(pDrag[i], safeDt * 60)
       pVx[i] *= damp
       pVy[i] = pVy[i] * damp - pGrav[i] * safeDt

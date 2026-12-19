@@ -120,7 +120,7 @@ export const ATTRACTION_BY_ID = new Map(ATTRACTIONS.map(a => [a.id, a]))
 export const FRIEND_SPOTS = [
   { id: 9, x: -6.5, z: -32.5, place: '城堡玫瑰园' },
   { id: 10, x: 11.8, z: -45, place: '莲花湖东岸' },
-  { id: 11, x: 42.5, z: 6.5, place: '海洋馆珊瑚林' }
+  { id: 11, x: 41.5, z: 9.0, place: '海洋馆珊瑚林' }
 ]
 
 // Grand scenic train loop control points (smooth closed CatmullRom around central park & 3 mega zones)

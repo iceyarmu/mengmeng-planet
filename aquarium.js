@@ -360,6 +360,7 @@ export function createAquarium({ renderer, environment, bear, found, travelLivin
     }
     camera.lookAt(target)
 
+    aq.prepareInstances(camera, time)
     renderer.render(scene, camera)
   }
 

@@ -292,7 +292,8 @@ export function buildAquariumInterior(scene, world) {
   })
   const masterDome = new T.Mesh(new T.SphereGeometry(58, 36, 20), domeMat)
   masterDome.position.set(0, 2, -2)
-  masterDome.renderOrder = 0
+  // Let the opaque halls occlude the expensive full-screen aurora first.
+  masterDome.renderOrder = 100
   root.add(masterDome)
 
   // Shared materials (kept minimal to keep Draw Calls low & crisp)
@@ -907,8 +908,7 @@ export function buildAquariumInterior(scene, world) {
       bp.setXYZ(i, x * 0.115 * taper, y * 0.195 * taper, z * 0.34)
     }
     body.computeVertexNormals()
-    parts.push(body.toNonIndexed())
-    body.dispose()
+    parts.push(body)
 
     // 2. Distinct forked V-shaped caudal tail fin (upper & lower lobes extending to -0.58)
     for (const s of [-1, 1]) {
@@ -916,8 +916,7 @@ export function buildAquariumInterior(scene, world) {
       lobe.scale(0.24, 1.0, 0.9)
       lobe.rotateX(s > 0 ? -PI * 0.66 : -PI * 0.34)
       lobe.translate(0, s * 0.095, -0.40)
-      parts.push(lobe.toNonIndexed())
-      lobe.dispose()
+      parts.push(lobe)
     }
 
     // 3. Swept-back dorsal fin atop body
@@ -925,8 +924,7 @@ export function buildAquariumInterior(scene, world) {
     dorsal.scale(0.22, 1.0, 1.25)
     dorsal.rotateX(-0.42)
     dorsal.translate(0, 0.20, -0.02)
-    parts.push(dorsal.toNonIndexed())
-    dorsal.dispose()
+    parts.push(dorsal)
 
     // 4. Twin cute side pectoral fins
     for (const s of [-1, 1]) {
@@ -935,8 +933,7 @@ export function buildAquariumInterior(scene, world) {
       pec.rotateZ(s * 1.15)
       pec.rotateY(-s * 0.35)
       pec.translate(s * 0.12, -0.04, 0.04)
-      parts.push(pec.toNonIndexed())
-      pec.dispose()
+      parts.push(pec)
     }
 
     // Keep only position + normal so mergeGeometries never mismatches UVs
@@ -1654,6 +1651,108 @@ export function buildAquariumInterior(scene, world) {
   ]
 
   // ===== 14. Per-Frame World Update =====
+  // Absolute-time poses only need the final simulation time for this draw.
+  // Keep timers, bubble integration, effects and show events on every substep.
+  const viewProjection = new T.Matrix4()
+  const frustum = new T.Frustum()
+  const bounds = new T.Sphere()
+  const fishColors = fishMesh.instanceColor.clone()
+  const fishSlots = new Int16Array(FISH_COUNT).fill(-1)
+  function prepareInstances(camera, time) {
+    camera.updateMatrixWorld()
+    viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    frustum.setFromProjectionMatrix(viewProjection)
+    let fishCount = 0
+    let colorsChanged = false
+    // 4. 180 Glowing Tropical Fish School (converge excitedly above glass arch during feeding!)
+    const feedPull = min(1, feedTimer * 0.55)
+    for (let i = 0; i < FISH_COUNT; i++) {
+      const fd = fishData[i]
+      const spd = fd.speed * (1 + feedPull * 0.85)
+      const a = fd.angle + time * spd * (fd.school === 2 ? -1 : 1)
+      let fx, fy, fz, nx, nz
+      if (fd.school === 1) {
+        // Circling inside Welcome Atrium central coral cylinder
+        fx = cos(a) * fd.rx
+        fz = 15.8 + sin(a) * fd.rz
+        fy = fd.yBase + sin(time * 2.0 + fd.phase) * 0.42
+        nx = cos(a + 0.06) * fd.rx
+        nz = 15.8 + sin(a + 0.06) * fd.rz
+      } else {
+        // Sweeping around and over the 180° glass tunnel
+        const pullScale = 1 - feedPull * 0.34
+        const rx = fd.rx * pullScale
+        const rz = fd.rz * pullScale
+        fx = cos(a) * rx
+        fz = tunnelMidZ + sin(a) * rz
+        const minTunnelClear = abs(fx) < 4.7 ? sqrt(max(0, 4.75 * 4.75 - fx * fx)) + 0.45 : 1.3
+        fy = max(minTunnelClear, fd.yBase + sin(time * 2.2 + fd.phase) * 0.72)
+        const da = fd.school === 2 ? -0.06 : 0.06
+        nx = cos(a + da) * rx
+        nz = tunnelMidZ + sin(a + da) * rz
+      }
+      // Includes the tail shader displacement and fins.
+      bounds.center.set(fx, fy, fz)
+      bounds.radius = fd.scale * 0.9
+      if (!frustum.intersectsSphere(bounds)) continue
+      dummy.position.copy(bounds.center)
+      dummy.rotation.set(0, atan2(nx - fx, nz - fz), sin(time * 8.5 + fd.phase) * 0.16)
+      dummy.scale.setScalar(fd.scale)
+      dummy.updateMatrix()
+      if (fishSlots[fishCount] !== i) {
+        fishMesh.instanceColor.copyAt(fishCount, fishColors, i)
+        fishSlots[fishCount] = i
+        colorsChanged = true
+      }
+      fishMesh.setMatrixAt(fishCount++, dummy.matrix)
+    }
+    fishMesh.count = fishCount
+    if (colorsChanged) fishMesh.instanceColor.needsUpdate = true
+    fishMesh.instanceMatrix.needsUpdate = true
+
+    // 5. 20 Pulsing Bioluminescent Jellyfish + 80 Swaying Tentacles
+    let tentIdx = 0
+    for (let i = 0; i < JELLY_SPOTS.length; i++) {
+      const [jx, jy, jz, sc] = JELLY_SPOTS[i]
+      const phase = i * 1.17
+      const pulse = sin(time * 2.3 + phase)
+      const curY = jy + sin(time * 0.85 + phase) * 0.46
+      const sx = sc * (1 + pulse * 0.14)
+      const sy = sc * (1 - pulse * 0.12)
+      dummy.position.set(jx, curY, jz)
+      dummy.rotation.set(0, time * 0.25 + phase, 0)
+      dummy.scale.set(sx, sy, sx)
+      dummy.updateMatrix()
+      jellyBellMesh.setMatrixAt(i, dummy.matrix)
+
+      for (let t = 0; t < TENT_PER_JELLY; t++) {
+        const ta = t * (tau / TENT_PER_JELLY) + time * 0.25 + phase
+        dummy.position.set(jx + cos(ta) * 0.24 * sc, curY - 0.78 * sc, jz + sin(ta) * 0.24 * sc)
+        dummy.rotation.set(0, ta, 0)
+        dummy.scale.set(sc, sc, sc)
+        dummy.updateMatrix()
+        jellyTentMesh.setMatrixAt(tentIdx++, dummy.matrix)
+      }
+    }
+    jellyBellMesh.instanceMatrix.needsUpdate = true
+    jellyTentMesh.instanceMatrix.needsUpdate = true
+
+    let bubbles = 0
+    for (let i = 0; i < BUBBLE_COUNT; i++) {
+      const b = bubData[i]
+      dummy.position.set(b.x + sin(time * 2.1 + i) * 0.24, 0.4 + b.y, b.z + cos(time * 1.8 + i) * 0.24)
+      dummy.rotation.set(0, 0, 0)
+      bounds.center.copy(dummy.position)
+      bounds.radius = 0.13 * b.sc * 1.38
+      if (!frustum.intersectsSphere(bounds)) continue
+      dummy.scale.setScalar(b.sc * (bubbleRainTimer > 0 ? 1.38 : 1.0))
+      dummy.updateMatrix()
+      bubMesh.setMatrixAt(bubbles++, dummy.matrix)
+    }
+    bubMesh.count = bubbles
+    bubMesh.instanceMatrix.needsUpdate = true
+  }
+
   function update(dt, time, playerPos) {
     feedTimer = max(0, feedTimer - dt)
     bubbleRainTimer = max(0, bubbleRainTimer - dt)
@@ -1752,68 +1851,6 @@ export function buildAquariumInterior(scene, world) {
     const row = sin(time * 3.4) * 0.45
     giantTurtle.flippers[0].rotation.z = row
     giantTurtle.flippers[1].rotation.z = -row
-
-    // 4. 180 Glowing Tropical Fish School (converge excitedly above glass arch during feeding!)
-    const feedPull = min(1, feedTimer * 0.55)
-    for (let i = 0; i < FISH_COUNT; i++) {
-      const fd = fishData[i]
-      const spd = fd.speed * (1 + feedPull * 0.85)
-      const a = fd.angle + time * spd * (fd.school === 2 ? -1 : 1)
-      let fx, fy, fz, nx, nz
-      if (fd.school === 1) {
-        // Circling inside Welcome Atrium central coral cylinder
-        fx = cos(a) * fd.rx
-        fz = 15.8 + sin(a) * fd.rz
-        fy = fd.yBase + sin(time * 2.0 + fd.phase) * 0.42
-        nx = cos(a + 0.06) * fd.rx
-        nz = 15.8 + sin(a + 0.06) * fd.rz
-      } else {
-        // Sweeping around and over the 180° glass tunnel
-        const pullScale = 1 - feedPull * 0.34
-        const rx = fd.rx * pullScale
-        const rz = fd.rz * pullScale
-        fx = cos(a) * rx
-        fz = tunnelMidZ + sin(a) * rz
-        const minTunnelClear = abs(fx) < 4.7 ? sqrt(max(0, 4.75 * 4.75 - fx * fx)) + 0.45 : 1.3
-        fy = max(minTunnelClear, fd.yBase + sin(time * 2.2 + fd.phase) * 0.72)
-        const da = fd.school === 2 ? -0.06 : 0.06
-        nx = cos(a + da) * rx
-        nz = tunnelMidZ + sin(a + da) * rz
-      }
-      dummy.position.set(fx, fy, fz)
-      dummy.rotation.set(0, atan2(nx - fx, nz - fz), sin(time * 8.5 + fd.phase) * 0.16)
-      dummy.scale.setScalar(fd.scale)
-      dummy.updateMatrix()
-      fishMesh.setMatrixAt(i, dummy.matrix)
-    }
-    fishMesh.instanceMatrix.needsUpdate = true
-
-    // 5. 20 Pulsing Bioluminescent Jellyfish + 80 Swaying Tentacles
-    let tentIdx = 0
-    for (let i = 0; i < JELLY_SPOTS.length; i++) {
-      const [jx, jy, jz, sc] = JELLY_SPOTS[i]
-      const phase = i * 1.17
-      const pulse = sin(time * 2.3 + phase)
-      const curY = jy + sin(time * 0.85 + phase) * 0.46
-      const sx = sc * (1 + pulse * 0.14)
-      const sy = sc * (1 - pulse * 0.12)
-      dummy.position.set(jx, curY, jz)
-      dummy.rotation.set(0, time * 0.25 + phase, 0)
-      dummy.scale.set(sx, sy, sx)
-      dummy.updateMatrix()
-      jellyBellMesh.setMatrixAt(i, dummy.matrix)
-
-      for (let t = 0; t < TENT_PER_JELLY; t++) {
-        const ta = t * (tau / TENT_PER_JELLY) + time * 0.25 + phase
-        dummy.position.set(jx + cos(ta) * 0.24 * sc, curY - 0.78 * sc, jz + sin(ta) * 0.24 * sc)
-        dummy.rotation.set(0, ta, 0)
-        dummy.scale.set(sc, sc, sc)
-        dummy.updateMatrix()
-        jellyTentMesh.setMatrixAt(tentIdx++, dummy.matrix)
-      }
-    }
-    jellyBellMesh.instanceMatrix.needsUpdate = true
-    jellyTentMesh.instanceMatrix.needsUpdate = true
 
     // 6. Dolphin Splash Theater (3 Dolphins — playful orbit or synchronized Rainbow Hoop Leap Show!)
     const nearDolphins = playerPos && playerPos.z < -13.5 && abs(playerPos.x) < 17
@@ -1950,16 +1987,11 @@ export function buildAquariumInterior(scene, world) {
     for (let i = 0; i < BUBBLE_COUNT; i++) {
       const b = bubData[i]
       b.y = (b.y + dt * b.spd * rainBoost) % 12.6
-      dummy.position.set(b.x + sin(time * 2.1 + i) * 0.24, 0.4 + b.y, b.z + cos(time * 1.8 + i) * 0.24)
-      dummy.rotation.set(0, 0, 0)
-      dummy.scale.setScalar(b.sc * (bubbleRainTimer > 0 ? 1.38 : 1.0))
-      dummy.updateMatrix()
-      bubMesh.setMatrixAt(i, dummy.matrix)
     }
-    bubMesh.instanceMatrix.needsUpdate = true
 
     // 10. Unified Particle Burst Pool (Food, Splashes, Sparkles)
     let fxDirty = false
+    fxMesh.visible = false
     for (let i = 0; i < FX_COUNT; i++) {
       const p = fxPool[i]
       if (!p.alive) continue
@@ -1970,6 +2002,7 @@ export function buildAquariumInterior(scene, world) {
         dummy.position.set(0, -30, 0)
         dummy.scale.setScalar(0.001)
       } else {
+        fxMesh.visible = true
         p.vy -= p.gravity * dt
         p.x += p.vx * dt
         p.y += p.vy * dt
@@ -2023,6 +2056,7 @@ export function buildAquariumInterior(scene, world) {
     triggerPenguins,
     setEventHooks,
     resetEffects,
+    prepareInstances,
     update
   }
 }

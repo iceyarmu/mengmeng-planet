@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { limitParkShadows } from './park-shadows.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { group, box, disc, ball, paint } from './art.js'
 import { createInstancedBatch } from './world-stream.js'
@@ -7,10 +8,13 @@ import { ISLAND_RADIUS, PLAZA_SPOTS, KART_TRACK, ZONES } from './park-layout.js'
 /**
  * Merges static untextured MeshStandardMaterial meshes across the park by (material, castShadow)
  * while preserving every dynamic/animated/clickable subtree (tagged with userData.dynamic = true).
- * Dramatically cuts draw calls from ~950 down to <220 for silky 60fps desktop & mobile rendering!
+ * Keep indexed triangles indexed, including when combining with non-indexed shapes.
  */
-export function mergeStaticParkMeshes(root) {
+export function mergeStaticParkMeshes(root, rigidParts = []) {
   root.updateMatrixWorld(true)
+  // A moving ride can still batch the rigid pieces attached to its seat.
+  // Keep its anchor, glass, moving descendants and interaction nodes intact.
+  const rigid = new Set(rigidParts)
   const buckets = new Map()
 
   function hasDynamicAncestor(obj) {
@@ -24,28 +28,36 @@ export function mergeStaticParkMeshes(root) {
 
   root.traverse(obj => {
     if (!obj.isMesh || obj.isInstancedMesh || obj.isSkinnedMesh) return
-    if (hasDynamicAncestor(obj)) return
+    const local = rigid.has(obj.parent) && !obj.children.length && !obj.userData.dynamic
+    if (!local && hasDynamicAncestor(obj)) return
+    const parent = local ? obj.parent : root
     const mat = obj.material
     if (!mat || Array.isArray(mat) || !mat.isMeshStandardMaterial) return
     if (mat.transparent || mat.map || mat.bumpMap || mat.normalMap) return
     const geo = obj.geometry
     if (!geo || !geo.attributes?.position) return
-    const key = `${mat.id}_${obj.castShadow ? 1 : 0}_${obj.receiveShadow ? 1 : 0}`
-    if (!buckets.has(key)) buckets.set(key, { mat, cast: obj.castShadow, recv: obj.receiveShadow, list: [] })
+    const key = `${parent.id}_${mat.id}_${obj.castShadow ? 1 : 0}_${obj.receiveShadow ? 1 : 0}`
+    if (!buckets.has(key)) buckets.set(key, { parent, mat, cast: obj.castShadow, recv: obj.receiveShadow, list: [] })
     buckets.get(key).list.push(obj)
   })
 
-  for (const { mat, cast, recv, list } of buckets.values()) {
+  for (const { parent, mat, cast, recv, list } of buckets.values()) {
     if (list.length < 2) continue
     const geos = []
     for (const mesh of list) {
-      const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone()
-      g.applyMatrix4(mesh.matrixWorld)
+      const g = mesh.geometry.clone()
+      g.applyMatrix4(parent === root ? mesh.matrixWorld : mesh.matrix)
       // Keep only position + normal so mergeGeometries never mismatches UV/tangent attributes
       for (const attr of Object.keys(g.attributes)) {
         if (attr !== 'position' && attr !== 'normal') g.deleteAttribute(attr)
       }
       if (!g.attributes.normal) g.computeVertexNormals()
+      if (!g.index) {
+        const count = g.attributes.position.count
+        const indices = count > 65535 ? new Uint32Array(count) : new Uint16Array(count)
+        for (let i = 0; i < count; i++) indices[i] = i
+        g.setIndex(new T.BufferAttribute(indices, 1))
+      }
       geos.push(g)
     }
     const merged = mergeGeometries(geos, false)
@@ -54,7 +66,7 @@ export function mergeStaticParkMeshes(root) {
     const batch = new T.Mesh(merged, mat)
     batch.castShadow = cast
     batch.receiveShadow = recv
-    root.add(batch)
+    parent.add(batch)
     for (const mesh of list) mesh.removeFromParent()
   }
 }
@@ -404,7 +416,10 @@ export function buildParkWorld(scene, world, sun, hemi) {
       fog: false
     })
   )
-  skyDome.renderOrder = -200
+  // Draw opaque terrain top-down, then ocean and sky. Existing depth can
+  // reject covered pixels before their procedural shaders run. Transparent
+  // effects (including the stars and sunset) still draw after this pass.
+  skyDome.renderOrder = 100
   scene.add(skyDome)
 
   // ===== 1B. Natural Organic Multi-Magnitude Starfield (2200 Stars, Zero Grid Pattern!) =====
@@ -513,6 +528,7 @@ export function buildParkWorld(scene, world, sun, hemi) {
   )
   seaMesh.rotation.x = -PI / 2
   seaMesh.position.y = -1.25
+  seaMesh.renderOrder = 90
   world.add(seaMesh)
 
   // ===== 3. Giant Theme Park Island Base (R = 108m, cleanly notched at R = 77.5m in Golden Beach [36°, 144°]!) =====
@@ -593,11 +609,13 @@ export function buildParkWorld(scene, world, sun, hemi) {
     buildNotchedIslandGeo(sandRimRadiusAt, -0.05, -1.85, 5.3, 180, 1 / 20),
     new T.MeshStandardMaterial({ color: 0xfbe0a1, roughness: 0.85 })
   )
+  sandRim.renderOrder = 80
   sandRim.receiveShadow = true
   world.add(sandRim)
 
   const lawnMat = new T.MeshStandardMaterial({ map: makeLawnTexture(), roughness: 0.92 })
   const lawn = new T.Mesh(buildNotchedIslandGeo(lawnRadiusAt, 0.0, -0.52, 1.5, 180, 1 / 13.5), lawnMat)
+  lawn.renderOrder = 70
   lawn.receiveShadow = true
   world.add(lawn)
 
@@ -626,6 +644,7 @@ export function buildParkWorld(scene, world, sun, hemi) {
     new T.MeshStandardMaterial({ map: makePlazaTexture(), roughness: 0.72 })
   )
   plazaDisc.position.y = 0.025
+  plazaDisc.renderOrder = 60
   plazaDisc.receiveShadow = true
   world.add(plazaDisc)
 
@@ -853,7 +872,7 @@ export function buildParkWorld(scene, world, sun, hemi) {
     world.add(createInstancedBatch(sphUnit, new T.MeshStandardMaterial({ color: 0xffb329, roughness: 0.4 }), fruitItems))
   }
 
-  // Meadow flower clusters (InstancedMesh, 2 draw calls total)
+  // Flowers never cast shadows. Compact the two batches against the final view.
   const petalItems = []
   const centerItems = []
   const flowerColors = [0xff7da0, 0xfff5d4, 0xffd250, 0x7bd8ff, 0xd49eff]
@@ -880,9 +899,45 @@ export function buildParkWorld(scene, world, sun, hemi) {
       })
     }
   }
-  if (petalItems.length) {
-    world.add(createInstancedBatch(sphUnit, new T.MeshStandardMaterial({ roughness: 0.6 }), petalItems))
-    world.add(createInstancedBatch(sphUnit, new T.MeshStandardMaterial({ color: 0xffc83b, roughness: 0.5 }), centerItems))
+  const petals = createInstancedBatch(sphUnit, new T.MeshStandardMaterial({ roughness: 0.6 }), petalItems)
+  const centers = createInstancedBatch(sphUnit, new T.MeshStandardMaterial({ color: 0xffc83b, roughness: 0.5 }), centerItems)
+  world.add(petals, centers)
+  const petalTransformsAttr = petals.instanceMatrix.clone()
+  const centerTransformsAttr = centers.instanceMatrix.clone()
+  const colorsAttr = petals.instanceColor?.clone()
+  const flowerSlots = new Int16Array(centerItems.length).fill(-1)
+  const viewProjection = new T.Matrix4()
+  const frustum = new T.Frustum()
+  const updateShadowVolume = limitParkShadows(sun, frustum)
+  // Petal offset .20 + radius .12, plus .05 vertical offset from center.
+  const bounds = new T.Sphere(new T.Vector3(), 0.4)
+  function prepareView(camera) {
+    camera.updateMatrixWorld()
+    viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    frustum.setFromProjectionMatrix(viewProjection)
+    updateShadowVolume()
+    // A stationary view usually needs no writes or uploads. A shorter
+    // prefix can also reuse the existing data by changing only mesh.count.
+    let dirty = false
+    let count = 0
+    for (let i = 0; i < centerItems.length; i++) {
+      bounds.center.copy(centerItems[i])
+      if (!frustum.intersectsSphere(bounds)) continue
+      const slot = count++
+      if (flowerSlots[slot] === i) continue
+      flowerSlots[slot] = i
+      dirty = true
+      centers.instanceMatrix.copyAt(slot, centerTransformsAttr, i)
+      for (let k = 0; k < 5; k++) {
+        petals.instanceMatrix.copyAt(slot * 5 + k, petalTransformsAttr, i * 5 + k)
+        petals.instanceColor.copyAt(slot * 5 + k, colorsAttr, i * 5 + k)
+      }
+    }
+    centers.count = count
+    petals.count = count * 5
+    if (!dirty) return
+    centers.instanceMatrix.needsUpdate = petals.instanceMatrix.needsUpdate = true
+    if (petals.instanceColor) petals.instanceColor.needsUpdate = true
   }
 
   // ===== 9. Vintage Park Streetlamps & Resting Benches (InstancedMesh) =====
@@ -1006,6 +1061,7 @@ export function buildParkWorld(scene, world, sun, hemi) {
   const aquaSky = new T.Color(0x2884c8)
   const aquaGround = new T.Color(0x0a2748)
   const tmpColor = new T.Color()
+  const targetSun = new T.Vector3()
   const sunOffset = new T.Vector3(...TIME_MODES[0].sunPos)
 
   let snapMode = false
@@ -1036,7 +1092,7 @@ export function buildParkWorld(scene, world, sun, hemi) {
     curShallow.lerp(tmpColor.setHex(m.seaShallow), rate)
     curDeep.lerp(tmpColor.setHex(m.seaDeep), rate)
     curFoam.lerp(tmpColor.setHex(m.seaFoam), rate)
-    sunOffset.lerp(new T.Vector3(...m.sunPos), rate)
+    sunOffset.lerp(targetSun.fromArray(m.sunPos), rate)
 
     skyUniforms.uTime.value = time
     skyUniforms.uHorizon.value.copy(curHorizon)
@@ -1108,6 +1164,7 @@ export function buildParkWorld(scene, world, sun, hemi) {
     kiosk,
     occluders,
     sunOffset,
+    prepareView,
     registerNeon,
     setTimeMode,
     getTimeMode: () => TIME_MODES[modeIndex],

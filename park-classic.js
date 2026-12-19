@@ -1194,14 +1194,15 @@ function buildPlayground(world, registerNeon) {
     }
   }
   // Center bubbling mini fountain
-  disc(lake, 0xfff2d2, 0, 0.35, 0, 1.3, 0.5)
+  const lakeFountain = group(lake)
+  lakeFountain.userData.dynamic = true
+  disc(lakeFountain, 0xfff2d2, 0, 0.35, 0, 1.3, 0.5)
   const lakeJet = new T.Mesh(
     new T.CylinderGeometry(0.14, 0.32, 2.2, 10),
     new T.MeshStandardMaterial({ color: 0xc2f6ff, transparent: true, opacity: 0.75 })
   )
   lakeJet.position.y = 1.4
-  lakeJet.userData.dynamic = true
-  lake.add(lakeJet)
+  lakeFountain.add(lakeJet)
 
   // Steerable Giant Duck Boat + 3 bobbing baby ducklings
   function makeDuck(scale = 1) {
@@ -1253,6 +1254,7 @@ function buildPlayground(world, registerNeon) {
     boat,
     lake,
     lakeR,
+    lakeFountain,
     lotusLamps,
     trampolineMat: mat,
     stepBlocks,
