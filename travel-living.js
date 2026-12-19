@@ -128,5 +128,9 @@ export function createTravelLiving(actors){
     }
   }
 
-  return {cheer,spawnFx,render}
+  function clear(){
+    for(const s of slots.values())s.until=clock
+    render(0,null,true)
+  }
+  return {cheer,spawnFx,render,clear}
 }

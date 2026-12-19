@@ -804,6 +804,7 @@ export function createParkInteract({
       return true
     }
     if (spot.id === 'cannon' || spot.id === 'fireworkConsole') {
+      if (!fireworks?.startShow({ auto: false })) return false
       if (spot.id === 'cannon') {
         barrel.scale.set(1.25, 0.8, 1.25)
         releaseBalloons(new T.Vector3(spCan.x, spCan.y + 1.0, spCan.z), 10)
@@ -811,14 +812,12 @@ export function createParkInteract({
       } else if (fireworks) {
         spawnSparks(fireworks.consolePos, [0xffd858, 0xff6ea8, 0x6ef6ff], 18, { speed: 4.0, up: 5.2 })
       }
-      const started = fireworks?.startShow?.({ auto: false })
-      if (!started) fireworks?.launchShell?.(0, 'heart')
       triggerConfetti?.()
       sound(523); setTimeout(() => sound(784), 110); setTimeout(() => sound(1046), 220)
       const isNew = recordParkFun('cannon')
       if (isNew) addDiaryEntry({ icon: '🎆', actorId: playerIndex, text: '在糖果梦幻城堡前点亮了迪士尼级盛大高空烟花秀，漫天星火照亮整座乐园！' })
       recordTrip('park', '糖果城堡烟花大秀')
-      say(started ? '🎆 糖果城堡迪士尼级烟花大秀璀璨启幕！抬头欣赏漫天心形与黄金垂柳礼花 ✨' : '🎆 加放一枚璀璨心形城堡礼花弹！✨', 4.2)
+      say('🎆 糖果城堡迪士尼级烟花大秀璀璨启幕！抬头欣赏漫天心形与黄金垂柳礼花 ✨', 4.2)
       const pal = friends.find(f => f.following)?.actor ?? bear
       travelLiving.cheer(pal, '哇啊！！城堡上空绽放出漫天大烟花啦，太浪漫咯 🎆✨', { mood: 'happy', voice: 'cheer', fx: '✨', duration: 3.6 })
       return true
@@ -991,7 +990,7 @@ export function createParkInteract({
     if (time - lastPet < 0.42) return false
     ndc.set((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1)
     ray.setFromCamera(ndc, camera)
-    // 1. Direct click on Oceanarium building / glowing entrance portal -> smooth transition to ./aquarium.html!
+    // 1. Direct click on Oceanarium building / glowing entrance portal -> enter the indoor scene
     if (aquarium?.portalHitTargets?.length && onEnterAquarium) {
       const hits = ray.intersectObjects(aquarium.portalHitTargets, true)
       if (hits.length && hits[0].distance < 72) {

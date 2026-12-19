@@ -7,17 +7,27 @@
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <link rel="apple-touch-icon" href="./icon.png">
 <link rel="stylesheet" href="./park.css">
+<link rel="stylesheet" href="./aquarium.css">
 <body>
 <header>
+  <div id="titleCard">
+    <span class="title-main">🐋 蔚蓝秘境 · 奇幻海洋馆</span>
+    <div class="meta-row">
+      <strong id="zoneBadge">🏛️ 迎宾大厅</strong>
+      <span id="stampBadge">🏅 印章 14 · 探索中</span>
+    </div>
+  </div>
   <button id="book" title="打开全园导览与路线导航">
     <span>萌萌奇幻游乐场</span>
     <strong id="score"></strong>
   </button>
 </header>
 <nav>
+  <button id="auroraBtn" title="切换深海极光灯光秀与泡泡雨 (F)">🌌 蔚蓝秘境</button>
   <button id="timeBtn" title="切换晴天 / 晚霞 / 星夜霓虹 (T)">☀ 晴天</button>
   <button id="map" title="全园导览与路线导航 (M)">全园导览</button>
   <button id="mute" title="开关音乐与音效">🔊</button>
+  <button id="backPark" title="平滑返回萌萌游乐场海洋馆正门">← 返回游乐场</button>
   <a href="./index.html">回家</a>
   <a href="./challenge.html">闯关</a>
   <a href="./bay.html">海湾</a>
@@ -49,7 +59,8 @@
 <button id="action" hidden></button>
 <button id="viewToggle" hidden title="切换第一/第三人称视角 (V)">V · 👁️ 切换视角</button>
 <button id="funBtn" title="设施特效 / 放气球 / 汽笛彩烟 (F)">F · 🎈 放气球</button>
-<footer><kbd>WASD</kbd> 移动/驾驶　<kbd>空格</kbd> 二段跳/伞降　<kbd>Shift</kbd> 翻滚　<kbd>E</kbd> 设施/代步车/烟花/海洋馆　<kbd>F</kbd> 特效　<kbd>V</kbd> 过山车视角　<kbd>M</kbd> 导览地图　<kbd>T</kbd> 昼夜</footer>
+<footer id="indoorHelp"><kbd>WASD</kbd> 漫游　<kbd>拖拽</kbd> 环视视角　<kbd>空格</kbd> 跳跃　<kbd>Shift</kbd> 翻滚　<kbd>E</kbd> 投喂/海豚秀/触摸池/逗企鹅/返回　<kbd>F</kbd> 深海极光秀　<kbd>点击展台</kbd> 直接互动</footer>
+<footer id="parkHelp"><kbd>WASD</kbd> 移动/驾驶　<kbd>空格</kbd> 二段跳/伞降　<kbd>Shift</kbd> 翻滚　<kbd>E</kbd> 设施/代步车/烟花/海洋馆　<kbd>F</kbd> 特效　<kbd>V</kbd> 过山车视角　<kbd>M</kbd> 导览地图　<kbd>T</kbd> 昼夜</footer>
 <div id="pad"><i></i></div><button id="roll">翻滚</button><button id="jump">跳跃</button>
 <div id="fadeMask"></div>
 <dialog>

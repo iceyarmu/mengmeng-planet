@@ -233,20 +233,24 @@ export function travelActor(parent,index){
 
 export function travelParty(scene,leader,guests,floor){
   const members=guests.map(index=>travelActor(scene,index))
+  return travelFormation(leader,members,floor)
+}
+
+// Also used when the same actors continue into another scene.
+export function travelFormation(leader,members,floor,{gap=.25,slots:preferred}={}){
   const pos=leader.root.position
   const trail=[]
-  const gap=.25
   const target=new T.Vector3()
   const ahead=new T.Vector3()
   const slots=members.map(()=>new T.Vector3())
   // V-shaped / flanking idle slots around the leader (avoiding dead-center camera ray behind leader)
-  const offsets=[
+  const offsets=preferred??[
     [-1.45,-.35],[1.42,-.45],[-1.25,.85],[1.25,.85],[-1.95,.25],[1.95,.25],
     [-.95,-1.15],[.95,-1.15],[0,-1.45],[-1.18,1.55],[1.18,1.55],[0,1.65]
   ]
   // Staggered flanking offsets while walking so 3+ plushies trot in a neat V-formation
   // instead of a single-file column straight into the camera lens!
-  const walkFlanks=[
+  const walkFlanks=preferred??[
     [-1.18,0],[1.18,0],[-1.72,.2],[1.72,.2],[-2.15,.5],[2.15,.5]
   ]
   const heading=new T.Vector2(0,-1)
@@ -367,7 +371,13 @@ export function travelParty(scene,leader,guests,floor){
       const spread=leaderSpeed<.45?1:1-smoothstep(separation,.35,1.45)
       target.x=lerp(target.x,slots[i].x,spread)
       target.z=lerp(target.z,slots[i].z,spread)
-      const groundAtTarget=floor?floor(target.x,target.z):target.y
+      // An interpolated turn can cut through an obstacle between two valid
+      // footprints. Use the assigned slot instead of dropping below the floor.
+      let groundAtTarget=floor?floor(target.x,target.z):target.y
+      if(groundAtTarget==null){
+        target.copy(slots[i])
+        groundAtTarget=target.y
+      }
       const climbingLedge=frame.action==='climb'||leader.state.action==='climb'||(pos.y-groundAtTarget>.9)
       const replayAir=frame.air&&(climbingLedge||(leaderSpeed>1.25&&separation>.95))
       if(!replayAir){

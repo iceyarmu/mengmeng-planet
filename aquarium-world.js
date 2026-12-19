@@ -1991,14 +1991,21 @@ export function buildAquariumInterior(scene, world) {
     }
   }
 
-  // Initialize hidden fx pool matrices cleanly once
-  for (let i = 0; i < FX_COUNT; i++) {
+  // Reuse the exhibit meshes and selected lighting, clear transient shows.
+  function resetEffects() {
+    feedTimer = bubbleRainTimer = touchTimer = penguinShowTimer = dolphinShowTimer = 0
+    autoDolphinCooldown = 20
+    dolphinSoundFlags.fill(0)
+    poolUniforms.uSplashAge.value = 100
     dummy.position.set(0, -30, 0)
     dummy.scale.setScalar(0.001)
     dummy.updateMatrix()
-    fxMesh.setMatrixAt(i, dummy.matrix)
+    for (let i = 0; i < FX_COUNT; i++) {
+      fxPool[i].alive = false
+      fxMesh.setMatrixAt(i, dummy.matrix)
+    }
+    fxMesh.instanceMatrix.needsUpdate = true
   }
-  fxMesh.instanceMatrix.needsUpdate = true
 
   return {
     root,
@@ -2015,6 +2022,7 @@ export function buildAquariumInterior(scene, world) {
     triggerTouchPool,
     triggerPenguins,
     setEventHooks,
+    resetEffects,
     update
   }
 }

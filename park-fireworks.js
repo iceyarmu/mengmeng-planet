@@ -128,7 +128,7 @@ const FW_FRAG = `
  * @param {{ x?: number, z?: number }} [castleCenter={ x: 0, z: -26 }]
  * @param {(mat: THREE.Material, base?: number, boost?: number) => void} [registerNeon]
  */
-export function buildCastleFireworks(scene, world, castleCenter = { x: 0, z: -26 }, registerNeon) {
+export function buildCastleFireworks(scene, world, castleCenter = { x: 0, z: -26 }, registerNeon, beginShow = () => true) {
   const cx = castleCenter?.x ?? 0
   const cz = castleCenter?.z ?? -26
   const root = group(world)
@@ -693,13 +693,7 @@ export function buildCastleFireworks(scene, world, castleCenter = { x: 0, z: -26
   let wasNight = false
 
   function startShow(opts = {}) {
-    if (showRunning) {
-      // Bonus celebratory shell if manually nudged mid-show, while honoring running state
-      if (!opts?.auto) {
-        launchShell(0, 'heart', { scale: 1.25 })
-      }
-      return false
-    }
+    if (showRunning || !beginShow(opts)) return false
     showRunning = true
     showElapsed = 0
     nextCueIdx = 0
@@ -746,7 +740,6 @@ export function buildCastleFireworks(scene, world, castleCenter = { x: 0, z: -26
             showJustStarted = true
             justStartedFlag = false
           }
-          nightAutoTimer = 75.0
         }
       }
     }
@@ -765,12 +758,6 @@ export function buildCastleFireworks(scene, world, castleCenter = { x: 0, z: -26
         launchedCount += pendingLaunches
         pendingLaunches = 0
         nextCueIdx++
-      }
-      if (showElapsed >= SHOW_DURATION) {
-        showRunning = false
-        showElapsed = 0
-        nextCueIdx = 0
-        showJustFinished = true
       }
     }
 
@@ -878,6 +865,13 @@ export function buildCastleFireworks(scene, world, castleCenter = { x: 0, z: -26
           })
         }
       }
+    }
+
+    // The cue sheet ends before the last rockets burst. Include secondary
+    // splits and trail particles spawned while iterating the pool.
+    if (showRunning && showElapsed >= SHOW_DURATION && !rockets.length && !pActive.includes(1)) {
+      showRunning = false
+      showJustFinished = true
     }
 
     if (dirty || burstCount > 0 || launchedCount > 0) {

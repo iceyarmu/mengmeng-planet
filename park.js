@@ -5,6 +5,8 @@ import { buildParkWorld, mergeStaticParkMeshes } from './park-world.js'
 import { buildClassicRides, pawMarker } from './park-classic.js'
 import { buildRollerCoaster } from './park-coaster.js'
 import { buildRiverRafting } from './park-rafting.js'
+import { createAquarium } from './aquarium.js'
+import { createAquariumSound } from './aquarium-sound.js'
 import { buildOceanarium } from './park-aquarium.js'
 import { buildBeachAndWaterSports } from './park-beach.js'
 import { buildCastleFireworks } from './park-fireworks.js'
@@ -65,7 +67,9 @@ scene.fog = new T.FogExp2(0xb6e8ff, 0.0034)
 upgradeScene(renderer, scene, { exposure: 0.92, envIntensity: 0.14 })
 mountFloatingCinemaBar({ videoKey: 'wheel', videoLabel: '🎬 摩天轮短片', galleryTab: 'cinema' })
 
-const camera = new T.PerspectiveCamera(50, 1, 0.12, 460)
+// A portrait panorama can back past the beach. Keep the opposite side
+// of the 360 m sky dome within the far plane.
+const camera = new T.PerspectiveCamera(50, 1, 0.12, 680)
 const isMobile = matchMedia('(pointer:coarse),(max-width:700px)').matches
 function resize() {
   renderer.setPixelRatio(Math.min(isMobile ? 1.3 : 1.45, devicePixelRatio))
@@ -100,7 +104,7 @@ const coaster = buildRollerCoaster(world, parkWorld.registerNeon)
 const rafting = buildRiverRafting(world, parkWorld.registerNeon)
 const aquarium = buildOceanarium(world, parkWorld.registerNeon)
 const beach = buildBeachAndWaterSports(world, parkWorld.registerNeon)
-const fireworks = buildCastleFireworks(scene, world, { x: 0, z: -26 }, parkWorld.registerNeon)
+const fireworks = buildCastleFireworks(scene, world, { x: 0, z: -26 }, parkWorld.registerNeon, beginPanorama)
 const buggy = buildBuggyRentals(world, parkWorld.registerNeon)
 
 // Batch all static untextured meshes across the entire park by material (preserving userData.dynamic subtrees!)
@@ -189,12 +193,19 @@ function say(text, seconds = 2.6) {
 
 const parkBgm = createStoryBgm('park', { volume: 0.25 })
 const parkSound = createParkSound()
+const aqSound = createAquariumSound()
+aqSound.setPaused(true)
+let indoor = null
+let indoorScene = null
+let switching = false
+let panorama = null
 const sound = freq => parkSound.beep(freq)
 
 function syncMute() {
   const m = getMuted()
   parkBgm.setMuted(m)
   parkSound.setMuted(m)
+  aqSound.setMuted(m)
   const b = ui('mute')
   if (b) b.textContent = m ? '🔇' : '🔊'
 }
@@ -203,10 +214,11 @@ ui('mute')?.addEventListener('click', () => {
   const next = !getMuted()
   setMuted(next)
   syncMute()
-  if (!next) { parkBgm.start(); parkSound.unlock() }
+  if (!next) unlockAudio()
 })
 function unlockAudio() {
-  parkSound.unlock()
+  if (indoor) aqSound.unlock()
+  else parkSound.unlock()
   if (!getMuted()) parkBgm.start()
 }
 
@@ -289,13 +301,22 @@ let raceActiveActors = [] // 3 friends mapped to aiKarts during kart Grand Prix
 let gliding = false, airFlip = 0, lastStepIdx = -1
 let coasterFpv = true, shakeTimer = 0, coasterSpeedNow = 0, coasterLiftNow = false, coasterBoostActive = false
 let raftNearNow = 0, raftRapidsNow = 0
-let enteringAquarium = false
 let parkInteract = null
 let bestLap = 0
 try { bestLap = Number(localStorage.getItem('mengmeng.park.bestLap.v2')) || 0 } catch {}
 let jumpRequested = false
 
+const pTouches = new Map()
+let pPinch = null, camId = null, camMoved = 0
+let padId = null
 function clearInput() {
+  for (const id of pTouches.keys()) {
+    if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id)
+  }
+  pTouches.clear()
+  pPinch = camId = null
+  if (padId !== null && ui('pad').hasPointerCapture(padId)) ui('pad').releasePointerCapture(padId)
+  padId = null
   keys.clear()
   stick.set(0, 0)
   ui('pad').firstChild.style.transform = ''
@@ -375,19 +396,82 @@ function debugTeleport(x, z, targetYaw = 0) {
 
 reset(true)
 
-// Smooth transition to standalone Indoor Oceanarium (./aquarium.html)
+function returnToDoor() {
+  const { x, y, z, yaw: angle } = AQUARIUM_RETURN_SPAWN
+  pos.set(x, y, z)
+  yaw = angle
+  pitch = 0.24
+  const count = friends.filter(f => f.following).length
+  const halfWidth = 1 + Math.ceil(count / 2) * 1.2
+  zoom = clamp(halfWidth / (0.46 * camera.aspect), 11.4, 24)
+  bear.root.rotation.set(0, -Math.PI / 2, 0)
+  let i = 0
+  for (const { following, actor } of friends) {
+    if (!following) continue
+    const side = i % 2 ? 1 : -1
+    const row = Math.floor(i++ / 2)
+    actor.root.position.set(x + row * 0.65, y, z + side * (1.3 + row * 1.2))
+    actor.root.rotation.set(0, -Math.PI / 2, 0)
+  }
+  shadowFollower.update(pos, 0.016, true)
+  say('🐋 欢迎回到游乐场！', 2.5)
+}
+
 function enterAquarium() {
-  if (enteringAquarium || ride) return
-  enteringAquarium = true
-  clearInput()
+  if (indoor || switching || panorama || ride || dialog.open || isCinemaOverlayOpen()) return
+  aqSound.unlock()
   parkSound.auroraChime()
   parkSound.bubble()
-  say('🐋 正在步入蔚蓝奇幻海洋馆室内展厅…', 2.0)
-  ui('fadeMask')?.classList.add('show')
+  switchAquarium(true)
+}
+
+function switchAquarium(entering) {
+  if (switching || entering === !!indoor) return
+  switching = true
+  clearInput()
+  document.activeElement?.blur()
+  ui('fadeMask').classList.add('show')
   setTimeout(() => {
-    location.href = './aquarium.html'
+    const members = friends.filter(f => f.following).map(f => f.actor)
+    travelLiving.clear()
+    beachSit = null
+    gliding = false
+    parkInteract.setParachute(false)
+    jumps = rolling = vy = airFlip = bounces = 0
+    bear.root.scale.setScalar(1)
+    bear.pivot.rotation.set(0, 0, 0)
+    renderer.shadowMap.enabled = !entering
+    renderer.toneMappingExposure = entering ? 0.96 : 0.92
+    document.body.classList.toggle('indoor', entering)
+    parkBgm.setTrack(entering ? 'ocean' : 'park')
+    parkBgm.setMood('default')
+    parkSound.setPaused(entering)
+    aqSound.setPaused(!entering)
+    if (entering) {
+      indoorScene ??= createAquarium({
+        renderer, environment: scene.environment, bear, found, travelLiving, direction, aqSound,
+        onExit: () => switchAquarium(false), onStamp: updateScore
+      })
+      indoor = indoorScene
+      indoor.enter(members)
+      window.__AQUARIUM_DEBUG__ = indoor.debug
+      ui('funBtn').textContent = 'F · 🌌 极光秀'
+      ui('roll').hidden = false
+    } else {
+      indoor = null
+      delete window.__AQUARIUM_DEBUG__
+      scene.add(bear.root)
+      for (const actor of members) world.add(actor.root)
+      returnToDoor()
+      updatePrompt()
+    }
+    switching = false
+    ui('fadeMask').classList.remove('show')
   }, 360)
 }
+
+ui('backPark').onclick = () => switchAquarium(false)
+ui('auroraBtn').onclick = triggerFun
 
 // ===== 7. Time-of-Day Toggle, Minimap & Full Atlas Route Guide (ZERO Player Teleport!) =====
 const parkChart = createParkChart({
@@ -520,6 +604,7 @@ dialog.addEventListener('close', () => {
 })
 
 function openGuide() {
+  if (switching || panorama || indoor) return
   clearInput()
   parkSound.setPaused(true)
   ui('parkMap').hidden = false
@@ -969,7 +1054,8 @@ ui('balloonLandBtn').onclick = () => { unlockAudio(); triggerBalloonDescend() }
 ui('balloonJumpBtn').onclick = () => { unlockAudio(); triggerBalloonParachute() }
 
 function interact() {
-  if (dialog.open) return
+  if (switching || panorama || dialog.open) return
+  if (indoor) return indoor.interact()
   if (beachSit) {
     beachSit = null
     say('起身继续逛黄金沙滩啦 🏖️', 1.8)
@@ -1002,6 +1088,8 @@ function interact() {
 }
 
 function triggerFun() {
+  if (switching || panorama) return
+  if (indoor) return indoor.runAuroraShow()
   const res = parkInteract?.triggerRideFun(ride, false)
   if (res?.turbo) carTurbo = max(carTurbo, res.turbo)
   if (res?.burnerBoost) burnerBoost = max(burnerBoost, res.burnerBoost)
@@ -1020,12 +1108,17 @@ ui('viewToggle').onclick = () => { unlockAudio(); toggleCoasterView() }
 addEventListener('pointerdown', unlockAudio, { passive: true })
 
 addEventListener('keydown', e => {
-  if (dialog.open || isCinemaOverlayOpen() || e.repeat) return
+  if (switching || panorama || dialog.open || isCinemaOverlayOpen() || e.repeat) return
   if (e.code === 'Space') e.preventDefault()
   unlockAudio()
   keys.add(e.code)
   if (e.code === 'KeyE') interact()
   if (e.code === 'KeyF') triggerFun()
+  if (indoor) {
+    if (e.code === 'Space') indoor.jump()
+    if (e.key === 'Shift') indoor.roll()
+    return
+  }
   if (e.code === 'KeyM') openGuide()
   if (e.code === 'KeyT') cycleTimeMode()
   if (e.code === 'KeyV') toggleCoasterView()
@@ -1046,26 +1139,43 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => keys.delete(e.code))
 addEventListener('blur', clearInput)
 ui('jump').onpointerdown = () => {
+  if (switching || panorama) return
   unlockAudio()
+  if (indoor) return indoor.jump()
   if (ride?.id === 6 && ride.balloonPhase === 'hovering') triggerBalloonParachute()
   else if (!ride || !LOCKED_RIDES.has(ride.id)) jumpRequested = true
 }
-ui('roll').onpointerdown = () => { unlockAudio(); if (!ride && !beachSit) rolling = 0.58 }
+ui('roll').onpointerdown = () => {
+  if (switching || panorama) return
+  unlockAudio()
+  if (indoor) indoor.roll()
+  else if (!ride && !beachSit) rolling = 0.58
+}
 
 const pad = ui('pad')
-pad.onpointerdown = e => { unlockAudio(); pad.setPointerCapture(e.pointerId); pad.onpointermove(e) }
+pad.onpointerdown = e => {
+  if (switching || panorama || padId !== null) return
+  unlockAudio()
+  padId = e.pointerId
+  pad.setPointerCapture(padId)
+  pad.onpointermove(e)
+}
 pad.onpointermove = e => {
-  if (!pad.hasPointerCapture(e.pointerId)) return
+  if (padId !== e.pointerId || !pad.hasPointerCapture(e.pointerId)) return
   const rect = pad.getBoundingClientRect()
   const r = max(22, rect.width * 0.28)
   stick.set(e.clientX - rect.left - rect.width / 2, e.clientY - rect.top - rect.height / 2).divideScalar(r).clampLength(0, 1)
   pad.firstChild.style.transform = `translate(${stick.x * r}px,${stick.y * r}px)`
 }
-pad.onlostpointercapture = () => { stick.set(0, 0); pad.firstChild.style.transform = '' }
+pad.onlostpointercapture = e => {
+  if (e.pointerId !== padId) return
+  padId = null
+  stick.set(0, 0)
+  pad.firstChild.style.transform = ''
+}
 
-const pTouches = new Map()
-let pPinch = null, camId = null, camMoved = 0
 canvas.onpointerdown = e => {
+  if (switching || panorama) return
   unlockAudio()
   canvas.setPointerCapture(e.pointerId)
   pTouches.set(e.pointerId, { x: e.clientX, y: e.clientY })
@@ -1086,11 +1196,12 @@ canvas.onpointermove = e => {
   if (pTouches.size >= 2) {
     const [a, b] = [...pTouches.values()]
     const d = hypot(a.x - b.x, a.y - b.y)
-    if (pPinch) zoom = clamp(zoom - (d - pPinch) * 0.04, 4.5, 28)
+    if (pPinch) zoomBy((pPinch - d) * 0.04)
     pPinch = d
     return
   }
   if (e.pointerId === camId) camMoved += hypot(dx, dy)
+  if (indoor) return indoor.drag(dx, dy)
   if (ride?.id === 12) {
     coasterCamYaw = clamp(coasterCamYaw - dx * 0.006, -1.25, 1.25)
   } else if (ride?.id === 16) {
@@ -1104,7 +1215,10 @@ canvas.onpointerup = e => {
   pTouches.delete(e.pointerId)
   if (pTouches.size < 2) pPinch = null
   if (e.pointerId === camId) {
-    if (camMoved < 9 && !ride) parkInteract?.petAt(e.clientX, e.clientY, camera, time)
+    if (camMoved < 9 && !ride) {
+      if (indoor) indoor.handleTapClick(e.clientX, e.clientY)
+      else parkInteract?.petAt(e.clientX, e.clientY, camera, time)
+    }
     camId = null
   }
 }
@@ -1113,7 +1227,12 @@ canvas.onpointercancel = canvas.onlostpointercapture = e => {
   if (pTouches.size < 2) pPinch = null
   if (e.pointerId === camId) camId = null
 }
-canvas.onwheel = e => { zoom = clamp(zoom + e.deltaY * 0.008, 4.5, 28) }
+function zoomBy(delta) {
+  if (switching || panorama) return
+  if (indoor) indoor.zoomBy(delta)
+  else zoom = clamp(zoom + delta, 4.5, 28)
+}
+canvas.onwheel = e => zoomBy(e.deltaY * 0.008)
 
 // ===== 9. Floor Height & Lightweight Collision Functions =====
 function floor(x, z) {
@@ -1143,13 +1262,13 @@ function floor(x, z) {
   return h
 }
 
-function direction() {
+function direction(angle = yaw) {
   const pressed = (a, b) => Number(keys.has(a) || keys.has(b))
   const dir = new T.Vector2(
     stick.x + pressed('KeyD', 'ArrowRight') - pressed('KeyA', 'ArrowLeft'),
     stick.y + pressed('KeyS', 'ArrowDown') - pressed('KeyW', 'ArrowUp')
   )
-  return dir.clampLength(0, 1).rotateAround(new T.Vector2(), -yaw)
+  return dir.clampLength(0, 1).rotateAround(new T.Vector2(), -angle)
 }
 
 function blockedWalk(x, z, y) {
@@ -1582,6 +1701,8 @@ function currentZoneName() {
 }
 
 function step(dt) {
+  if (switching) return
+  if (indoor) return indoor.step(dt)
   time += dt
   shakeTimer = max(0, shakeTimer - dt)
   classic.update(time)
@@ -1627,6 +1748,15 @@ function step(dt) {
   // 3. Update Oceanarium exterior landmark & Castle Fireworks
   aquarium.update(dt, time)
   const fwRes = fireworks.update(dt, time, { isNight: isNightNow, playerPos: pos })
+  if (panorama) {
+    const duration = fwRes.running ? 1.25 : 1.45
+    panorama.blend = clamp(panorama.blend + (fwRes.running ? dt : -dt) / duration, 0, 1)
+    if (!panorama.blend) {
+      panorama = null
+      document.body.classList.remove('watching')
+      clearInput()
+    }
+  }
   if (fwRes.launchedCount > 0) parkSound.fireworkLaunch()
   if (fwRes.burstCount > 0) parkSound.fireworkBurst(fwRes.bigFinaleBurst)
   if (fwRes.showJustStarted) {
@@ -1694,7 +1824,7 @@ function step(dt) {
   if (ride) {
     bear.root.scale.setScalar(1)
     if (!rideFinished) rideStep(dt, dir)
-  } else {
+  } else if (!panorama) {
     walk(dt, dir)
   }
   jumpRequested = false
@@ -1762,7 +1892,8 @@ function step(dt) {
       const leader = party.at(-1)
       const dx = leader.x - toy.position.x, dz = leader.z - toy.position.z
       const gap = hypot(dx, dz)
-      const posing = !ride && distance(SPAWN_POS.x, SPAWN_POS.z) < 0.15
+      const posing = !ride && (distance(SPAWN_POS.x, SPAWN_POS.z) < 0.15 ||
+        distance(AQUARIUM_RETURN_SPAWN.x, AQUARIUM_RETURN_SPAWN.z) < 0.15)
       if (gap > 1.75 && !posing) {
         const stride = min(gap - 1.75, dt * 9.5)
         toy.position.x += stride * dx / gap
@@ -1799,6 +1930,28 @@ function step(dt) {
 const target = new T.Vector3()
 let miniFrame = 0
 
+// Manual and night shows acquire the camera before the first launch.
+// A due night show waits for the current facility or transition to finish.
+function beginPanorama() {
+  if (panorama || indoor || switching || ride || beachSit || gliding || dialog.open || isCinemaOverlayOpen()) return false
+  clearInput()
+  panorama = { blend: 0, position: camera.position.clone(), rotation: camera.quaternion.clone() }
+  document.body.classList.add('watching')
+  return true
+}
+
+function aimPanorama() {
+  const t = T.MathUtils.smoothstep(panorama.blend, 0, 1)
+  // Frame the full 5-pad fan and spire from the south. Reserve 84 m
+  // vertically and at least 66 m horizontally, even in portrait.
+  const distance = max(42, 33 / camera.aspect) / Math.tan(T.MathUtils.degToRad(camera.fov / 2))
+  camera.position.set(0, clamp(distance * 0.23, 19, 38), distance - 26)
+  camera.lookAt(0, 34, -26)
+  camera.position.lerp(panorama.position, 1 - t)
+  camera.position.y += 9 * sin(Math.PI * t)
+  camera.quaternion.slerp(panorama.rotation, 1 - t)
+}
+
 function sunsetRide() {
   const amount = T.MathUtils.smoothstep(pos.y, 2.5, 18.8)
   sunset.light(amount)
@@ -1828,7 +1981,8 @@ function sunsetRide() {
 }
 
 function render() {
-  if (contextLost) return
+  if (contextLost || switching) return
+  if (indoor) return indoor.render()
   updatePrompt()
 
   // Live Compass: Sunset Ferris Wheel Wish -> Active Kart Star -> Route Guidance Destination!
@@ -1876,7 +2030,9 @@ function render() {
 
   // Camera positioning (Coaster FPV/TPV, Parasail Aerial, Sunset Ferris Wheel, or Standard 3rd-person)
   bear.root.visible = !(ride?.id === 12 && coasterFpv)
-  if (ride?.id === 12) {
+  if (panorama) {
+    aimPanorama()
+  } else if (ride?.id === 12) {
     coaster.applyCamera(camera, coasterFpv, coasterCamYaw)
     const targetFov = coasterFpv ? clamp(54 + (coasterSpeedNow - 10) * 0.95, 52, 72) : clamp(50 + (coasterSpeedNow - 12) * 0.6, 50, 64)
     if (abs(camera.fov - targetFov) > 0.15) {
@@ -1991,6 +2147,9 @@ window.__PARK_DEBUG__ = {
     raceRank,
     navTarget,
     fireworksRunning: fireworks.isRunning(),
+    panorama: panorama?.blend ?? null,
+    camera: { position: camera.position.toArray(), rotation: camera.quaternion.toArray(), fov: camera.fov },
+    insideAquarium: !!indoor,
     buggyMounted: buggy.isMounted(),
     timeMode: parkWorld.getTimeMode().id,
     stamps: [...found]
@@ -2004,7 +2163,7 @@ window.__PARK_DEBUG__ = {
     const m = parkWorld.setTimeMode(idx, instant)
     ui('timeBtn').textContent = `${m.icon} ${m.label}`
   },
-  interact: () => { updatePrompt(); interact() },
+  interact: () => { if (!indoor) updatePrompt(); interact() },
   forceLeave: () => leave(true),
   toggleCoasterView,
   triggerFun,
@@ -2060,23 +2219,18 @@ window.__PARK_DEBUG__ = {
 
 // Support direct deep links: ./park.html#wheel & ./park.html#aquarium!
 function applyLocationHash() {
-  if (location.hash === '#wheel') {
+  if (switching || panorama || ride || indoor) return
+  if (location.hash === '#inside-aquarium') {
+    history.replaceState(null, '', location.pathname + location.search)
+    enterAquarium()
+  } else if (location.hash === '#wheel') {
     pos.set(-20, floor(-20, -3.5), -3.5)
     yaw = 0.7
     pitch = 0.22
     gatherPartyNear(pos.x, pos.y, pos.z)
     shadowFollower.update(pos, 0.016, true)
   } else if (location.hash === '#aquarium') {
-    // Sync any newly earned Stamp 14 from aquarium.html!
-    const latest = readSave()
-    for (const id of latest.park) found.add(id)
-    updateScore()
-    pos.set(AQUARIUM_RETURN_SPAWN.x, AQUARIUM_RETURN_SPAWN.y, AQUARIUM_RETURN_SPAWN.z)
-    yaw = AQUARIUM_RETURN_SPAWN.yaw
-    pitch = 0.24
-    gatherPartyNear(pos.x, pos.y, pos.z)
-    shadowFollower.update(pos, 0.016, true)
-    say('🐋 欢迎回到游乐场海洋馆正门！继续探索黄金沙滩、烟花城堡与游乐设施吧 ✨', 3.8)
+    returnToDoor()
   }
 }
 applyLocationHash()
@@ -2097,7 +2251,7 @@ function frame(now) {
     }
     render()
   }
-  travelLiving.render(frameDt, camera, paused)
+  travelLiving.render(frameDt, indoor?.camera ?? camera, paused || !!panorama || switching)
   requestAnimationFrame(frame)
 }
 
@@ -2107,6 +2261,7 @@ else if (location.hash !== '#aquarium') {
 }
 
 setTimeout(() => {
+  if (indoor || switching || panorama) return
   const firstPal = friends.find(f => f.following)?.actor ?? bear
   travelLiving.cheer(firstPal, sunset ? '走吧，趁晚霞最美去坐 20 米大摩天轮 ♥' : '哇！游乐场新增了黄金海滩、游艇滑翔伞、站旁代步车和城堡大烟花 ✨', { mood: 'happy', voice: 'greet', fx: '✨', duration: 3.8 })
 }, 1200)

@@ -1,4 +1,4 @@
-// Procedural Web Audio Synthesizer for "蔚蓝秘境 · 奇幻海洋馆" (Standalone Indoor Aquarium).
+// Procedural Web Audio Synthesizer for "蔚蓝秘境 · 奇幻海洋馆" (Indoor Aquarium).
 // Pure Web Audio API (zero external audio files): ethereal bubbles, water splashes,
 // dolphin chirps, aurora wind chimes, soft marble hall footsteps, and deep-sea ambience.
 
@@ -59,7 +59,7 @@ export function createAquariumSound() {
   function setMuted(v) {
     muted = !!v
     fade()
-    if (!muted) unlock()
+    if (!muted && !paused) unlock()
   }
 
   function setPaused(v) {

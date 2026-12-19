@@ -184,7 +184,7 @@ export const VENDING_MACHINES = [
   { id: 'vending-aquarium', x: 39.5, z: 23.2, ry: -1.15, color: 0x16b8b0, name: '海洋馆海盐售卖机' }
 ]
 
-// Outdoor Oceanarium Landmark & Seamless Portal Transition to ./aquarium.html
+// Outdoor Oceanarium Landmark & Seamless Portal Transition to the indoor scene
 export const AQUARIUM_PORTAL = {
   x: 45.8,
   z: 16.0,
@@ -201,7 +201,7 @@ export const AQUARIUM_RETURN_SPAWN = {
   x: 41.2,
   y: 0.08,
   z: 16.0,
-  yaw: Math.PI / 2
+  yaw: -Math.PI / 2
 }
 
 // 5 Electric Sightseeing Buggy Rental Hubs (beside 4 train stations + Golden Beach main entrance)

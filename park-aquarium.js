@@ -46,7 +46,7 @@ const DOOR_CURTAIN_FRAG = `
 
 /**
  * Exterior Oceanarium Crystal Wave Dome Landmark + Relocated Dolphin Fountain (43.0, 4.5)
- * + Luminous Walk-Up & Clickable Entrance Portal (45.8, 16.0) transitioning seamlessly to ./aquarium.html.
+ * + Luminous Walk-Up & Clickable Entrance Portal (45.8, 16.0) to the indoor scene.
  */
 export function buildOceanarium(world, registerNeon) {
   const root = group(world)
