@@ -1,7 +1,10 @@
 // One profile on this origin. Progress is permanent, placement and travelling companions are choices.
 export const saveKey='mengmeng.world.v1'
 const wheelPhotoKey='mengmeng.wheel.photo.v1'
-export const names=['萌萌','熊哥哥','小笨笨','宝宝熊','布布']
+export const names=['萌萌','熊哥哥','小笨笨','宝宝熊','布布','菜花','胡萝卜']
+export function isCharUnlocked(save,id){
+  return Number.isInteger(id)&&id>=0&&id<names.length&&(id!==4||save?.story?.bubuHome===true)
+}
 export const parkNames=['摩天轮','旋转木马','小火车','赛车道','滑梯','蹦床','热气球','城堡','小黄鸭']
 export const megaParkNames={12:'高空过山车',13:'水上漂流',14:'奇幻海洋馆',15:'水上游艇',16:'水上滑翔伞'}
 export const parkStampEntries=[
@@ -143,7 +146,7 @@ function storyFrom(story){
   return {chapters,nightmares,started,keepsakes,buttons,bubuOutfit,bubuHome:story?.bubuHome===true}
 }
 function socialFrom(social){
-  const defaults=[15,12,12,16,12]
+  const defaults=[15,12,12,16,12,14,14]
   const bonds=names.map((_,i)=>{
     const v=social?.bonds?.[i]
     return Number.isFinite(v)?Math.max(0,Math.min(100,Math.round(v))):defaults[i]
@@ -160,7 +163,7 @@ function socialFrom(social){
   const memories=Array.isArray(social?.memories)
     ? [...new Set(social.memories.filter(s=>typeof s==='string'&&s.trim()).map(s=>s.trim().slice(0,48)))].slice(0,12)
     : []
-  const accessories=[0,1,2,3].map(i=>social?.accessories?.[i]===true)
+  const accessories=names.map((_,i)=>social?.accessories?.[i]===true)
   const rt=social?.recentTrip
   const recentTrip=rt&&typeof rt.place==='string'&&Number.isFinite(rt.at)
     ? {place:rt.place.slice(0,32),detail:typeof rt.detail==='string'?rt.detail.slice(0,60):'',at:rt.at}
@@ -170,10 +173,10 @@ function socialFrom(social){
 }
 function normalize(data){
   const story=storyFrom(data.story)
-  const maxChars=story.bubuHome?names.length:4
-  const player=ids([data.player],maxChars)[0]??0
+  const unlocked=id=>Number.isInteger(id)&&id>=0&&id<names.length&&(id!==4||story.bubuHome)
+  const player=unlocked(data.player)?data.player:0
   const save={
-    player,guests:ids(data.guests,maxChars).filter(i=>i!==player),
+    player,guests:ids(data.guests,names.length).filter(i=>i!==player&&unlocked(i)),
     stars:starsFor(data.stars),
     park:ids(data.park,17),
     met:ids(data.met,12),
@@ -283,16 +286,14 @@ export function setMuted(muted){
 }
 export function selectPlayer(id){
   const save=readSave()
-  const maxChars=save.story.bubuHome?names.length:4
-  if(!Number.isInteger(id)||id<0||id>=maxChars)return false
+  if(!isCharUnlocked(save,id))return false
   save.guests=save.guests.map(i=>i===id?save.player:i)
   save.player=id
   return persist(save)
 }
 export function invite(id,include){
   const save=readSave()
-  const maxChars=save.story.bubuHome?names.length:4
-  if(!Number.isInteger(id)||id<0||id>=maxChars)return false
+  if(!isCharUnlocked(save,id))return false
   save.guests=save.guests.filter(i=>i!==id)
   if(include&&id!==save.player)save.guests.push(id)
   return persist(save)
@@ -485,7 +486,7 @@ export function clearPlushMemories(){
   return persist(save)
 }
 export function toggleAccessory(id){
-  if(!Number.isInteger(id)||id<0||id>3)return false
+  if(!Number.isInteger(id)||id<0||id>=names.length)return false
   const save=readSave()
   save.social.accessories[id]=!save.social.accessories[id]
   persist(save)

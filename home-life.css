@@ -22,10 +22,10 @@ body:is(.telling,.viewing,.editing,.family-time) #homeTools,body:is(.editing,.fa
  #moreTools.open{display:flex}
 }
 @media(max-width:760px),(pointer:coarse){
- #homeTools{top:calc(max(10px,env(safe-area-inset-top)) + 92px);left:max(8px,env(safe-area-inset-left));gap:5px;max-width:calc(100vw - 16px)}
+ #homeTools{top:calc(max(10px,env(safe-area-inset-top)) + 114px);left:max(8px,env(safe-area-inset-left));gap:5px;max-width:calc(100vw - 16px)}
  #homeTools button{font-size:12px;padding:6px 10px}
  #daily span{width:22px}
- #moreTools{top:calc(max(10px,env(safe-area-inset-top)) + 132px);left:max(8px,env(safe-area-inset-left))}
+ #moreTools{top:calc(max(10px,env(safe-area-inset-top)) + 154px);left:max(8px,env(safe-area-inset-left))}
  #notice{max-width:80vw;min-width:0;top:auto;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 146px);width:max-content}
 }
 @media(max-height:490px){

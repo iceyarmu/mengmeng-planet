@@ -146,7 +146,10 @@ function dinnerTable(root){
 }
 
 function setPlaces(table,actors){
-  const seats=[[-.96,-1.37,.24],[.96,-1.37,-.24],[-2.02,.23,1.12],[2.02,.23,-1.12],[0,-1.45,0]]
+  const seats=[
+    [-.96,-1.37,.24],[.96,-1.37,-.24],[-2.02,.23,1.12],[2.02,.23,-1.12],[0,-1.45,0],
+    [-1.92,-.92,.72],[1.92,-.92,-.72]
+  ]
   return actors.map((actor,id)=>{
     const [x,z,yaw]=seats[id]??seats[0]
     const cushion=.645+(2.05-actor.height)*.46

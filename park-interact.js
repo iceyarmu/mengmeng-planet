@@ -752,9 +752,24 @@ export function createParkInteract({
         const isNew = recordParkFun('flowerCrown')
         if (isNew) addDiaryEntry({ icon: '🌸', actorId: playerIndex, text: '在星光广场花环工坊编了一顶七彩小花环戴在头上，伙伴们都夸好看！' })
         recordTrip('park', '编戴鲜花环')
-        say('🌸 编好了一顶七彩鲜花环戴在头上！再按一次可摘下 ✨', 3.4)
-        const pal = friends.find(f => f.following)?.actor ?? bear
-        travelLiving.cheer(pal, '哇！戴上鲜花环超级可爱呀 🌸♥', { mood: 'happy', voice: 'happy', fx: '♥', duration: 3.0 })
+        const hasBroccoli = playerIndex === 5 || friends.some(f => f.following && f.actor.index === 5)
+        if (hasBroccoli) {
+          triggerFavoriteEasterEgg(
+            5,
+            {
+              self: '哇！！鲜花环戴在蓬松绿花球上，简直像开花的春之菜花精灵 🌸🥦♥',
+              pal: '哇塞！七彩鲜花环和我蓬松的大花球超级配呀，快帮我也编一顶 🌸🥦♥',
+              banner: '鲜花环配蓬松绿花球，菜花美得像移动的小花园！'
+            },
+            '编好了一顶七彩鲜花环戴在头上！再按一次可摘下 ✨',
+            '🌸',
+            ''
+          )
+        } else {
+          say('🌸 编好了一顶七彩鲜花环戴在头上！再按一次可摘下 ✨', 3.4)
+          const pal = friends.find(f => f.following)?.actor ?? bear
+          travelLiving.cheer(pal, '哇！戴上鲜花环超级可爱呀 🌸♥', { mood: 'happy', voice: 'happy', fx: '♥', duration: 3.0 })
+        }
       } else {
         say('🌸 轻轻摘下了小花环放回花篮里~', 2.4)
       }
@@ -768,9 +783,24 @@ export function createParkInteract({
       const isNew = recordParkFun('fruitTree')
       if (isNew) addDiaryEntry({ icon: '🍊', actorId: playerIndex, text: '晃了晃巨型乐园外圈的果树，接住甜甜的金橘子和伙伴们一起分着吃！' })
       recordTrip('park', '摇晃果树摘果子')
-      say('🍊 哗啦啦摇下三颗金灿灿的小果子！咔哧咬一口超甜 ✨', 3.4)
-      const pal = friends.find(f => f.following)?.actor ?? bear
-      travelLiving.cheer(pal, '哇掉金橘子啦！分我一颗嘛 🍊', { mood: 'happy', voice: 'giggle', fx: '✨', duration: 3.0 })
+      const hasCarrot = playerIndex === 6 || friends.some(f => f.following && f.actor.index === 6)
+      if (hasCarrot) {
+        triggerFavoriteEasterEgg(
+          6,
+          {
+            self: '哗啦啦——接住三颗金灿灿的小橘子！和橘红胡萝卜颜色超配呀 🍊🥕♥',
+            pal: '哇哈哈！满地金橘子滚过来啦！橘红战队大丰收，快分我一颗 🍊🥕♥',
+            banner: '阳光果树大丰收，胡萝卜捧着金橘子开心得直蹦跶！'
+          },
+          '哗啦啦摇下三颗金灿灿的小果子！咔哧咬一口超甜 ✨',
+          '🍊',
+          ''
+        )
+      } else {
+        say('🍊 哗啦啦摇下三颗金灿灿的小果子！咔哧咬一口超甜 ✨', 3.4)
+        const pal = friends.find(f => f.following)?.actor ?? bear
+        travelLiving.cheer(pal, '哇掉金橘子啦！分我一颗嘛 🍊', { mood: 'happy', voice: 'giggle', fx: '✨', duration: 3.0 })
+      }
       return true
     }
     if (spot.id === 'cannon' || spot.id === 'fireworkConsole') {

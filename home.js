@@ -47,11 +47,11 @@ const heading=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z)
 const offset=(p,angle,d)=>point(p.x+Math.sin(angle)*d,p.z+Math.cos(angle)*d)
 let time=0,night=0,watching=false,snap=true
 let noticeUntil=0,hug=null,carrying=false
-const portraits=[...MEDIA.portraits,bubuHomeUrl]
-const actors=[[0,1.05],[-2.62,-.22],[2.4,-.46],[1.47,1.12],[-1.38,-.45]].map(([x,z],id)=>{
+const portraits=[...MEDIA.portraits]
+const actors=[[0,1.05],[-2.62,-.22],[2.4,-.46],[1.47,1.12],[-1.38,-.45],[-1.55,1.62],[2.55,1.45]].map(([x,z],id)=>{
   const actor=createActor(scene,id)
   actor.root.position.set(x,0,z)
-  actor.root.rotation.y=[0,.32,-.44,-.31,.22][id]
+  actor.root.rotation.y=[0,.32,-.44,-.31,.22,.28,-.36][id]
   const button=document.createElement('button')
   const image=new Image()
   image.src=portraits[id]
@@ -61,7 +61,7 @@ const actors=[[0,1.05],[-2.62,-.22],[2.4,-.46],[1.47,1.12],[-1.38,-.45]].map(([x
   button.onclick=()=>select(id)
   ui('family').append(button)
   return {...actor,button,id,name:actor.root.name,pos:actor.root.position,
-    pose:['idle','wave','read','play','wave'][id],route:[],arrival:null,
+    pose:['idle','wave','read','play','wave','idle','wave'][id],route:[],arrival:null,
     next:5+id*2,seat:null,seatSlot:null,sofaNap:false,customSeat:null,activity:0,locked:id===4}
 })
 let save=readSave()
@@ -966,13 +966,16 @@ function team(destinationId){
     back.onclick=()=>destination(destinationId)
     ui('choices').append(back)
   }else{
+    const routesRow=document.createElement('div')
+    routesRow.className='team-routes'
     const routes=[['奇妙房间','./challenge.html'],['游乐场','./park.html'],['海湾','./bay.html']]
     for(const [name,url] of routes){
       const link=document.createElement('a')
       link.href=url
       link.textContent='去'+name
-      ui('choices').append(link)
+      routesRow.append(link)
     }
+    ui('choices').append(routesRow)
   }
 }
 function destination(id){
@@ -1496,7 +1499,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyM')return map()
   if(e.code==='KeyO')return watch(!watching)
   if(e.code==='KeyV')return toggleCloseUp()
-  if(/^Digit[1-5]$/.test(e.code))return select(Number(e.code.slice(-1))-1)
+  if(/^Digit[1-7]$/.test(e.code))return select(Number(e.code.slice(-1))-1)
   const index=['KeyE','KeyF','KeyG','KeyH'].indexOf(e.code)
   if(index!==-1){actions[index]?.run();return}
   if(watching&&/^(Key[WASD]|Arrow)/.test(e.code))watch(false)

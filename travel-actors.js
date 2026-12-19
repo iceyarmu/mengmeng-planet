@@ -2,6 +2,7 @@ import * as T from 'three'
 import {group,box} from './art.js'
 import {buildActor} from './home-actors.js'
 import {buildBubu} from './bubu-actor.js'
+import {buildCauliflower,buildCarrot} from './veggie-actors.js'
 import {readSave} from './world-save.js'
 
 const {clamp,lerp,smoothstep}=T.MathUtils
@@ -46,6 +47,27 @@ export function travelActor(parent,index){
     }
     animate(0,0,false,false)
     return {root,index:4,height:bubu.height*.9,pivot:bubu.pivot,body:bubu.body,head:bubu.head,animate,react,state,live,setOutfit:bubu.setOutfit}
+  }
+  if(index===5||index===6){
+    const root=group(parent)
+    const veggie=index===5?buildCauliflower(root):buildCarrot(root)
+    veggie.setAccessory?.(readSave().social?.accessories?.[index]===true)
+    root.name=veggie.root.name
+    const state=veggie.state
+    const live=veggie.live
+    function animate(t,dt,walking,air,dizzy=false,action='',motion={}){
+      veggie.animate(t,dt,walking,air,dizzy,action,{
+        ...motion,
+        mood:action==='lie'?'happy':(motion.mood??live.mood),
+        talk:motion.talk??live.talk,
+        gazeYaw:motion.gazeYaw??live.gazeYaw
+      })
+    }
+    function react(kind,t){
+      veggie.react(kind,t)
+    }
+    animate(0,0,false,false)
+    return {root,index,height:veggie.height,pivot:veggie.pivot,body:veggie.body,head:veggie.head,animate,react,state,live,setAccessory:veggie.setAccessory}
   }
   // Keep character proportions below the game-controlled roll and respawn transforms.
   const root=group(parent)
@@ -225,7 +247,7 @@ export function travelParty(scene,leader,guests,floor){
   // Staggered flanking offsets while walking so 3+ plushies trot in a neat V-formation
   // instead of a single-file column straight into the camera lens!
   const walkFlanks=[
-    [-1.18,0],[1.18,0],[-1.72,.2],[1.72,.2]
+    [-1.18,0],[1.18,0],[-1.72,.2],[1.72,.2],[-2.15,.5],[2.15,.5]
   ]
   const heading=new T.Vector2(0,-1)
 

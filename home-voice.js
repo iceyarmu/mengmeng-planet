@@ -12,7 +12,11 @@ const PROFILES=[
   // 3: 宝宝熊 - tiny, sweet high baby-plush squeak
   {base:640,range:140,type:'sine',filter:2200,step:.078,vol:.044},
   // 4: 布布 - warm caramel lyrical hum
-  {base:355,range:95,type:'triangle',filter:1350,step:.092,vol:.052}
+  {base:355,range:95,type:'triangle',filter:1350,step:.092,vol:.052},
+  // 5: 菜花 - gentle soft leafy melodic mid-voice
+  {base:395,range:88,type:'triangle',filter:1420,step:.09,vol:.05},
+  // 6: 胡萝卜 - sunny crisp upbeat bouncy voice
+  {base:495,range:135,type:'sine',filter:1850,step:.074,vol:.048}
 ]
 
 let ctx=null
@@ -131,7 +135,7 @@ export function playStep(id=0){
   const osc=ac.createOscillator()
   const filter=ac.createBiquadFilter()
   const gain=ac.createGain()
-  const base=[145,112,168,195,134][id]??145
+  const base=[145,112,168,195,134,154,174][id]??145
   osc.type='sine'
   osc.frequency.setValueAtTime(base*(.94+Math.random()*.12),now)
   osc.frequency.exponentialRampToValueAtTime(58,now+.042)

@@ -131,7 +131,7 @@ const sharedSeats = {
   16: beach.parasail.seatAnchors
 }
 const seatHeight = { 0: 0.08, 1: 0.45, 2: 0.86, 12: 0, 13: 0.05, 15: 0.02, 16: 0, buggy: 0.02 }
-const seatOrder = [0, 1, 2, 3, 4]
+const seatOrder = [0, 1, 2, 3, 4, 5, 6]
 
 // ===== 3. Save Data, Plush Actors, Standby Kart Racers & Sunset Wish =====
 const { player, guests, park: progress, wishes } = readSave()
@@ -150,10 +150,19 @@ const friends = FRIEND_SPOTS.map((spot, i) => {
   const marker = pawMarker(world, spot.x, spot.z)
   return { actor, name: names[index], id: spot.id, x: spot.x, z: spot.z, place: spot.place, marker, invited, following: invited || found.has(spot.id) }
 })
-if (player !== 4 && guests.includes(4)) {
-  const actor = travelActor(world, 4)
-  actor.root.position.set(2.0, 0.08, SPAWN_POS.z + 0.5)
-  friends.push({ actor, name: '布布', id: -1, x: 2.0, z: SPAWN_POS.z + 0.5, place: '', marker: null, invited: true, following: true })
+const spawnedIndices = new Set(friends.map(f => f.actor.index))
+let extraGuestIdx = 0
+for (const gid of guests) {
+  if (gid === player || spawnedIndices.has(gid)) continue
+  spawnedIndices.add(gid)
+  const actor = travelActor(world, gid)
+  const side = extraGuestIdx % 2 === 0 ? 1 : -1
+  const row = Math.floor(extraGuestIdx / 2)
+  const ex = side * (2.0 + row * 1.15)
+  const ez = SPAWN_POS.z + 0.5 + row * 0.95
+  actor.root.position.set(ex, 0.08, ez)
+  friends.push({ actor, name: names[gid], id: -1, x: ex, z: ez, place: '', marker: null, invited: true, following: true })
+  extraGuestIdx++
 }
 const companion = player === 1 ? (guests.includes(0) ? 0 : guests[0]) : 1
 const partner = friends.find(f => f.invited && f.actor.index === companion)
@@ -1711,6 +1720,7 @@ function step(dt) {
   // 8. Update Companions, AI Kart Seating & Pawprint Pickup
   const party = [pos]
   let seat = 0
+  let spectatorIdx = 0
   for (const friend of friends) {
     const { actor, x, z, id, marker } = friend
     const toy = actor.root
@@ -1720,7 +1730,7 @@ function step(dt) {
       marker.position.y = (friend.invited ? 1.25 : actor.height + 0.85) + sin(time * 3) * 0.1
     }
     // During Go-Kart Grand Prix, seat assigned partner racers inside the 3 colorful AI Karts;
-    // any extra 4th friend cheers safely from the spectator sidelines outside the guardrail!
+    // any extra friends cheer safely from the spectator sidelines outside the guardrail!
     if (ride?.id === 3) {
       const kartIdx = raceActiveActors.indexOf(friend)
       if (kartIdx >= 0) {
@@ -1732,16 +1742,20 @@ function step(dt) {
         continue
       }
       if (friend.following) {
-        toy.position.set(0, floor(0, 32.2), 32.2)
+        const sx = (spectatorIdx - 0.5) * 1.4
+        spectatorIdx++
+        toy.position.set(sx, floor(sx, 32.2), 32.2)
         toy.rotation.set(0, atan2(pos.x - toy.position.x, pos.z - toy.position.z), 0)
-        actor.animate(time + 0.5, dt, false, false, false, 'wave')
+        actor.animate(time + spectatorIdx * 0.5, dt, false, false, false, 'wave')
         continue
       }
     }
     if (friend.following && ride?.seats) {
-      board(toy, ++seat)
-      actor.animate(time + seat * 0.71, dt, false, false, false, (ride.id === 12 && coasterSpeedNow > 16) || ride.id === 16 ? 'wave' : 'sit')
-      continue
+      if (seat + 1 < ride.seats.length || (ride.pair && friend === partner)) {
+        board(toy, ++seat)
+        actor.animate(time + seat * 0.71, dt, false, false, false, (ride.id === 12 && coasterSpeedNow > 16) || ride.id === 16 ? 'wave' : 'sit')
+        continue
+      }
     }
     let walking = false
     if (friend.following) {

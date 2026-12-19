@@ -5,7 +5,10 @@ const ACCESSORY_INFO=[
   {icon:'⭐',name:'小星星发卡',need:20},
   {icon:'👨‍🍳',name:'暖心小厨帽',need:20},
   {icon:'🐚',name:'珊瑚贝发夹',need:20},
-  {icon:'🌙',name:'星星小睡帽',need:20}
+  {icon:'🌙',name:'星星小睡帽',need:20},
+  null,
+  {icon:'🌼',name:'小雏菊发夹',need:20},
+  {icon:'🌿',name:'嫩绿小芽帽',need:20}
 ]
 
 export function openDiaryDialog({actors,panel,collectionEl,closeDialog,onChat,onFeed,onToggleAcc}){

@@ -3,6 +3,7 @@ import {ball, box, disc, group, paint, addFleece} from './art.js'
 import plushUrl from './plush.jpg'
 import {names,readSave} from './world-save.js'
 import {buildBubu} from './bubu-actor.js'
+import {buildCauliflower,buildCarrot} from './veggie-actors.js'
 
 const {sin,cos}=Math
 const denim=0x075ac5
@@ -492,6 +493,65 @@ export function createActor(parent,index){
       root:bubu.root,height:bubu.height*.92,rig:bubu.pivot,
       body:bubu.body,head:bubu.head,arms:bubu.arms,legs:bubu.legs,eyes:bubu.eyes,
       animate,poke:bubu.poke,setOutfit:bubu.setOutfit,setChefGear:bubu.setChefGear
+    }
+  }
+  if(index===5||index===6){
+    const veggie=index===5?buildCauliflower(parent):buildCarrot(parent)
+    veggie.root.traverse(o=>{o.userData.actorId=index})
+    veggie.setAccessory?.(readSave().social?.accessories?.[index]===true)
+    const {book,spoon,toy,snack,setSnack}=props(veggie.body,veggie.arms[1])
+    let sleepW=0,loungeW=0
+    function animate(time,dt,pose='idle',moving=false,live=null){
+      const sleep=pose==='sleep'
+      const lounge=pose==='lounge'
+      const walking=pose==='walk'||(pose==='carry'&&moving)
+      const blend=dt===0?1:1-Math.exp(-10*dt)
+      sleepW=T.MathUtils.lerp(sleepW,sleep?1:0,blend)
+      loungeW=T.MathUtils.lerp(loungeW,lounge?1:0,blend)
+      book.visible=pose==='read'
+      spoon.visible=pose==='cook'&&!live?.hideCookProp
+      toy.visible=pose==='play'
+      snack.visible=pose==='eat'
+      if(snack.visible){
+        setSnack(live?.snack??'cookie')
+        const chew=Math.sin(time*11)
+        snack.position.set(0,.46+.06*Math.abs(chew),.56)
+        snack.rotation.z=.15*chew
+      }
+      const motion={
+        speed:walking?4.4:0,
+        gazeYaw:live?.gazeYaw??0,
+        gazePitch:live?.gazePitch??0,
+        tilt:live?.tilt??0,
+        rubX:live?.rubX??0,
+        rubY:live?.rubY??0,
+        mood:sleep?'sleepy':(live?.mood??'normal'),
+        talk:live?.talk??0,
+        wag:live?.wag??0,
+        squish:live?.squish??0,
+        cookAct:live?.cookAct??'',
+        cookPulse:live?.cookPulse??0,
+        onStep:live?.onStep
+      }
+      veggie.animate(time,dt,walking,false,false,pose,motion)
+      if(sleepW>.001||loungeW>.001){
+        const baseY=veggie.pivot.position.y
+        const targetY=sleepW>loungeW?T.MathUtils.lerp(baseY,.46,sleepW):T.MathUtils.lerp(baseY,.54,loungeW)
+        veggie.pivot.position.set(0,targetY,.88*sleepW+.14*loungeW)
+      }else{
+        veggie.pivot.position.x=0
+        veggie.pivot.position.z=0
+      }
+      const stir=Math.sin((time+6)*6)
+      if(book.visible){book.rotation.x=.75+.07*Math.sin(time*3);book.position.set(0,.22,.60)}
+      if(spoon.visible){spoon.position.set(0,-.41,.07);spoon.rotation.set(Math.PI/2-.22,0,.18*stir)}
+      if(toy.visible){toy.position.set(0,.24+.22*Math.abs(stir),.66);toy.rotation.z=time*6}
+    }
+    animate(0,0,'idle',false)
+    return {
+      root:veggie.root,height:veggie.height,rig:veggie.pivot,
+      body:veggie.body,head:veggie.head,arms:veggie.arms,legs:veggie.legs,eyes:veggie.eyes,
+      animate,poke:veggie.poke,setAccessory:veggie.setAccessory,setChefGear:veggie.setChefGear
     }
   }
   const {root,height,rig,body,head,legs,arms,eyes,happyEyes,highlights,cheeks,mouthOpen,ears,tail,hood,strings,scarfTail,accessory,chefGear}=buildActor(parent,index)

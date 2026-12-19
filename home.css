@@ -19,10 +19,15 @@ em{font-style:normal;font-size:18px}
 #mute{min-width:42px;padding:8px 11px;font-size:16px}
 #mute[aria-pressed=true]{background:#e8dfd2;color:#7a685b}
 #clock{font-size:14px;min-width:86px;white-space:nowrap}
-nav{right:22px;top:19px}
-nav button{display:grid;justify-items:center;gap:2px;padding:4px 6px 5px;min-width:60px;border-radius:30px 30px 18px 18px;font-size:12px}
+nav{right:22px;top:19px;gap:7px}
+nav button{display:grid;justify-items:center;gap:2px;padding:4px 5px 5px;min-width:56px;border-radius:30px 30px 18px 18px;font-size:12px;flex:0 0 auto}
 nav button[hidden]{display:none}
-nav img{width:48px;height:48px;object-fit:cover;border-radius:50%;background:#f4d5a3;border:2px solid #fffdf5;box-shadow:0 3px 10px #5c311833}
+nav img{width:44px;height:44px;object-fit:cover;border-radius:50%;background:#f4d5a3;border:2px solid #fffdf5;box-shadow:0 3px 10px #5c311833}
+@media(max-width:1180px){
+  nav{right:14px;gap:5px}
+  nav button{min-width:48px;padding:3px 4px 4px;font-size:11px}
+  nav img{width:38px;height:38px}
+}
 nav button[aria-pressed=true],#actions button:first-child,#watch.active,#closeup.active,#choices .primary{background:var(--blue);color:white;box-shadow:0 3px 0 #19564e,0 6px 16px #532d2a40}
 footer{bottom:22px;left:50%;translate:-50%;white-space:nowrap}
 footer button{font-size:14px}
@@ -52,10 +57,11 @@ dialog p:empty{display:none}
   #stick{display:grid;place-items:center;left:max(16px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));width:98px;height:98px;border-radius:50%;background:#fff3cf80;border:3px solid #fff9d8c9;touch-action:none}
   #stick i{width:42px;height:42px;border-radius:50%;background:#ab683dd6}
   #help,#actions kbd,.house{display:none}
-  nav{right:max(8px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));gap:3px}
+  nav{left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 52px);gap:5px;max-width:none;overflow-x:auto;overflow-y:visible;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:3px 2px 5px;flex-wrap:nowrap;justify-content:flex-start}
+  nav::-webkit-scrollbar{display:none}
   nav img{width:30px;height:30px}
-  nav button{padding:2px 3px 4px;min-width:36px;font-size:10px}
-  header{top:max(10px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));gap:5px;flex-wrap:wrap;max-width:calc(100vw - 196px)}
+  nav button{padding:2px 5px 4px;min-width:46px;font-size:10px;white-space:nowrap}
+  header{top:max(10px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));gap:5px;flex-wrap:nowrap;max-width:calc(100vw - 16px)}
   #map{padding:5px 8px;gap:3px;font-size:10px}
   #map strong{font-size:13px}
   #storyHub{padding:6px 10px;font-size:12px;gap:4px}
@@ -67,7 +73,7 @@ dialog p:empty{display:none}
   #notice{top:calc(max(10px,env(safe-area-inset-top)) + 98px);white-space:normal;text-align:center;max-width:84vw;font-size:13px}
   #actions{left:auto;right:max(12px,env(safe-area-inset-right));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 56px);translate:0;width:calc(100% - 134px);justify-content:flex-end;gap:6px}
 }
-@media(max-width:410px){nav img{width:26px;height:26px}nav button{min-width:33px;font-size:9.5px;padding:2px 2px 3px}#clock{padding:5px 6px;font-size:11px}header{max-width:calc(100vw - 176px)}}
+@media(max-width:410px){nav img{width:28px;height:28px}nav button{min-width:42px;font-size:9.5px;padding:2px 4px 3px}#clock{padding:5px 6px;font-size:11px}}
 @media(max-height:490px){
   #stick{width:84px;height:84px;bottom:max(12px,env(safe-area-inset-bottom))}
   #stick i{width:36px;height:36px}
@@ -88,7 +94,8 @@ nav .invited:after{content:"✓";position:absolute;right:-3px;top:-4px;backgroun
 .team #choices>*{padding:10px 2px;align-items:center;font-size:14px;justify-content:center}
 .team #choices button[aria-pressed=true]{background:#167870;color:white}
 .team #choices img{width:62px;height:62px;border-radius:50%;background:#fff3d6}
-.team #choices a{font-size:13px;background:#a6dfd7}
+.team #choices a{font-size:13px;background:#a6dfd7;padding:9px 4px;align-items:center;justify-content:center}
+.team .team-routes{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0;background:none;border:0;box-shadow:none}
 dialog.bag{width:min(512px,96vw);padding:17px 22px}
 dialog.bag h2{margin-bottom:12px}
 dialog.bag p{margin-top:10px;font-weight:500}

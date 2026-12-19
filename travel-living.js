@@ -3,7 +3,7 @@ import {playPlushVoice,unlockPlushVoice} from './home-voice.js'
 import {names} from './world-save.js'
 import './home-living.css'
 
-const CHAR_COLOR=['#1688e0','#c93a47','#e8a517','#e64c57','#c91f3b']
+const CHAR_COLOR=['#1688e0','#c93a47','#e8a517','#e64c57','#c91f3b','#4e8d44','#f06c24']
 const clamp=T.MathUtils.clamp
 
 export function createTravelLiving(actors){

@@ -13,7 +13,9 @@ export const MEDIA = {
     './media/img/char-brother.webp',
     './media/img/char-benben.webp',
     './media/img/char-baby.webp',
-    bubuHomeUrl
+    bubuHomeUrl,
+    './media/img/char-cauliflower.webp',
+    './media/img/char-carrot.webp'
   ],
   characters: [
     {
@@ -64,6 +66,24 @@ export const MEDIA = {
     },
     {
       id: 5,
+      name: '菜花',
+      role: '蓬松绿冠小温柔',
+      portrait: './media/img/char-cauliflower.webp',
+      outfit: '深绿蓬松花球顶冠 · 蓝白格子短裙 · 细长黑手脚',
+      quote: '“顶着毛茸茸的大花球慢慢走，晒着太阳心情就像嫩芽一样舒展开啦。”',
+      unlockHint: '在家中切换、拥抱或邀请菜花同行后收录'
+    },
+    {
+      id: 6,
+      name: '胡萝卜',
+      role: '元气橘红小甜心',
+      portrait: './media/img/char-carrot.webp',
+      outfit: '鲜亮橘红条纹圆锥身 · 绿竖纹短裤 · 细长黑手脚',
+      quote: '“阳光能量满格！今天也要穿着绿条纹短裤，和菜花一起蹦蹦跳跳去探险！”',
+      unlockHint: '在家中切换、拥抱或邀请胡萝卜同行后收录'
+    },
+    {
+      id: 7,
       name: '阿旧',
       role: '阁楼里的补丁新伙伴',
       portrait: './media/img/ch8-dawn.webp',
@@ -503,7 +523,7 @@ export function recordCharacterMet(id) {
   if (!store.chars.includes(id)) {
     store.chars.push(id)
     writeGalleryStore(store)
-    const ch = MEDIA.characters[id]
+    const ch = MEDIA.characters.find((c) => c.id === id)
     if (ch) showUnlockToast(`✨ 绘本画廊收录新家人档案：${ch.name}`)
     syncCollectionBadges()
     return true
@@ -593,7 +613,13 @@ export function getUnlockState() {
       (wishes.lamp && wishes.lamp !== 'new') ||
       chaptersCleared[1],
     store.chars.includes(4) || bubuAnyStarted || bubuHome,
-    store.chars.includes(5) || chaptersCleared[7]
+    store.chars.includes(5) ||
+      world.player === 5 ||
+      (Array.isArray(world.guests) && world.guests.includes(5)),
+    store.chars.includes(6) ||
+      world.player === 6 ||
+      (Array.isArray(world.guests) && world.guests.includes(6)),
+    store.chars.includes(7) || chaptersCleared[7]
   ]
 
   const videoCount = Object.values(videos).filter(Boolean).length
